@@ -31,6 +31,7 @@ class WeldingMainWindow(QMainWindow):
         self.task_panel = WeldTaskPanel()
         self.sim_view = SimulationView()
         self.geometry_view = GeometryView()
+        self.workpiece_geometry_view = GeometryView()
         self.simulation_panel = SimulationPanel(self.sim_view, self.geometry_view)
         self.execution_panel = ExecutionControlPanel()
         self.log_panel = LogPanel()
@@ -65,7 +66,7 @@ class WeldingMainWindow(QMainWindow):
                 self.execution_panel,
                 self.bottom_monitor,
             ),
-            "workpiece": WorkpieceManagerPage(),
+            "workpiece": WorkpieceManagerPage(self.workpiece_geometry_view),
             "users": UserManagerPage(),
             "reports": ProductionReportPage(),
             "settings": ParameterSettingsPage(),
@@ -88,6 +89,7 @@ class WeldingMainWindow(QMainWindow):
 
         self.sim_view.logMessage.connect(self.log_panel.append_log)
         self.geometry_view.logMessage.connect(self.log_panel.append_log)
+        self.workpiece_geometry_view.logMessage.connect(self.log_panel.append_log)
         self.sim_view.modelLoaded.connect(self._on_model_loaded)
 
     def _switch_page(self, page_key: str) -> None:

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
 
 from welding_app.views.geometry_view import GeometryView
 from welding_app.views.simulation_view import SimulationView
@@ -56,26 +56,11 @@ class SimulationPanel(QWidget):
             header.addWidget(card)
         root.addLayout(header)
 
-        canvas_row = QHBoxLayout()
-        canvas_row.setSpacing(6)
         self.stack = QStackedWidget()
         self.stack.setObjectName("viewportStack")
         self.stack.addWidget(self._wrap_viewport(self.sim_view))
         self.stack.addWidget(self.geometry_view)
-        canvas_row.addWidget(self.stack, stretch=1)
-
-        tools = QFrame()
-        tools.setObjectName("viewportTools")
-        tools_layout = QVBoxLayout(tools)
-        tools_layout.setContentsMargins(4, 6, 4, 6)
-        tools_layout.setSpacing(6)
-        for text in ["复位", "主页", "放大", "缩小", "图层"]:
-            btn = QPushButton(text)
-            btn.setObjectName("miniToolButton")
-            tools_layout.addWidget(btn)
-        tools_layout.addStretch(1)
-        canvas_row.addWidget(tools)
-        root.addLayout(canvas_row, stretch=1)
+        root.addWidget(self.stack, stretch=1)
 
         footer = QFrame()
         footer.setObjectName("tcpFooter")

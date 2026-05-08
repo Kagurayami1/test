@@ -174,8 +174,8 @@ QPushButton {
     color: #edf5fc;
     border: 1px solid rgba(141, 167, 192, 0.18);
     border-radius: 4px;
-    min-height: 26px;
-    padding: 3px 9px;
+    min-height: 34px;
+    padding: 5px 10px;
     font-weight: 600;
 }
 
@@ -213,6 +213,51 @@ QPushButton#purpleButton {
     border-color: #8465e8;
 }
 
+QPushButton#controlStartButton,
+QPushButton#controlPauseButton,
+QPushButton#controlContinueButton,
+QPushButton#controlStopButton,
+QPushButton#controlSimButton {
+    background: #102235;
+    color: #f1f8ff;
+    border-radius: 5px;
+    font-weight: 750;
+    min-height: 35px;
+}
+
+QPushButton#controlStartButton {
+    border: 1px solid #1d8ee8;
+    border-top: 3px solid #2fb7ff;
+}
+
+QPushButton#controlPauseButton {
+    border: 1px solid #a8781e;
+    border-top: 3px solid #ffc252;
+}
+
+QPushButton#controlContinueButton {
+    border: 1px solid #1b8b62;
+    border-top: 3px solid #36d79a;
+}
+
+QPushButton#controlStopButton {
+    border: 1px solid #a83b4b;
+    border-top: 3px solid #ff6b78;
+}
+
+QPushButton#controlSimButton {
+    border: 1px solid #6c56bd;
+    border-top: 3px solid #9b84ff;
+}
+
+QPushButton#controlStartButton:hover,
+QPushButton#controlPauseButton:hover,
+QPushButton#controlContinueButton:hover,
+QPushButton#controlStopButton:hover,
+QPushButton#controlSimButton:hover {
+    background: #162f49;
+}
+
 QPushButton#ghostButton {
     background: #0f1720;
     border-color: rgba(141, 167, 192, 0.18);
@@ -237,7 +282,7 @@ QComboBox, QLineEdit, QSpinBox, QDoubleSpinBox {
     border: 1px solid rgba(141, 167, 192, 0.22);
     border-radius: 6px;
     color: #edf5fc;
-    min-height: 24px;
+    min-height: 31px;
     padding: 2px 8px;
 }
 
@@ -317,20 +362,6 @@ QFrame#stateRow {
     background: #0b1218;
     border: 1px solid rgba(131, 157, 182, 0.12);
     border-radius: 5px;
-}
-
-QFrame#viewportTools {
-    background: #071523;
-    border: 1px solid #173653;
-    border-radius: 4px;
-}
-
-QPushButton#miniToolButton {
-    min-width: 42px;
-    min-height: 24px;
-    padding: 2px 4px;
-    background: #0c2235;
-    color: #9fb0c0;
 }
 
 QFrame#tcpFooter {

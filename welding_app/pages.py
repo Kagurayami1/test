@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
+    QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
     QFrame,
     QGridLayout,
@@ -13,14 +16,12 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
-    QSpinBox,
-    QDoubleSpinBox,
-    QTableWidget,
-    QTableWidgetItem,
     QTextEdit,
     QVBoxLayout,
     QWidget,
 )
+
+from welding_app.views.geometry_view import GeometryView
 
 
 class PreviewCanvas(QFrame):
@@ -28,7 +29,7 @@ class PreviewCanvas(QFrame):
         super().__init__()
         self.mode = mode
         self.setObjectName("previewCanvas")
-        self.setMinimumHeight(260)
+        self.setMinimumHeight(220)
 
     def paintEvent(self, event) -> None:  # noqa: N802
         super().paintEvent(event)
@@ -61,20 +62,17 @@ class ChartCanvas(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor("#526a7f"), 1))
         rect = self.rect().adjusted(18, 18, -18, -18)
         if self.chart_type == "bar":
             values = [38, 64, 92, 58, 73, 48, 69]
             bar_w = max(14, int(rect.width() / (len(values) * 2)))
             for i, value in enumerate(values):
                 x = rect.left() + i * bar_w * 2 + 12
-                h = int(rect.height() * value / 100)
+                height = int(rect.height() * value / 100)
                 painter.setBrush(QColor("#188de0"))
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.drawRoundedRect(x, rect.bottom() - h, bar_w, h, 4, 4)
+                painter.drawRoundedRect(x, rect.bottom() - height, bar_w, height, 4, 4)
         elif self.chart_type == "donut":
-            painter.setPen(QPen(QColor("#0a0f14"), 12))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
             center_rect = rect.adjusted(42, 16, -42, -16)
             colors = ["#188de0", "#37d99e", "#ffbd4a", "#ff6b78"]
             start = 0
@@ -97,43 +95,56 @@ class ChartCanvas(QFrame):
 
 
 class WorkpieceManagerPage(QWidget):
-    def __init__(self) -> None:
+    def __init__(self, geometry_view: GeometryView | None = None) -> None:
         super().__init__()
+        self.geometry_view = geometry_view or GeometryView()
         self.setObjectName("pageShell")
-        root = QVBoxLayout(self)
+
+        root = QHBoxLayout(self)
         root.setContentsMargins(14, 14, 14, 14)
         root.setSpacing(12)
-        content = QHBoxLayout()
-        content.setSpacing(12)
 
         left = QFrame()
         left.setObjectName("industrialPanel")
+        left.setFixedWidth(310)
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(12, 12, 12, 12)
+        left_layout.setSpacing(10)
         title = QLabel("工件列表")
         title.setObjectName("sectionTitle")
         self.list_widget = QListWidget()
         for name in ["WELD-CELL-09", "WELD-CELL-08", "WELD-CELL-07"]:
             self.list_widget.addItem(QListWidgetItem(name))
         self.list_widget.setCurrentRow(0)
-        btn_row = QHBoxLayout()
-        for text in ["导入", "删除", "新增", "查看详情"]:
-            btn = QPushButton(text)
-            btn.setObjectName("ghostButton")
-            btn_row.addWidget(btn)
         left_layout.addWidget(title)
         left_layout.addWidget(self.list_widget, stretch=1)
-        left_layout.addLayout(btn_row)
-        left.setFixedWidth(310)
+
+        button_grid = QGridLayout()
+        buttons = [
+            ("导入点云", self._load_point_cloud, "ghostButton"),
+            ("导入STL", self._load_stl, "ghostButton"),
+            ("显示TCP轨迹", self._show_tcp_trajectory, "primaryButton"),
+            ("清空视图", self.geometry_view.clear_scene, "ghostButton"),
+            ("新增", None, "ghostButton"),
+            ("查看详情", None, "ghostButton"),
+        ]
+        for index, (text, slot, obj_name) in enumerate(buttons):
+            button = QPushButton(text)
+            button.setObjectName(obj_name)
+            if slot is not None:
+                button.clicked.connect(slot)
+            button_grid.addWidget(button, index // 2, index % 2)
+        left_layout.addLayout(button_grid)
 
         right = QFrame()
         right.setObjectName("industrialPanel")
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(12, 12, 12, 12)
-        preview_title = QLabel("工件3D预览")
+        right_layout.setSpacing(10)
+        preview_title = QLabel("工件3D预览 / 点云 / STL / TCP轨迹")
         preview_title.setObjectName("sectionTitle")
         right_layout.addWidget(preview_title)
-        right_layout.addWidget(PreviewCanvas(), stretch=1)
+        right_layout.addWidget(self.geometry_view, stretch=1)
 
         info = QFrame()
         info.setObjectName("subCard")
@@ -143,12 +154,40 @@ class WorkpieceManagerPage(QWidget):
         form.addRow("创建时间", QLabel("2026-05-08 10:22"))
         form.addRow("文件路径", QLabel("D:/projects/WELD-CELL-09.stl"))
         form.addRow("焊缝数量", QLabel("8"))
-        form.addRow("备注", QLabel("机器人焊接执行中心示例工件"))
+        form.addRow("备注", QLabel("可导入 PCD 点云、STL 模型，并预览 TCP/焊缝轨迹"))
         right_layout.addWidget(info)
 
-        content.addWidget(left)
-        content.addWidget(right, stretch=1)
-        root.addLayout(content, stretch=1)
+        root.addWidget(left)
+        root.addWidget(right, stretch=1)
+
+    def _load_point_cloud(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "导入点云",
+            "",
+            "Point Cloud (*.pcd);;All Files (*.*)",
+        )
+        if path:
+            self.geometry_view.load_point_cloud(path)
+
+    def _load_stl(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "导入 STL 模型",
+            "",
+            "STL Model (*.stl);;All Files (*.*)",
+        )
+        if path:
+            self.geometry_view.load_stl(path)
+
+    def _show_tcp_trajectory(self) -> None:
+        t = np.linspace(0.0, 1.0, 80)
+        points = np.column_stack([
+            0.20 + 0.42 * t,
+            0.10 * np.sin(t * np.pi * 2.0),
+            0.28 + 0.05 * np.sin(t * np.pi),
+        ])
+        self.geometry_view.show_tcp_trajectory(points)
 
 
 class ProductionReportPage(QWidget):
@@ -328,7 +367,7 @@ class LoginPage(QWidget):
         password = QLineEdit("******")
         password.setPlaceholderText("密码")
         password.setEchoMode(QLineEdit.EchoMode.Password)
-        remember = QLabel("☑ 记住密码                         忘记密码?")
+        remember = QLabel("记住密码                         忘记密码?")
         remember.setObjectName("sectionSubTitle")
         login = QPushButton("登录")
         login.setObjectName("primaryButton")

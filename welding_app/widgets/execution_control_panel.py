@@ -5,7 +5,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
-    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -29,14 +28,14 @@ class ExecutionControlPanel(QWidget):
 
         root = QVBoxLayout(self)
         root.setContentsMargins(8, 8, 8, 8)
-        root.setSpacing(6)
+        root.setSpacing(9)
 
         title = QLabel("执行控制")
         title.setObjectName("sectionTitle")
         root.addWidget(title)
 
         root.addWidget(self._build_control_buttons())
-        root.addWidget(self._build_system_state())
+        root.addWidget(self._build_system_state(), stretch=1)
         root.addWidget(self._build_process_params())
         root.addWidget(self._build_robot_loader())
 
@@ -44,46 +43,65 @@ class ExecutionControlPanel(QWidget):
         self.status_label.setObjectName("sectionSubTitle")
         self.status_label.setWordWrap(True)
         root.addWidget(self.status_label)
-        root.addStretch(1)
 
     def _build_control_buttons(self) -> QGroupBox:
         box = QGroupBox("执行控制")
-        grid = QGridLayout(box)
-        grid.setContentsMargins(8, 10, 8, 8)
-        grid.setSpacing(6)
+        box.setFixedHeight(222)
+        layout = QVBoxLayout(box)
+        layout.setContentsMargins(10, 20, 10, 12)
+        layout.setSpacing(12)
 
         start_btn = QPushButton("开始任务")
-        start_btn.setObjectName("primaryButton")
+        start_btn.setObjectName("controlStartButton")
         start_btn.clicked.connect(lambda: self.set_status("任务执行中"))
 
         pause_btn = QPushButton("暂停")
-        pause_btn.setObjectName("warningButton")
+        pause_btn.setObjectName("controlPauseButton")
         pause_btn.clicked.connect(self._pause)
 
         continue_btn = QPushButton("继续")
-        continue_btn.setObjectName("successButton")
+        continue_btn.setObjectName("controlContinueButton")
         continue_btn.clicked.connect(self._resume)
 
         stop_btn = QPushButton("停止")
-        stop_btn.setObjectName("dangerButton")
+        stop_btn.setObjectName("controlStopButton")
         stop_btn.clicked.connect(self._stop)
 
         simulate_btn = QPushButton("仿真运行")
-        simulate_btn.setObjectName("purpleButton")
+        simulate_btn.setObjectName("controlSimButton")
         simulate_btn.clicked.connect(self.simulateRequested.emit)
 
-        grid.addWidget(start_btn, 0, 0, 1, 2)
-        grid.addWidget(pause_btn, 1, 0)
-        grid.addWidget(continue_btn, 1, 1)
-        grid.addWidget(stop_btn, 2, 0)
-        grid.addWidget(simulate_btn, 2, 1)
+        for button in [start_btn, pause_btn, continue_btn, stop_btn, simulate_btn]:
+            button.setMinimumHeight(38)
+            button.setMaximumHeight(38)
+
+        row_1 = QHBoxLayout()
+        row_1.setContentsMargins(0, 0, 0, 0)
+        row_1.addWidget(start_btn)
+
+        row_2 = QHBoxLayout()
+        row_2.setContentsMargins(0, 0, 0, 0)
+        row_2.setSpacing(12)
+        row_2.addWidget(pause_btn)
+        row_2.addWidget(continue_btn)
+
+        row_3 = QHBoxLayout()
+        row_3.setContentsMargins(0, 0, 0, 0)
+        row_3.setSpacing(12)
+        row_3.addWidget(stop_btn)
+        row_3.addWidget(simulate_btn)
+
+        layout.addLayout(row_1)
+        layout.addLayout(row_2)
+        layout.addLayout(row_3)
         return box
 
     def _build_system_state(self) -> QGroupBox:
         box = QGroupBox("系统状态")
+        box.setMinimumHeight(205)
         layout = QVBoxLayout(box)
-        layout.setContentsMargins(8, 10, 8, 8)
-        layout.setSpacing(4)
+        layout.setContentsMargins(10, 14, 10, 10)
+        layout.setSpacing(7)
         for name, value, state in [
             ("机器人", "正常", "ok"),
             ("焊机", "正常", "ok"),
@@ -99,7 +117,7 @@ class ExecutionControlPanel(QWidget):
         row = QWidget()
         row.setObjectName("stateRow")
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(8, 3, 8, 3)
+        layout.setContentsMargins(10, 7, 10, 7)
         label = QLabel(name)
         label.setObjectName("stateName")
         value_label = QLabel(value)
@@ -115,9 +133,10 @@ class ExecutionControlPanel(QWidget):
 
     def _build_process_params(self) -> QGroupBox:
         box = QGroupBox("工艺参数")
+        box.setMinimumHeight(158)
         form = QFormLayout(box)
-        form.setContentsMargins(8, 10, 8, 8)
-        form.setSpacing(5)
+        form.setContentsMargins(10, 14, 10, 10)
+        form.setSpacing(8)
         self.current_spin = QSpinBox()
         self.current_spin.setRange(20, 500)
         self.current_spin.setValue(220)
@@ -141,9 +160,10 @@ class ExecutionControlPanel(QWidget):
 
     def _build_robot_loader(self) -> QGroupBox:
         box = QGroupBox("仿真模型")
+        box.setMinimumHeight(76)
         layout = QHBoxLayout(box)
-        layout.setContentsMargins(8, 10, 8, 8)
-        layout.setSpacing(5)
+        layout.setContentsMargins(10, 14, 10, 10)
+        layout.setSpacing(7)
         self.robot_combo = QComboBox()
         self.robot_combo.addItems(["ur5e", "panda", "kuka", "go2", "spot"])
         load_btn = QPushButton("加载")
