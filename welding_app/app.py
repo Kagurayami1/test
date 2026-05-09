@@ -24,5 +24,5 @@ def main() -> None:
     app.setStyleSheet(APP_STYLE)
     window = WeldingMainWindow()
     window.resize(1440, 860)
-    window.show()
+    window.showMaximized()
     sys.exit(app.exec())

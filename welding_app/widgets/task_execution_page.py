@@ -28,7 +28,7 @@ class TaskExecutionPage(QWidget):
 
         upper_workspace = QHBoxLayout()
         upper_workspace.setSpacing(6)
-        task_panel.setFixedWidth(276)
+        task_panel.setFixedWidth(330)
         upper_workspace.addWidget(task_panel)
         upper_workspace.addWidget(simulation_panel, stretch=1)
         left_center_column.addLayout(upper_workspace, stretch=1)

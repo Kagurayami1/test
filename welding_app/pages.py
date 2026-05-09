@@ -360,7 +360,7 @@ class LoginPage(QWidget):
         layout = QVBoxLayout(card)
         layout.setContentsMargins(28, 28, 28, 28)
         layout.setSpacing(14)
-        title = QLabel("工业机器人焊接执行控制系统")
+        title = QLabel("邦普工业自动化焊接执行软件")
         title.setObjectName("sectionTitle")
         user = QLineEdit("admin")
         user.setPlaceholderText("用户名")

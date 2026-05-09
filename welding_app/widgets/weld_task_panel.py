@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -27,6 +29,7 @@ class WeldTask:
 
 class WeldTaskPanel(QWidget):
     taskSelected = Signal(str)
+    PROCESS_OPTIONS = ["WPS-001", "WPS-002", "WPS-003", "WPS-004", "WPS-005"]
 
     STATUS_COLORS = {
         "待执行": QColor("#9aa9b8"),
@@ -53,15 +56,17 @@ class WeldTaskPanel(QWidget):
         root.addLayout(header)
 
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["焊缝编号", "选中", "执行状态", "工艺号"])
+        self.table.setHorizontalHeaderLabels(["选中", "焊缝编号", "执行状态", "工艺号"])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
+        self.table.setColumnWidth(0, 48)
+        self.table.setColumnWidth(3, 108)
         self.table.itemSelectionChanged.connect(self._emit_current_task)
         root.addWidget(self.table, stretch=1)
 
@@ -103,7 +108,8 @@ class WeldTaskPanel(QWidget):
     def set_tasks(self, tasks: list[WeldTask]) -> None:
         self.table.setRowCount(len(tasks))
         for row, task in enumerate(tasks):
-            values = [task.seam_id, "是" if task.selected else "否", task.status, task.process_no]
+            self.table.setRowHeight(row, 32)
+            values = ["", task.seam_id, task.status, ""]
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -114,26 +120,65 @@ class WeldTaskPanel(QWidget):
                 if task.selected:
                     item.setBackground(QColor("#132a3a"))
                 self.table.setItem(row, col, item)
+            checkbox = QCheckBox()
+            checkbox.setObjectName("taskSelectCheck")
+            checkbox.setChecked(task.selected)
+            checkbox.stateChanged.connect(lambda _state, row=row: self._on_checkbox_changed(row))
+            self.table.setCellWidget(row, 0, self._centered_cell(checkbox))
+
+            process_combo = QComboBox()
+            process_combo.setObjectName("taskProcessCombo")
+            process_combo.addItems(self.PROCESS_OPTIONS)
+            process_combo.setCurrentText(task.process_no)
+            self.table.setCellWidget(row, 3, process_combo)
         if tasks:
             self.table.selectRow(0)
         completed = sum(1 for task in tasks if task.status == "已完成")
-        selected = sum(1 for task in tasks if task.selected)
         percent = int(completed / max(1, len(tasks)) * 100)
-        self.selected_label.setText(f"已选择：{selected} / {len(tasks)}")
+        self._update_selected_count()
         self.progress_label.setText(f"任务进度：{percent}%")
         self.progress.setValue(percent)
+
+    def _centered_cell(self, widget: QWidget) -> QWidget:
+        cell = QWidget()
+        layout = QHBoxLayout(cell)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addStretch(1)
+        layout.addWidget(widget)
+        layout.addStretch(1)
+        return cell
+
+    def _checkbox_at(self, row: int) -> QCheckBox | None:
+        cell = self.table.cellWidget(row, 0)
+        if cell is None:
+            return None
+        return cell.findChild(QCheckBox)
+
+    def _on_checkbox_changed(self, row: int) -> None:
+        self.table.selectRow(row)
+        self._update_selected_count()
+
+    def _update_selected_count(self) -> None:
+        selected = 0
+        total = self.table.rowCount()
+        for row in range(total):
+            checkbox = self._checkbox_at(row)
+            if checkbox is not None and checkbox.isChecked():
+                selected += 1
+        self.selected_label.setText(f"已选择：{selected} / {total}")
 
     def _emit_current_task(self) -> None:
         row = self.table.currentRow()
         if row < 0:
             return
-        item = self.table.item(row, 0)
+        item = self.table.item(row, 1)
         if item is not None:
             self.taskSelected.emit(item.text())
 
     def _select_all(self) -> None:
         for row in range(self.table.rowCount()):
-            item = self.table.item(row, 1)
-            if item is not None:
-                item.setText("是")
-        self.selected_label.setText(f"已选择：{self.table.rowCount()} / {self.table.rowCount()}")
+            checkbox = self._checkbox_at(row)
+            if checkbox is not None:
+                checkbox.setChecked(True)
+        self._update_selected_count()

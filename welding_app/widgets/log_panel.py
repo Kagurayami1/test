@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QPlainTextEdit
 class LogPanel(QPlainTextEdit):
     def __init__(self) -> None:
         super().__init__()
+        self.setObjectName("monitorText")
         self.setReadOnly(True)
         self.setMaximumBlockCount(1000)
 

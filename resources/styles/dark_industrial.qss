@@ -32,6 +32,31 @@ QLabel#topMeta {
     padding: 1px 6px;
 }
 
+QPushButton#topUserButton {
+    background: transparent;
+    color: #a9c0d3;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    min-height: 20px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+QPushButton#topUserButton:hover {
+    background: #0d2033;
+    border-color: rgba(82, 151, 210, 0.32);
+    color: #edf5fc;
+}
+
+QLabel#timeLabel {
+    background: transparent;
+    color: #8ea5b8;
+    border: 0;
+    font-size: 11px;
+    padding: 1px 6px;
+}
+
 QLabel#statusOnline {
     color: #25e29a;
     font-weight: 700;
@@ -41,6 +66,46 @@ QLabel#statusOnline {
 QLabel#windowTool {
     color: #7690a6;
     font-size: 10px;
+}
+
+QPushButton#windowToolButton {
+    background: transparent;
+    color: #8ea5b8;
+    border: 0;
+    border-radius: 3px;
+    min-height: 20px;
+    padding: 1px 8px;
+    font-size: 10px;
+    font-weight: 500;
+}
+
+QPushButton#windowToolButton:hover {
+    background: #12304a;
+    color: #edf5fc;
+}
+
+QPushButton#windowToolButton:pressed {
+    background: #0d2033;
+}
+
+QPushButton#windowCloseButton {
+    background: transparent;
+    color: #8ea5b8;
+    border: 0;
+    border-radius: 3px;
+    min-height: 20px;
+    padding: 1px 8px;
+    font-size: 10px;
+    font-weight: 500;
+}
+
+QPushButton#windowCloseButton:hover {
+    background: #8f2f3c;
+    color: #ffffff;
+}
+
+QPushButton#windowCloseButton:pressed {
+    background: #6e202b;
 }
 
 QLabel#brandLabel {
@@ -286,6 +351,58 @@ QComboBox, QLineEdit, QSpinBox, QDoubleSpinBox {
     padding: 2px 8px;
 }
 
+QCheckBox#taskSelectCheck {
+    background: transparent;
+    spacing: 0;
+}
+
+QCheckBox#taskSelectCheck::indicator {
+    width: 14px;
+    height: 14px;
+    background: #07111a;
+    border: 1px solid rgba(141, 167, 192, 0.35);
+    border-radius: 2px;
+}
+
+QCheckBox#taskSelectCheck::indicator:hover {
+    border-color: #3aa3e6;
+    background: #0a1a28;
+}
+
+QCheckBox#taskSelectCheck::indicator:checked {
+    background: #188de0;
+    border-color: #4db8ff;
+}
+
+QComboBox#taskProcessCombo {
+    background: transparent;
+    border: 1px solid rgba(82, 151, 210, 0.22);
+    border-radius: 3px;
+    color: #d9edf8;
+    min-height: 22px;
+    max-height: 24px;
+    padding: 0 12px 0 5px;
+    font-size: 11px;
+}
+
+QComboBox#taskProcessCombo:hover {
+    border-color: rgba(82, 151, 210, 0.48);
+    background: rgba(12, 31, 48, 0.45);
+}
+
+QComboBox#taskProcessCombo::drop-down {
+    width: 12px;
+    border: 0;
+}
+
+QComboBox#taskProcessCombo QAbstractItemView {
+    background: #07111a;
+    color: #d9edf8;
+    border: 1px solid #173653;
+    selection-background-color: #123d5d;
+    outline: 0;
+}
+
 QTabWidget::pane {
     border: 1px solid rgba(131, 157, 182, 0.14);
     border-radius: 8px;
@@ -352,6 +469,24 @@ QFrame#simulationViewport {
     border-radius: 8px;
 }
 
+QFrame#systemStateOverlay {
+    background: rgba(6, 15, 24, 0.68);
+    border: 1px solid rgba(82, 151, 210, 0.32);
+    border-radius: 8px;
+}
+
+QLabel#overlayTitle {
+    color: #e5f6ff;
+    font-size: 12px;
+    font-weight: 750;
+}
+
+QWidget#overlayStateRow {
+    background: rgba(3, 9, 14, 0.45);
+    border: 1px solid rgba(131, 157, 182, 0.08);
+    border-radius: 4px;
+}
+
 QLabel#simulationPlaceholder {
     color: #75889a;
     font-size: 24px;
@@ -370,9 +505,19 @@ QFrame#tcpFooter {
     border-radius: 4px;
 }
 
+QFrame#tcpTelemetryOverlay {
+    background: rgba(6, 15, 24, 0.70);
+    border: 1px solid rgba(82, 151, 210, 0.30);
+    border-radius: 5px;
+}
+
 QLabel#tcpValue {
     color: #bdd0df;
     font-weight: 650;
+    font-size: 11px;
+    padding: 1px 5px;
+    background: rgba(3, 9, 14, 0.35);
+    border-radius: 2px;
 }
 
 QWidget#ioCell {
@@ -382,29 +527,78 @@ QWidget#ioCell {
 }
 
 QWidget#bottomMonitor {
-    background: transparent;
+    background: rgba(8, 21, 34, 0.52);
+    border: 1px solid rgba(82, 151, 210, 0.22);
+    border-radius: 5px;
 }
 
 QTabWidget#monitorTabs::pane {
-    background: #071523;
-    border: 1px solid #173653;
+    background: rgba(7, 21, 35, 0.72);
+    border: 1px solid rgba(82, 151, 210, 0.22);
     border-radius: 4px;
     top: -1px;
 }
 
 QTabWidget#monitorTabs QTabBar::tab {
+    background: transparent;
+    color: #8ea5b8;
+    border: 0;
     min-width: 76px;
-    min-height: 26px;
-    padding: 3px 10px;
+    min-height: 25px;
+    padding: 2px 12px;
+    margin-right: 4px;
+}
+
+QTabWidget#monitorTabs QTabBar::tab:selected {
+    background: rgba(18, 103, 168, 0.35);
+    color: #e8f6ff;
+    border-bottom: 2px solid #2fb7ff;
+}
+
+QTabWidget#monitorTabs QTabBar::tab:hover {
+    background: rgba(82, 151, 210, 0.16);
+    color: #edf5fc;
 }
 
 QPlainTextEdit#monitorText {
-    padding: 8px;
+    background: rgba(5, 14, 23, 0.48);
+    border: 0;
+    color: #cfe0ee;
+    padding: 8px 10px;
+    selection-background-color: rgba(47, 183, 255, 0.30);
+}
+
+QStackedWidget#monitorStack {
+    background: rgba(5, 14, 23, 0.48);
+    border: 1px solid rgba(82, 151, 210, 0.18);
+    border-radius: 4px;
+}
+
+QPushButton#monitorSwitchButton {
+    background: rgba(5, 14, 23, 0.36);
+    color: #8ea5b8;
+    border: 1px solid rgba(82, 151, 210, 0.18);
+    border-radius: 4px;
+    min-height: 22px;
+    padding: 2px 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QPushButton#monitorSwitchButton:hover {
+    background: rgba(82, 151, 210, 0.16);
+    color: #edf5fc;
+}
+
+QPushButton#monitorSwitchButton:checked {
+    background: rgba(18, 103, 168, 0.42);
+    border-color: rgba(47, 183, 255, 0.55);
+    color: #e8f6ff;
 }
 
 QFrame#ioMonitorCard {
-    background: #071523;
-    border: 1px solid #173653;
+    background: rgba(7, 21, 35, 0.72);
+    border: 1px solid rgba(82, 151, 210, 0.22);
     border-radius: 4px;
 }
 
@@ -417,8 +611,8 @@ QPushButton#moreButton {
 }
 
 QFrame#ioGroup {
-    background: #06111d;
-    border: 1px solid #12304a;
+    background: rgba(5, 14, 23, 0.48);
+    border: 1px solid rgba(82, 151, 210, 0.18);
     border-radius: 4px;
 }
 
@@ -475,4 +669,26 @@ QStatusBar {
     background: #0c1117;
     color: #94a3b2;
     border-top: 1px solid rgba(125, 151, 176, 0.18);
+}
+
+QFrame#statusBarMeta {
+    background: rgba(8, 21, 34, 0.88);
+    border-left: 1px solid rgba(82, 151, 210, 0.20);
+    max-height: 22px;
+}
+
+QFrame#dialogTitleBar {
+    background: transparent;
+    border: 0;
+}
+
+QLabel#bottomStatusOnline {
+    color: #25e29a;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+QLabel#bottomStatusMeta {
+    color: #a9c0d3;
+    font-size: 11px;
 }

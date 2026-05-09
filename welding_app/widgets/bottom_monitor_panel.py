@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QPlainTextEdit,
     QPushButton,
-    QTabWidget,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -24,8 +25,6 @@ class BottomMonitorPanel(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(6)
 
-        self.tabs = QTabWidget()
-        self.tabs.setObjectName("monitorTabs")
         self.log_panel = log_panel
         self._seed_logs()
 
@@ -39,10 +38,38 @@ class BottomMonitorPanel(QWidget):
         self.io_detail_panel.setReadOnly(True)
         self.io_detail_panel.setPlainText("IO状态明细\nDI_01  ON    机器人就绪\nDI_02  ON    焊机就绪\nDO_01  ON    保护气\nDO_05  ON    清枪允许")
 
-        self.tabs.addTab(self.log_panel, "运行日志")
-        self.tabs.addTab(self.alarm_panel, "报警信息")
-        self.tabs.addTab(self.io_detail_panel, "IO状态")
-        root.addWidget(self.tabs, stretch=1)
+        monitor = QFrame()
+        monitor.setObjectName("ioMonitorCard")
+        monitor_layout = QVBoxLayout(monitor)
+        monitor_layout.setContentsMargins(12, 9, 12, 10)
+        monitor_layout.setSpacing(8)
+
+        title_row = QHBoxLayout()
+        self.monitor_title = QLabel("运行日志")
+        self.monitor_title.setObjectName("sectionTitle")
+        title_row.addWidget(self.monitor_title)
+        title_row.addStretch(1)
+
+        self.monitor_buttons = QButtonGroup(self)
+        self.monitor_buttons.setExclusive(True)
+        for index, text in enumerate(["运行日志", "报警信息", "IO状态"]):
+            button = QPushButton(text)
+            button.setObjectName("monitorSwitchButton")
+            button.setCheckable(True)
+            button.clicked.connect(lambda checked=False, index=index, text=text: self._switch_monitor(index, text))
+            self.monitor_buttons.addButton(button)
+            title_row.addWidget(button)
+            if index == 0:
+                button.setChecked(True)
+        monitor_layout.addLayout(title_row)
+
+        self.monitor_stack = QStackedWidget()
+        self.monitor_stack.setObjectName("monitorStack")
+        self.monitor_stack.addWidget(self.log_panel)
+        self.monitor_stack.addWidget(self.alarm_panel)
+        self.monitor_stack.addWidget(self.io_detail_panel)
+        monitor_layout.addWidget(self.monitor_stack, stretch=1)
+        root.addWidget(monitor, stretch=1)
 
         io = QFrame()
         io.setObjectName("ioMonitorCard")
@@ -65,6 +92,10 @@ class BottomMonitorPanel(QWidget):
         io_layout.addWidget(self._build_io_group("输出信号", "DO", on={1, 2, 5}))
         io_layout.addStretch(1)
         root.addWidget(io)
+
+    def _switch_monitor(self, index: int, title: str) -> None:
+        self.monitor_stack.setCurrentIndex(index)
+        self.monitor_title.setText(title)
 
     def _seed_logs(self) -> None:
         if self.log_panel.toPlainText().strip():

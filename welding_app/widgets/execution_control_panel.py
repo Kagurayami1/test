@@ -35,9 +35,9 @@ class ExecutionControlPanel(QWidget):
         root.addWidget(title)
 
         root.addWidget(self._build_control_buttons())
-        root.addWidget(self._build_system_state(), stretch=1)
         root.addWidget(self._build_process_params())
         root.addWidget(self._build_robot_loader())
+        root.addStretch(1)
 
         self.status_label = QLabel("当前状态：等待任务")
         self.status_label.setObjectName("sectionSubTitle")
@@ -95,41 +95,6 @@ class ExecutionControlPanel(QWidget):
         layout.addLayout(row_2)
         layout.addLayout(row_3)
         return box
-
-    def _build_system_state(self) -> QGroupBox:
-        box = QGroupBox("系统状态")
-        box.setMinimumHeight(205)
-        layout = QVBoxLayout(box)
-        layout.setContentsMargins(10, 14, 10, 10)
-        layout.setSpacing(7)
-        for name, value, state in [
-            ("机器人", "正常", "ok"),
-            ("焊机", "正常", "ok"),
-            ("全局相机", "正常", "ok"),
-            ("局部相机", "正常", "ok"),
-            ("清枪装置", "就绪", "ok"),
-            ("气动保护盖", "关闭", "ok"),
-        ]:
-            layout.addWidget(self._state_row(name, value, state))
-        return box
-
-    def _state_row(self, name: str, value: str, state: str) -> QWidget:
-        row = QWidget()
-        row.setObjectName("stateRow")
-        layout = QHBoxLayout(row)
-        layout.setContentsMargins(10, 7, 10, 7)
-        label = QLabel(name)
-        label.setObjectName("stateName")
-        value_label = QLabel(value)
-        value_label.setObjectName({
-            "ok": "stateValueOk",
-            "warn": "stateValueWarn",
-            "error": "stateValueError",
-        }.get(state, "stateValueOk"))
-        layout.addWidget(label)
-        layout.addStretch(1)
-        layout.addWidget(value_label)
-        return row
 
     def _build_process_params(self) -> QGroupBox:
         box = QGroupBox("工艺参数")

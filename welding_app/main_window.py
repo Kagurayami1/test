@@ -1,12 +1,22 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QFileDialog, QMainWindow, QMessageBox, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
+from welding_app.config import APP_NAME, APP_VERSION
 from welding_app.pages import (
     ParameterSettingsPage,
     ProductionReportPage,
-    UserManagerPage,
     WorkpieceManagerPage,
 )
 from welding_app.views.geometry_view import GeometryView
@@ -18,16 +28,18 @@ from welding_app.widgets.simulation_panel import SimulationPanel
 from welding_app.widgets.status_monitor import StatusMonitor
 from welding_app.widgets.task_execution_page import TaskExecutionPage
 from welding_app.widgets.top_navigation_bar import TopNavigationBar
+from welding_app.widgets.user_info_dialog import UserInfoDialog
 from welding_app.widgets.weld_task_panel import WeldTaskPanel
 
 
 class WeldingMainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("工业机器人焊接执行控制软件")
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        self.setWindowTitle(APP_NAME)
         self.setMinimumSize(1360, 820)
 
-        self.top_nav = TopNavigationBar(version="V1.0.0")
+        self.top_nav = TopNavigationBar(version=APP_VERSION)
         self.task_panel = WeldTaskPanel()
         self.sim_view = SimulationView()
         self.geometry_view = GeometryView()
@@ -42,10 +54,11 @@ class WeldingMainWindow(QMainWindow):
         self.page_map: dict[str, QWidget] = {}
 
         self._build_layout()
+        self._build_status_bar()
         self._connect_signals()
 
         self.statusBar().showMessage("系统就绪")
-        self.log_panel.append_log("工业机器人焊接执行控制软件启动完成")
+        self.log_panel.append_log(f"{APP_NAME}启动完成")
         self.log_panel.append_log("正在接入默认 UR5e 机器人仿真模型")
         QTimer.singleShot(300, self._load_default_robot)
 
@@ -67,7 +80,6 @@ class WeldingMainWindow(QMainWindow):
                 self.bottom_monitor,
             ),
             "workpiece": WorkpieceManagerPage(self.workpiece_geometry_view),
-            "users": UserManagerPage(),
             "reports": ProductionReportPage(),
             "settings": ParameterSettingsPage(),
         }
@@ -75,17 +87,34 @@ class WeldingMainWindow(QMainWindow):
             self.pages.addWidget(page)
         self._switch_page("execution")
 
+    def _build_status_bar(self) -> None:
+        meta = QFrame()
+        meta.setObjectName("statusBarMeta")
+        layout = QHBoxLayout(meta)
+        layout.setContentsMargins(10, 0, 10, 0)
+        layout.setSpacing(14)
+
+        software_state = QLabel("软件状态：运行中")
+        software_state.setObjectName("bottomStatusOnline")
+        version = QLabel(f"版本号：{APP_VERSION}")
+        version.setObjectName("bottomStatusMeta")
+        layout.addWidget(software_state)
+        layout.addWidget(version)
+
+        self.statusBar().addPermanentWidget(meta)
+
     def _connect_signals(self) -> None:
         self.top_nav.pageChanged.connect(self._switch_page)
+        self.top_nav.userInfoRequested.connect(self._show_user_info)
+        self.top_nav.minimizeRequested.connect(self.showMinimized)
+        self.top_nav.maximizeRequested.connect(self._toggle_maximized)
+        self.top_nav.closeRequested.connect(self.close)
         self.task_panel.taskSelected.connect(self._on_task_selected)
 
         self.execution_panel.loadRobotRequested.connect(self.sim_view.load_model)
         self.execution_panel.resetRequested.connect(self.sim_view.reset_simulation)
         self.execution_panel.pauseRequested.connect(self.sim_view.set_paused)
         self.execution_panel.simulateRequested.connect(self._run_simulation_preview)
-
-        self.simulation_panel.loadDefaultRobotRequested.connect(self._load_default_robot)
-        self.simulation_panel.tcpTrajectoryRequested.connect(self._show_tcp_trajectory)
 
         self.sim_view.logMessage.connect(self.log_panel.append_log)
         self.geometry_view.logMessage.connect(self.log_panel.append_log)
@@ -101,11 +130,20 @@ class WeldingMainWindow(QMainWindow):
         page_name = {
             "execution": "任务执行",
             "workpiece": "工件管理",
-            "users": "用户管理",
             "reports": "生产报表",
             "settings": "参数设置",
         }.get(page_key, page_key)
         self.statusBar().showMessage(f"当前页面：{page_name}")
+
+    def _show_user_info(self) -> None:
+        dialog = UserInfoDialog(self)
+        dialog.exec()
+
+    def _toggle_maximized(self) -> None:
+        if self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
 
     def _load_default_robot(self) -> None:
         if self.sim_view.current_model_key is not None:
@@ -134,7 +172,7 @@ class WeldingMainWindow(QMainWindow):
         QMessageBox.information(
             self,
             "关于",
-            "工业机器人焊接执行控制软件\n"
+            f"{APP_NAME}\n"
             "集成 MuJoCo 机器人仿真、点云/STL 显示和 TCP 轨迹可视化。",
         )
 

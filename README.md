@@ -1,52 +1,12 @@
 # 09RobotPlanningSim
 
-工业机器人焊接执行控制软件。项目基于 PySide6，集成 MuJoCo 机器人仿真、点云 / STL / TCP 轨迹显示能力，并按独立项目结构组织。
+邦普工业自动化焊接执行软件。项目基于 PySide6 构建桌面端执行界面，集成 MuJoCo 机器人仿真、PyVista 几何显示、PCD/STL 工件预览、TCP 轨迹显示、焊缝任务选择、工艺参数设置、运行日志和 IO 状态监控。
 
-## 主界面预览
+这份 README 面向新接手开发者，目标是让你快速知道：项目怎么启动、主流程怎么跑、每个目录和文件负责什么、常见修改应该从哪里入手。
 
-![主窗口界面](welding_app/ui_show/main_windows.png)
+## 快速启动
 
-## 当前功能
-
-- 任务执行主界面：顶部导航、焊缝任务列表、3D 机器人仿真区、右侧执行控制、底部运行日志与 IO 状态监控。
-- 机器人仿真：默认加载 UR5e，保留 panda、kuka、go2、spot 等模型加载能力。
-- 工件管理：支持 PCD 点云导入、STL 模型导入、TCP / 焊缝轨迹显示和清空视图。
-- 工艺参数：起弧电流、起弧电压、焊接速度、摆焊频率等界面控件。
-- 监控信息：机器人、焊机、全局相机、局部相机、清枪装置、气动保护盖等状态展示。
-- 静态页面：工件管理、用户管理、生产报表、参数设置、登录页 UI 雏形。
-
-## 目录结构
-
-```text
-09RobotPlanningSim/
-|-- main.py
-|-- start.bat
-|-- pyproject.toml
-|-- requirements.txt
-|-- environment.yml
-|-- README.md
-|-- resources/
-|   `-- styles/
-|       `-- dark_industrial.qss
-|-- welding_app/
-|   |-- app.py
-|   |-- main_window.py
-|   |-- pages.py
-|   |-- styles.py
-|   |-- ui_show/
-|   |-- backend/
-|   |   `-- simulation/
-|   |-- io/
-|   |-- views/
-|   `-- widgets/
-|-- moveit_gui/
-|-- assets/
-|-- docs/
-|-- runtime/
-`-- tests/
-```
-
-## 运行方式
+推荐使用项目已有的 `qiyu` Conda 环境。
 
 ```powershell
 conda activate qiyu
@@ -54,7 +14,7 @@ cd /d D:\qiyu\09RobotPlanningSim
 python main.py
 ```
 
-也可以使用批处理入口：
+也可以使用 Windows 批处理入口：
 
 ```powershell
 conda activate qiyu
@@ -62,8 +22,252 @@ cd /d D:\qiyu\09RobotPlanningSim
 .\start.bat
 ```
 
-## 说明
+启动后默认打开主窗口并最大化，默认加载 UR5e 仿真模型。
 
-- 当前重点是 UI 和可视化工作流，真实设备接口、数据库、PLC/IO、焊机和相机接口后续按实际协议接入。
-- `runtime/`、`__pycache__/`、日志和临时文件不进入 Git。
-- `legacy_launcher.py` 仅作为旧版双入口兼容启动器保留。
+## 技术栈
+
+- Python 3.10+
+- PySide6：桌面 UI
+- MuJoCo：机器人动力学/渲染仿真
+- PyVista / PyVistaQt / VTK：点云、STL、轨迹几何显示
+- NumPy：轨迹和点云数据处理
+- scikit-learn：部分规划/几何逻辑的依赖预留
+
+依赖声明在 `pyproject.toml`、`requirements.txt` 和 `environment.yml` 中。
+
+## 总体架构
+
+```text
+main.py
+  -> welding_app.app.main()
+      -> QApplication / 全局 QSS / WeldingMainWindow
+          -> TopNavigationBar
+          -> TaskExecutionPage
+              -> WeldTaskPanel
+              -> SimulationPanel
+                  -> SimulationView / GeometryView
+              -> ExecutionControlPanel
+              -> BottomMonitorPanel
+          -> WorkpieceManagerPage / ProductionReportPage / ParameterSettingsPage
+```
+
+主应用代码集中在 `welding_app/`。机器人仿真核心在 `welding_app/backend/simulation/`。机器人模型资源在 `assets/`。MoveIt/RViz 风格的独立规划工作台在 `moveit_gui/`，当前主界面不默认进入它。
+
+## 当前功能
+
+- 顶部自定义无边框标题栏：窗口拖动、最小化、最大化/还原、关闭、当前用户弹窗、时间显示。
+- 任务执行页：焊缝任务列表、焊缝勾选、工艺号下拉选择、仿真视口、执行控制、底部监控。
+- 仿真视口：默认 UR5e，支持 panda、kuka、go2、spot 等 MuJoCo 模型加载能力。
+- 浮层状态：系统状态浮层、TCP/电流/电压遥测浮层。
+- 工件管理：支持 PCD 点云导入、STL 模型导入、TCP 轨迹预览和清空场景。
+- 底部监控：运行日志、报警信息、IO 状态明细、IO 状态灯。
+- 用户信息：通过右上角“当前用户”弹窗展示和编辑基础用户信息。
+
+## 目录职责
+
+```text
+09RobotPlanningSim/
+|-- main.py                         应用最外层入口。
+|-- start.bat                       Windows 快捷启动脚本。
+|-- pyproject.toml                  Python 包、依赖、pytest 配置。
+|-- requirements.txt                pip 依赖清单。
+|-- environment.yml                 conda 环境配置。
+|-- legacy_launcher.py              旧版双入口启动器。
+|-- README.md                       当前开发者说明文档。
+|-- resources/styles/               全局 QSS 样式。
+|-- welding_app/                    当前主应用。
+|-- moveit_gui/                     独立路径规划工作台。
+|-- assets/                         MuJoCo 机器人模型资源。
+|-- docs/                           额外说明文档。
+|-- runtime/                        运行时生成文件、补丁模型、日志。
+`-- tests/                          测试和演示验证脚本。
+```
+
+## 根目录文件
+
+| 文件 | 作用 | 修改建议 |
+| --- | --- | --- |
+| `main.py` | 极简入口，调用 `welding_app.app.main()`。 | 一般不改。 |
+| `start.bat` | Windows 下激活/启动项目的辅助脚本。 | 环境名或启动命令变化时修改。 |
+| `pyproject.toml` | 项目元数据、依赖、包列表、pytest 配置。 | 新增 Python 包或核心依赖时同步维护。 |
+| `requirements.txt` | pip 安装依赖列表。 | 和 `pyproject.toml` 保持一致。 |
+| `environment.yml` | conda 环境依赖。 | 新增系统级/conda 依赖时维护。 |
+| `legacy_launcher.py` | 旧入口，可选择打开主仿真平台或 `moveit_gui`。 | 兼容用途保留，主流程不要依赖它。 |
+| `.gitignore` | Git 忽略规则。 | 新增运行产物目录时维护。 |
+
+## `welding_app/` 主应用
+
+| 文件 | 作用 | 意义 |
+| --- | --- | --- |
+| `welding_app/__init__.py` | Python 包标识。 | 让 `welding_app` 可被正常导入。 |
+| `welding_app/app.py` | 创建 `QApplication`，加载样式，创建主窗口，默认最大化显示。 | 应用生命周期入口。 |
+| `welding_app/config.py` | 项目路径、运行目录、应用名、版本号、默认用户等常量。 | 应用级配置集中管理，避免字符串散落。 |
+| `welding_app/main_window.py` | 主窗口装配层，创建各页面/面板，连接信号，处理页面切换和主流程事件。 | UI 编排中心，不应堆太多具体控件细节。 |
+| `welding_app/pages.py` | 工件管理、生产报表、参数设置、登录页等静态/半静态页面。 | 放非任务执行页的大型页面 UI。 |
+| `welding_app/styles.py` | 读取 `resources/styles/dark_industrial.qss` 并导出 `APP_STYLE`。 | 全局样式加载入口。 |
+
+## `welding_app/widgets/` UI 组件
+
+| 文件 | 作用 | 意义 |
+| --- | --- | --- |
+| `widgets/__init__.py` | Python 包标识。 | 让 widgets 可被导入。 |
+| `top_navigation_bar.py` | 顶部自定义标题栏和导航栏。负责页面切换信号、当前用户入口、窗口控制信号、时间刷新、窗口拖动。 | 无边框窗口的核心交互组件。 |
+| `task_execution_page.py` | 任务执行页布局容器，组合左侧焊缝列表、中间仿真、右侧控制、底部监控。 | 页面级布局，不包含具体业务逻辑。 |
+| `weld_task_panel.py` | 焊缝任务列表。支持焊缝勾选、工艺号下拉、全选、任务选择信号。 | 焊缝选择和工艺绑定入口。 |
+| `simulation_panel.py` | 仿真区域容器。组合 `SimulationView`、`GeometryView`、系统状态浮层、TCP 遥测浮层。 | 仿真视口的外层壳和浮层管理。 |
+| `execution_control_panel.py` | 右侧执行控制。包含开始、暂停、继续、停止、仿真运行、工艺参数、模型加载和复位。 | 操作员执行动作入口。 |
+| `bottom_monitor_panel.py` | 底部监控区域。包含运行日志、报警信息、IO 状态明细和 IO 状态灯。 | 运行过程反馈和设备状态观察入口。 |
+| `log_panel.py` | 日志文本控件，按时间和级别追加日志。 | 所有模块输出运行信息的统一 UI 控件。 |
+| `user_info_dialog.py` | 当前用户信息弹窗，无原生标题栏，包含用户字段和操作按钮。 | 用户信息从主窗口解耦后的独立组件。 |
+| `status_monitor.py` | 状态监控组件，显示机器人、控制器、TCP、程序、报警等状态。 | 当前未作为主视觉重点，可作为后续状态面板复用。 |
+| `parameter_panel.py` | 旧版/备用参数页组件，包含项目、工艺、运动控制等 tab。 | 仍可复用其中的参数控件思路。 |
+| `task_tree.py` | 树形焊接任务示例组件。 | 旧版任务树，当前主界面使用 `WeldTaskPanel`。 |
+
+## `welding_app/views/` 视图层
+
+| 文件 | 作用 | 意义 |
+| --- | --- | --- |
+| `views/__init__.py` | Python 包标识。 | 让 views 可被导入。 |
+| `views/simulation_view.py` | MuJoCo 仿真视图包装。懒加载 `MuJoCoGLWidget`，加载机器人模型，复位/暂停/运行轨迹预览，提供 TCP 轨迹点。 | UI 与 MuJoCo 仿真核心之间的适配层。 |
+| `views/geometry_view.py` | PyVista 几何视图。支持 PCD 点云、STL 模型、TCP 轨迹显示、清空场景。 | 工件/轨迹几何可视化入口。 |
+
+## `welding_app/io/` 数据读写
+
+| 文件 | 作用 | 意义 |
+| --- | --- | --- |
+| `io/__init__.py` | Python 包标识。 | 让 io 可被导入。 |
+| `io/pcd.py` | PCD 点云解析。支持 ascii/binary，读取 xyz/rgb，并对超大点云抽样。 | 工件点云导入的基础能力。 |
+
+## `welding_app/backend/simulation/` 仿真核心
+
+| 文件 | 作用 | 意义 |
+| --- | --- | --- |
+| `backend/__init__.py` | Python 包标识。 | 后端包入口。 |
+| `backend/simulation/__init__.py` | Python 包标识。 | 仿真包入口。 |
+| `robot_demo_pyside6.py` | PySide6 版 MuJoCo 仿真主实现。包含 `MuJoCoGLWidget`、规划线程、障碍物弹窗、拖拽 IK、路径执行等。 | 当前主界面实际嵌入的 MuJoCo GL 组件来自这里。 |
+| `interactive_arm_demo.py` | 更底层的交互式机械臂 demo。定义可用模型、控制状态、场景逻辑、GLFW 运行入口。 | 机器人模型配置和核心控制逻辑的重要来源。 |
+| `path_planner.py` | RRT-Connect 路径规划实现及规划结果结构。 | 机械臂关节空间路径规划能力。 |
+| `collision_manager.py` | 障碍物数据结构和碰撞场景管理。 | 路径规划和避障功能基础。 |
+| `scene_floor_runtime.py` | 运行时给 MuJoCo XML 注入地面资源，输出 patched model。 | 保证不同模型加载时拥有统一地面显示。 |
+| `scene_floor.py` | 与 `scene_floor_runtime.py` 类似的地面注入工具。 | 可作为离线处理或历史兼容脚本。 |
+| `dependency_manager.py` | 依赖检测和安装辅助。 | demo 独立运行时的环境自检工具。 |
+| `demo_controller.py` | 自动演示流程控制。 | 演示机器人切换、轨迹、障碍物、规划等流程。 |
+| `auto_demo.py` | 自动演示窗口和脚本。 | 展示功能流程用。 |
+| `complete_demo_recorder.py` | 完整演示录制辅助。 | 生成演示素材用。 |
+| `record_high_quality_demo.py` | 高质量录屏/音视频合成辅助。 | 宣传或交付演示素材用。 |
+
+## `moveit_gui/` 独立规划工作台
+
+这部分是另一个较独立的 RViz/MoveIt 风格工作台，当前主软件不默认进入，但仍保留为规划能力参考。
+
+| 文件 | 作用 | 意义 |
+| --- | --- | --- |
+| `moveit_gui/__init__.py` | Python 包标识。 | 让 moveit_gui 可被导入。 |
+| `moveit_gui/main.py` | 独立工作台入口，检查 PyVista/VTK 依赖并启动窗口。 | 单独调试规划工作台时使用。 |
+| `moveit_gui/main_window.py` | 工作台主窗口。包含关节控制、IK、路点、规划、执行、浮动工具栏。 | 路径规划 GUI 原型。 |
+| `moveit_gui/rviz_viewport.py` | RViz 风格 3D 视口，渲染 MuJoCo 几何、轨迹、末端标记和拖拽 IK。 | 复杂 3D 交互参考实现。 |
+| `moveit_gui/kinematics.py` | 正运动学、IK、碰撞检查、射线/平面交点等工具。 | 路径规划和拖拽交互的数学基础。 |
+| `moveit_gui/planners.py` | RRT、RRTConnect、PRM、RRTStar 等规划算法。 | 多算法规划参考。 |
+| `moveit_gui/model_loader.py` | 构建 MuJoCo 模型。 | 独立工作台的模型加载入口。 |
+| `moveit_gui/paths.py` | 默认模型 XML 路径解析。 | 避免路径硬编码散落。 |
+
+## `resources/` 样式资源
+
+| 文件 | 作用 | 意义 |
+| --- | --- | --- |
+| `resources/styles/dark_industrial.qss` | 全局 QSS。定义主窗口、导航、按钮、表格、浮层、底部监控、弹窗等视觉样式。 | UI 视觉统一入口。新增控件优先通过 objectName 在这里加样式。 |
+
+## `assets/` 机器人模型资源
+
+`assets/` 存放 MuJoCo Menagerie 风格机器人模型。每个机器人目录通常包含：
+
+- `scene.xml`：场景壳，引用机器人本体 XML，并配置灯光/相机/地面。
+- 主体 XML：例如 `ur5e.xml`、`panda.xml`、`iiwa14.xml`、`go2.xml`、`spot.xml`。
+- `assets/` 子目录：OBJ/STL 网格资源。
+- `README.md` / `LICENSE` / `CHANGELOG.md`：模型来源说明、许可证和变更记录。
+- `*.png`：机器人预览图。
+- `_patched_go2_floor.xml`、`_sim_with_obstacles.xml`：补丁或测试生成模型，不建议作为原始主文件编辑。
+
+主要模型：
+
+| 目录 | 主文件 | 说明 |
+| --- | --- | --- |
+| `assets/universal_robots_ur5e/` | `ur5e.xml` | UR5e 六轴机械臂，当前默认加载模型。 |
+| `assets/franka_emika_panda/` | `panda.xml` / `panda_nohand.xml` / `hand.xml` | Franka Panda 七轴机械臂和夹爪。 |
+| `assets/kuka_iiwa_14/` | `iiwa14.xml` | KUKA LBR iiwa 14 七轴机械臂。 |
+| `assets/unitree_go2/` | `scene.xml` / `go2.xml` | Unitree Go2 四足机器人。 |
+| `assets/boston_dynamics_spot/` | `scene.xml` / `spot.xml` / `spot_arm.xml` | Spot 四足机器人及带机械臂版本。 |
+
+新增机器人模型时，通常需要：
+
+1. 在 `assets/` 下新增模型目录。
+2. 放入 MuJoCo XML 和 mesh 资源。
+3. 在 `welding_app/backend/simulation/interactive_arm_demo.py` 的 `AVAILABLE_MODELS` 中新增配置。
+4. 如果需要主界面下拉加载，在 `execution_control_panel.py` 的模型列表中加入 key。
+
+## `docs/` 文档
+
+| 文件 | 作用 |
+| --- | --- |
+| `docs/README.md` | 交互式 MuJoCo 机械臂仿真演示说明。 |
+| `docs/自动演示功能说明.md` | 自动演示流程说明。 |
+| `docs/自定义机械臂模型配置指南.md` | 自定义机械臂模型配置说明。 |
+
+## `tests/` 测试和验证
+
+| 文件 | 作用 | 意义 |
+| --- | --- | --- |
+| `tests/test_demo_logic.py` | 用 mock 对象验证 demo controller 和仿真流程逻辑。 | 避免部分演示逻辑改动后断裂。 |
+| `tests/test_button.py` | 简单按钮/信号测试窗口。 | UI 信号机制的小型验证脚本。 |
+
+运行测试：
+
+```powershell
+cd /d D:\qiyu\09RobotPlanningSim
+pytest
+```
+
+## `runtime/` 运行时目录
+
+`runtime/` 用于存放程序运行期间生成的内容：
+
+- `runtime/patched_models/`：注入地面或障碍物后的临时 MuJoCo XML。
+- `runtime/logs/`：运行日志。
+- `runtime/legacy_generated_assets/`：旧脚本生成资源。
+- `runtime/pycache/`：运行缓存。
+
+这些内容属于运行产物，不应作为核心源码维护。
+
+## 常见修改入口
+
+| 需求 | 优先修改文件 |
+| --- | --- |
+| 改软件名、版本号、默认用户 | `welding_app/config.py` |
+| 改顶部导航、窗口控制按钮、时间显示 | `widgets/top_navigation_bar.py` |
+| 改主窗口页面结构和信号连接 | `welding_app/main_window.py` |
+| 改焊缝列表、勾选、工艺下拉 | `widgets/weld_task_panel.py` |
+| 改执行控制按钮/工艺参数 | `widgets/execution_control_panel.py` |
+| 改仿真视口浮层 | `widgets/simulation_panel.py` |
+| 改底部日志/报警/IO 状态 | `widgets/bottom_monitor_panel.py`、`widgets/log_panel.py` |
+| 改全局视觉样式 | `resources/styles/dark_industrial.qss` |
+| 改点云读取 | `welding_app/io/pcd.py` |
+| 改 STL/点云/轨迹显示 | `views/geometry_view.py` |
+| 改 MuJoCo 模型加载/仿真控制 | `views/simulation_view.py`、`backend/simulation/robot_demo_pyside6.py` |
+| 新增机器人模型 | `assets/`、`backend/simulation/interactive_arm_demo.py` |
+
+## 开发规范建议
+
+- UI 组件尽量放在 `welding_app/widgets/`，页面级组合放在 `pages.py` 或独立 page 文件。
+- 主窗口 `main_window.py` 只做装配、页面切换和信号连接，避免堆具体表单或复杂控件。
+- 应用名、版本、默认用户、路径等放在 `config.py`。
+- 视觉样式集中写到 `dark_industrial.qss`，组件通过 `setObjectName()` 暴露样式锚点。
+- 大型业务能力放到 `backend/` 或单独 service/model 层，不要直接塞进 QWidget。
+- 新增 UI 后至少运行 `python -m py_compile`，核心流程变更后运行 `pytest`。
+
+## 当前注意事项
+
+- 项目目前重点是 UI 和仿真工作流，真实 PLC、焊机、相机、数据库接口尚未接入。
+- STEP 模型不能直接导入，建议先转 STL，再通过工件管理页导入。
+- MuJoCo 机器人模型需要 MJCF/XML，不是普通 CAD 文件。
+- `runtime/`、`__pycache__/`、日志和临时生成文件不要提交到 Git。
+- `legacy_launcher.py` 和 `moveit_gui/` 是兼容/原型模块，主软件入口仍是 `python main.py`。
