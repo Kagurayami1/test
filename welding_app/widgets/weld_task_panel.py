@@ -56,17 +56,17 @@ class WeldTaskPanel(QWidget):
         root.addLayout(header)
 
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["选中", "焊缝编号", "执行状态", "工艺号"])
+        self.table.setHorizontalHeaderLabels(["选中", "焊缝编号", "工艺号", "执行状态"])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
+        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
         self.table.setColumnWidth(0, 48)
-        self.table.setColumnWidth(3, 108)
+        self.table.setColumnWidth(2, 108)
         self.table.itemSelectionChanged.connect(self._emit_current_task)
         root.addWidget(self.table, stretch=1)
 
@@ -109,11 +109,11 @@ class WeldTaskPanel(QWidget):
         self.table.setRowCount(len(tasks))
         for row, task in enumerate(tasks):
             self.table.setRowHeight(row, 32)
-            values = ["", task.seam_id, task.status, ""]
+            values = ["", task.seam_id, "", task.status]
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                if col == 2:
+                if col == 3:
                     color = self.STATUS_COLORS.get(task.status, QColor("#9aa9b8"))
                     item.setForeground(color)
                     item.setData(Qt.ItemDataRole.UserRole, task.status)
@@ -130,7 +130,7 @@ class WeldTaskPanel(QWidget):
             process_combo.setObjectName("taskProcessCombo")
             process_combo.addItems(self.PROCESS_OPTIONS)
             process_combo.setCurrentText(task.process_no)
-            self.table.setCellWidget(row, 3, process_combo)
+            self.table.setCellWidget(row, 2, process_combo)
         if tasks:
             self.table.selectRow(0)
         completed = sum(1 for task in tasks if task.status == "已完成")

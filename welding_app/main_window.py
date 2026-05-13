@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -33,11 +33,18 @@ from welding_app.widgets.weld_task_panel import WeldTaskPanel
 
 
 class WeldingMainWindow(QMainWindow):
+    NORMAL_WIDTH_RATIO = 0.78
+    NORMAL_HEIGHT_RATIO = 0.78
+    NORMAL_MAX_WIDTH = 1280
+    NORMAL_MAX_HEIGHT = 760
+
     def __init__(self) -> None:
         super().__init__()
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
         self.setWindowTitle(APP_NAME)
-        self.setMinimumSize(1360, 820)
+        self.setMinimumSize(1180, 720)
+        self._normal_geometry: QRect | None = None
+        self._is_app_maximized = False
 
         self.top_nav = TopNavigationBar(version=APP_VERSION)
         self.task_panel = WeldTaskPanel()
@@ -139,11 +146,50 @@ class WeldingMainWindow(QMainWindow):
         dialog = UserInfoDialog(self)
         dialog.exec()
 
+    def is_app_maximized(self) -> bool:
+        return self._is_app_maximized
+
+    def show_app_maximized(self) -> None:
+        self._set_app_maximized(True)
+
     def _toggle_maximized(self) -> None:
-        if self.isMaximized():
-            self.showNormal()
-        else:
-            self.showMaximized()
+        self._set_app_maximized(not self._is_app_maximized)
+
+    def _set_app_maximized(self, maximized: bool) -> None:
+        if self._is_app_maximized and not maximized:
+            self.setGeometry(self._normal_window_geometry())
+        elif not self._is_app_maximized and maximized:
+            self._normal_geometry = self.geometry()
+            self.setGeometry(self._maximized_window_geometry())
+
+        self.setWindowState(Qt.WindowState.WindowNoState)
+        self._is_app_maximized = maximized
+        self.top_nav.set_maximized(maximized)
+
+    def _maximized_window_geometry(self) -> QRect:
+        screen = self.screen()
+        if screen is None:
+            return self.geometry()
+        return screen.availableGeometry()
+
+    def _normal_window_geometry(self) -> QRect:
+        screen = self.screen()
+        if screen is None:
+            return self._normal_geometry or self.geometry()
+
+        available = screen.availableGeometry()
+        width = min(
+            self.NORMAL_MAX_WIDTH,
+            max(self.minimumWidth(), int(available.width() * self.NORMAL_WIDTH_RATIO)),
+        )
+        height = min(
+            self.NORMAL_MAX_HEIGHT,
+            max(self.minimumHeight(), int(available.height() * self.NORMAL_HEIGHT_RATIO)),
+        )
+        x = available.x() + (available.width() - width) // 2
+        y = available.y() + (available.height() - height) // 2
+        self._normal_geometry = QRect(x, y, width, height)
+        return self._normal_geometry
 
     def _load_default_robot(self) -> None:
         if self.sim_view.current_model_key is not None:

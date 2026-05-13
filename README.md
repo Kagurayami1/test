@@ -203,7 +203,7 @@ main.py
 1. 在 `assets/` 下新增模型目录。
 2. 放入 MuJoCo XML 和 mesh 资源。
 3. 在 `welding_app/backend/simulation/interactive_arm_demo.py` 的 `AVAILABLE_MODELS` 中新增配置。
-4. 如果需要主界面下拉加载，在 `execution_control_panel.py` 的模型列表中加入 key。
+4. 主界面“仿真模型”下拉框会自动读取 `AVAILABLE_MODELS`，无需再单独维护一份模型 key 列表。
 
 ## `docs/` 文档
 
@@ -212,6 +212,7 @@ main.py
 | `docs/README.md` | 交互式 MuJoCo 机械臂仿真演示说明。 |
 | `docs/自动演示功能说明.md` | 自动演示流程说明。 |
 | `docs/自定义机械臂模型配置指南.md` | 自定义机械臂模型配置说明。 |
+| `docs/仿真模型导入指南.md` | 说明 STEP/STL/PCD 工件导入，以及自定义 MuJoCo 机器人模型接入流程。 |
 
 ## `tests/` 测试和验证
 
@@ -267,7 +268,7 @@ pytest
 ## 当前注意事项
 
 - 项目目前重点是 UI 和仿真工作流，真实 PLC、焊机、相机、数据库接口尚未接入。
-- STEP 模型不能直接导入，建议先转 STL，再通过工件管理页导入。
+- STEP 模型不能直接导入。工件建议先转 STL，再通过工件管理页导入；机器人模型需要整理为 MuJoCo MJCF/XML，详见 `docs/仿真模型导入指南.md`。
 - MuJoCo 机器人模型需要 MJCF/XML，不是普通 CAD 文件。
 - `runtime/`、`__pycache__/`、日志和临时生成文件不要提交到 Git。
 - `legacy_launcher.py` 和 `moveit_gui/` 是兼容/原型模块，主软件入口仍是 `python main.py`。

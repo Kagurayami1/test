@@ -73,10 +73,7 @@ QPushButton#windowToolButton {
     color: #8ea5b8;
     border: 0;
     border-radius: 3px;
-    min-height: 20px;
-    padding: 1px 8px;
-    font-size: 10px;
-    font-weight: 500;
+    padding: 0;
 }
 
 QPushButton#windowToolButton:hover {
@@ -93,10 +90,7 @@ QPushButton#windowCloseButton {
     color: #8ea5b8;
     border: 0;
     border-radius: 3px;
-    min-height: 20px;
-    padding: 1px 8px;
-    font-size: 10px;
-    font-weight: 500;
+    padding: 0;
 }
 
 QPushButton#windowCloseButton:hover {

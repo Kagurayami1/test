@@ -1098,6 +1098,27 @@ AVAILABLE_MODELS = {
         "gait_scale": 0.35,
         "gait_max_scale": 0.8,
     },
+    "jaka_A5": {
+        "name": "JAKA A5",
+        "xml_file": "jaka_A5/scene.xml",
+        "joints": 6,
+        "description": "JAKA A5 6-axis robot from URDF/STL assets",
+        "position_actuators": True,
+    },
+    "my_robot": {
+        "name": "My Robot",
+        "xml_file": "my_robot/scene.xml",
+        "joints": 6,
+        "description": "Custom 6-axis welding robot placeholder model",
+        "position_actuators": True,
+    },
+    "my_robot_2": {
+        "name": "My Robot 2",
+        "xml_file": "my_robot_2/scene.xml",
+        "joints": 2,
+        "description": "Custom robot base, first link, and second link display test",
+        "position_actuators": True,
+    },
 }
 
 

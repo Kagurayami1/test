@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from welding_app.backend.simulation.interactive_arm_demo import AVAILABLE_MODELS
+
 
 class ExecutionControlPanel(QWidget):
     loadRobotRequested = Signal(str)
@@ -130,7 +132,7 @@ class ExecutionControlPanel(QWidget):
         layout.setContentsMargins(10, 14, 10, 10)
         layout.setSpacing(7)
         self.robot_combo = QComboBox()
-        self.robot_combo.addItems(["ur5e", "panda", "kuka", "go2", "spot"])
+        self.robot_combo.addItems(list(AVAILABLE_MODELS.keys()))
         load_btn = QPushButton("加载")
         load_btn.clicked.connect(lambda: self.loadRobotRequested.emit(self.robot_combo.currentText()))
         reset_btn = QPushButton("复位")
