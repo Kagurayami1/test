@@ -15,6 +15,7 @@ class StatusMonitor(QWidget):
         root.addWidget(title)
 
         self.robot_state = self._make_value("未加载")
+        self.peripheral_state = self._make_value("检测中…", accent="#c9b86a")
         self.controller_state = self._make_value("就绪")
         self.tcp_state = self._make_value("0.000, 0.000, 0.000")
         self.program_state = self._make_value("未运行")
@@ -26,6 +27,7 @@ class StatusMonitor(QWidget):
         form.setContentsMargins(10, 8, 10, 8)
         form.setSpacing(7)
         form.addRow("机器人", self.robot_state)
+        form.addRow("外设SDK", self.peripheral_state)
         form.addRow("控制器", self.controller_state)
         form.addRow("TCP", self.tcp_state)
         form.addRow("程序", self.program_state)
@@ -42,6 +44,17 @@ class StatusMonitor(QWidget):
     def set_robot(self, model_key: str) -> None:
         self.robot_state.setText(model_key)
         self.controller_state.setText("仿真在线")
+
+    def set_peripheral_sdk_summary(self, text: str, *, ok: bool | None) -> None:
+        """ok=None 表示检测中；True/False 为外设链路是否双通。"""
+        self.peripheral_state.setText(text)
+        if ok is None:
+            accent = "#c9b86a"
+        elif ok:
+            accent = "#38d39f"
+        else:
+            accent = "#ff7373"
+        self.peripheral_state.setStyleSheet(f"color:{accent}; font-weight:600;")
 
     def set_tcp_text(self, text: str) -> None:
         self.tcp_state.setText(text)

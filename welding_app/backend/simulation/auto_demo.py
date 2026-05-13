@@ -178,7 +178,7 @@ class DemoScript:
         """步骤6: 路径规划演示"""
         print("  → 演示RRT-Connect路径规划")
         # 确保在UR5e模式下
-        self.main.load_model("ur5e")
+        self.main.load_model("jaka_A5")
         self.main._on_scene_menu("manual")
         
         if self.gl_widget.core:
@@ -260,7 +260,7 @@ class DemoScript:
     def _demo_final_summary(self):
         """步骤12: 最终总结"""
         print("  → 演示完成，回到UR5e")
-        self.main.load_model("ur5e")
+        self.main.load_model("jaka_A5")
         self.main._on_scene_menu("manual")
         # 重置所有状态
         self.main.on_reset_clicked()

@@ -223,7 +223,7 @@ class DemoController(QObject):
         """步骤1: UR5e基本运动演示"""
         # 确保加载UR5e
         if self.main.current_model_key != "ur5e":
-            self.main.load_model("ur5e")
+            self.main.load_model("jaka_A5")
         
         # 切换到手动模式
         self.main._on_scene_menu("manual")
@@ -260,7 +260,7 @@ class DemoController(QObject):
         """步骤3: 轨迹演示模式"""
         # 切换到UR5e做轨迹演示
         if self.main.current_model_key != "ur5e":
-            self.main.load_model("ur5e")
+            self.main.load_model("jaka_A5")
         
         self.main._on_scene_menu("trajectory")
         # 提高速度
@@ -276,7 +276,7 @@ class DemoController(QObject):
         """步骤5: 路径规划演示"""
         # 确保在UR5e手动模式
         if self.main.current_model_key != "ur5e":
-            self.main.load_model("ur5e")
+            self.main.load_model("jaka_A5")
         self.main._on_scene_menu("manual")
         
         if self.gl_widget.core:
@@ -398,7 +398,7 @@ class DemoController(QObject):
     def _step_summary(self):
         """步骤11: 演示总结"""
         # 回到UR5e
-        self.main.load_model("ur5e")
+        self.main.load_model("jaka_A5")
         self.main._on_scene_menu("manual")
         
         # 重置

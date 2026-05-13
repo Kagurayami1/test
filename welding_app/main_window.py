@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QRect, Qt, QTimer
+from PySide6.QtCore import QRect, Qt, QThreadPool, QTimer
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -13,7 +14,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from welding_app.config import APP_NAME, APP_VERSION
+from welding_app.backend.hardware.app_runtime import disconnect_persistent, peek_persistent_status
+from welding_app.backend.hardware.probe_control import periodic_hardware_probe_paused
+from welding_app.backend.hardware.status_probe import HardwareProbeBundle
+from welding_app.config import APP_NAME, APP_VERSION, DEFAULT_HARDWARE_ROBOT_IP
 from welding_app.pages import (
     ParameterSettingsPage,
     ProductionReportPage,
@@ -23,6 +27,8 @@ from welding_app.views.geometry_view import GeometryView
 from welding_app.views.simulation_view import SimulationView
 from welding_app.widgets.bottom_monitor_panel import BottomMonitorPanel
 from welding_app.widgets.execution_control_panel import ExecutionControlPanel
+from welding_app.widgets.hardware_probe_worker import HardwareProbeSignals, PersistentHardwareConnectRunnable
+from welding_app.widgets.real_robot_tcp_poll_thread import RealRobotTcpPollThread
 from welding_app.widgets.log_panel import LogPanel
 from welding_app.widgets.simulation_panel import SimulationPanel
 from welding_app.widgets.status_monitor import StatusMonitor
@@ -60,6 +66,19 @@ class WeldingMainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.page_map: dict[str, QWidget] = {}
 
+        self._hardware_robot_ip = DEFAULT_HARDWARE_ROBOT_IP
+        self._hardware_io_busy = False
+        self._last_logged_robot_ok: bool | None = None
+        self._last_logged_camera_ok: bool | None = None
+        self._probe_signals = HardwareProbeSignals(self)
+        self._probe_signals.finished.connect(
+            self._on_persistent_connect_finished,
+            Qt.ConnectionType.QueuedConnection,
+        )
+        self._hw_health_timer = QTimer(self)
+        self._hw_health_timer.setInterval(8000)
+        self._hw_health_timer.timeout.connect(self._tick_hardware_health)
+
         self._build_layout()
         self._build_status_bar()
         self._connect_signals()
@@ -68,6 +87,15 @@ class WeldingMainWindow(QMainWindow):
         self.log_panel.append_log(f"{APP_NAME}启动完成")
         self.log_panel.append_log("正在接入默认 UR5e 机器人仿真模型")
         QTimer.singleShot(300, self._load_default_robot)
+        QTimer.singleShot(900, self._enqueue_persistent_connect)
+        self._hw_health_timer.start()
+
+        self._tcp_poll_thread = RealRobotTcpPollThread(interval_ms=50, parent=self)
+        self._tcp_poll_thread.pose_mm_deg.connect(
+            self._on_real_robot_tcp_pose,
+            Qt.ConnectionType.QueuedConnection,
+        )
+        self._tcp_poll_thread.start()
 
     def _build_layout(self) -> None:
         root = QWidget()
@@ -127,6 +155,20 @@ class WeldingMainWindow(QMainWindow):
         self.geometry_view.logMessage.connect(self.log_panel.append_log)
         self.workpiece_geometry_view.logMessage.connect(self.log_panel.append_log)
         self.sim_view.modelLoaded.connect(self._on_model_loaded)
+
+    def _on_real_robot_tcp_pose(
+        self,
+        x_mm: float,
+        y_mm: float,
+        z_mm: float,
+        rx_deg: float,
+        ry_deg: float,
+        rz_deg: float,
+    ) -> None:
+        self.simulation_panel.tcp_telemetry_overlay.set_real_tcp_mm_deg(
+            x_mm, y_mm, z_mm, rx_deg, ry_deg, rz_deg
+        )
+        self.status_monitor.set_tcp_text(f"{x_mm:.3f}, {y_mm:.3f}, {z_mm:.3f}")
 
     def _switch_page(self, page_key: str) -> None:
         page = self.page_map.get(page_key)
@@ -195,7 +237,7 @@ class WeldingMainWindow(QMainWindow):
         if self.sim_view.current_model_key is not None:
             return
         self.simulation_panel.set_scene_status("加载中")
-        self.sim_view.load_model("ur5e")
+        self.sim_view.load_model("jaka_A5")
 
     def _on_task_selected(self, task_name: str) -> None:
         self.log_panel.append_log(f"选中焊缝任务：{task_name}")
@@ -207,6 +249,89 @@ class WeldingMainWindow(QMainWindow):
         self.simulation_panel.set_robot_loaded(model_key)
         self.status_monitor.set_robot(model_key)
         self.statusBar().showMessage("系统就绪")
+
+    def _enqueue_persistent_connect(self) -> None:
+        """后台建立常驻连接（login + 相机打开），与业务共用同一会话。"""
+        if periodic_hardware_probe_paused():
+            return
+        if self._hardware_io_busy:
+            return
+        self._hardware_io_busy = True
+        self.status_monitor.set_peripheral_sdk_summary("连接外设中…", ok=None)
+        runnable = PersistentHardwareConnectRunnable(
+            self._probe_signals,
+            robot_ip=self._hardware_robot_ip,
+        )
+        QThreadPool.globalInstance().start(runnable)
+
+    def _on_persistent_connect_finished(self, bundle: object) -> None:
+        self._hardware_io_busy = False
+        if not isinstance(bundle, HardwareProbeBundle):
+            return
+        self._apply_hardware_bundle(bundle)
+
+    def _tick_hardware_health(self) -> None:
+        """轻量心跳：读 TCP / 会话标志，不断开连接。"""
+        if periodic_hardware_probe_paused():
+            return
+        if self._hardware_io_busy:
+            return
+        self._apply_hardware_bundle(peek_persistent_status())
+
+    def _apply_hardware_bundle(self, bundle: HardwareProbeBundle) -> None:
+        self.simulation_panel.apply_hardware_probe(bundle)
+
+        target_ip = bundle.robot_ip or self._hardware_robot_ip
+        robot_changed = (
+            self._last_logged_robot_ok is None or self._last_logged_robot_ok != bundle.robot.ok
+        )
+        camera_changed = (
+            self._last_logged_camera_ok is None or self._last_logged_camera_ok != bundle.camera.ok
+        )
+
+        if robot_changed:
+            if bundle.robot.ok:
+                ip_show = bundle.robot.endpoint or target_ip
+                self.log_panel.append_log(
+                    f"机器人 SDK 常驻连接成功，保持登录 IP：{ip_show}",
+                    "INFO",
+                )
+            else:
+                self.log_panel.append_log(
+                    f"机器人 SDK 异常/不可用（配置 IP {target_ip}）：{bundle.robot.detail}",
+                    "WARN",
+                )
+            self._last_logged_robot_ok = bundle.robot.ok
+
+        if camera_changed:
+            if bundle.camera.ok:
+                dev = bundle.camera.endpoint or f"索引 {bundle.camera_device_index}"
+                self.log_panel.append_log(
+                    f"全局相机 SDK 常驻连接成功，设备：{dev}（device_index={bundle.camera_device_index}）",
+                    "INFO",
+                )
+            else:
+                self.log_panel.append_log(
+                    f"全局相机 SDK 异常/未连接（device_index={bundle.camera_device_index}）：{bundle.camera.detail}",
+                    "WARN",
+                )
+            self._last_logged_camera_ok = bundle.camera.ok
+
+        if bundle.bus_ok:
+            self.status_monitor.set_peripheral_sdk_summary("正常（机器人+相机）", ok=True)
+        else:
+            bad: list[str] = []
+            if not bundle.robot.ok:
+                bad.append("机器人")
+            if not bundle.camera.ok:
+                bad.append("相机")
+            self.status_monitor.set_peripheral_sdk_summary(f"异常（{'、'.join(bad)}）", ok=False)
+
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
+        if hasattr(self, "_tcp_poll_thread"):
+            self._tcp_poll_thread.stop_and_wait()
+        disconnect_persistent()
+        super().closeEvent(event)
 
     def _run_simulation_preview(self) -> None:
         self.sim_view.run_weld_preview()

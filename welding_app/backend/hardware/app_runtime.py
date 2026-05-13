@@ -1,0 +1,130 @@
+"""Process-wide persistent robot / camera sessions for real workflows.
+
+UI 周期任务只调用 :func:`peek_persistent_status` 做轻量检查（如读 TCP），
+不再 login/logout，避免与业务抢占 SDK 会话。
+"""
+
+from __future__ import annotations
+
+import threading
+from typing import Optional
+
+from .base import CameraBackend, RobotBackend
+from .exceptions import HardwareError, NotConnectedError
+from .factories import create_camera, create_robot
+from .status_probe import HardwareProbeBundle, ProbeOutcome
+
+_lock = threading.Lock()
+_robot: Optional[RobotBackend] = None
+_camera: Optional[CameraBackend] = None
+_robot_ip: str = ""
+_camera_device_index: int = 0
+
+
+def persistent_connect_rceshi(*, robot_ip: str, camera_device_index: int = 0) -> HardwareProbeBundle:
+    """建立并**保持**节卡 + VSensor 连接；会先断开旧会话。"""
+    global _robot, _camera, _robot_ip, _camera_device_index
+
+    disconnect_persistent()
+
+    r: RobotBackend | None = None
+    try:
+        r = create_robot("rceshi_jaka", ip=robot_ip)
+        r.connect()
+        robot_out = ProbeOutcome(True, "", endpoint=robot_ip)
+    except Exception as exc:  # noqa: BLE001
+        robot_out = ProbeOutcome(False, str(exc).strip() or type(exc).__name__)
+        r = None
+
+    c: CameraBackend | None = None
+    try:
+        c = create_camera("rceshi_vsensor", device_index=camera_device_index)
+        c.connect()
+        endpoint = str(getattr(c, "last_connected_endpoint", "") or "").strip()
+        if not endpoint:
+            endpoint = f"设备索引 {camera_device_index}"
+        camera_out = ProbeOutcome(True, "", endpoint=endpoint)
+    except Exception as exc:  # noqa: BLE001
+        camera_out = ProbeOutcome(False, str(exc).strip() or type(exc).__name__)
+        c = None
+
+    with _lock:
+        _robot = r
+        _camera = c
+        _robot_ip = robot_ip
+        _camera_device_index = camera_device_index
+
+    return HardwareProbeBundle(
+        robot=robot_out,
+        camera=camera_out,
+        robot_ip=robot_ip,
+        camera_device_index=camera_device_index,
+    )
+
+
+def disconnect_persistent() -> None:
+    """释放机器人与相机（退出应用或整机重连前调用）。"""
+    global _robot, _camera
+
+    with _lock:
+        c = _camera
+        r = _robot
+        _camera = None
+        _robot = None
+
+    if c is not None:
+        try:
+            c.disconnect()
+        except Exception:
+            pass
+    if r is not None:
+        try:
+            r.disconnect()
+        except Exception:
+            pass
+
+
+def get_persistent_robot() -> RobotBackend | None:
+    """业务线程取机器人实例；可能为 ``None`` 或尚未 ``connect()``。"""
+    with _lock:
+        return _robot
+
+
+def get_persistent_camera() -> CameraBackend | None:
+    with _lock:
+        return _camera
+
+
+def peek_persistent_status() -> HardwareProbeBundle:
+    """在**不断开**的前提下推断在线状态（机器人多读一次 TCP 作探活）。"""
+    with _lock:
+        r = _robot
+        c = _camera
+        rip = _robot_ip or ""
+        cidx = _camera_device_index
+
+    robot_out: ProbeOutcome
+    if r is None or not r.is_connected():
+        robot_out = ProbeOutcome(False, "未连接")
+    else:
+        try:
+            r.get_tcp_pose()
+            robot_out = ProbeOutcome(True, "", endpoint=rip)
+        except (HardwareError, NotConnectedError, OSError, RuntimeError) as exc:
+            robot_out = ProbeOutcome(False, str(exc).strip() or type(exc).__name__)
+
+    camera_out: ProbeOutcome
+    if c is None or not c.is_connected():
+        camera_out = ProbeOutcome(False, "未连接")
+    else:
+        endpoint = ""
+        raw = getattr(c, "last_connected_endpoint", "") or ""
+        endpoint = str(raw).strip()
+        camera_out = ProbeOutcome(True, "", endpoint=endpoint or f"设备索引 {cidx}")
+
+    return HardwareProbeBundle(
+        robot=robot_out,
+        camera=camera_out,
+        robot_ip=rip,
+        camera_device_index=cidx,
+    )
