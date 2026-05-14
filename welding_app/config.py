@@ -15,8 +15,11 @@ APP_NAME = "邦普工业自动化焊接执行软件"
 APP_VERSION = "V1.0.0"
 DEFAULT_USER = "admin"
 
-# 节卡机器人 TCP（外设 SDK 轮询）；可用环境变量覆盖
+# 真实硬件后端；可用环境变量覆盖，便于替换机器人或相机厂家实现。
+DEFAULT_HARDWARE_ROBOT_BACKEND = os.environ.get("QIYU_ROBOT_BACKEND", "rceshi_jaka")
+DEFAULT_HARDWARE_CAMERA_BACKEND = os.environ.get("QIYU_CAMERA_BACKEND", "rceshi_vsensor")
 DEFAULT_HARDWARE_ROBOT_IP = os.environ.get("QIYU_ROBOT_IP", "192.168.1.10")
+DEFAULT_HARDWARE_CAMERA_DEVICE_INDEX = int(os.environ.get("QIYU_CAMERA_DEVICE_INDEX", "0"))
 
 
 def ensure_runtime_dirs() -> None:

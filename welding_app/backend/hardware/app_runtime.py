@@ -17,19 +17,27 @@ from .status_probe import HardwareProbeBundle, ProbeOutcome
 _lock = threading.Lock()
 _robot: Optional[RobotBackend] = None
 _camera: Optional[CameraBackend] = None
+_robot_backend: str = ""
+_camera_backend: str = ""
 _robot_ip: str = ""
 _camera_device_index: int = 0
 
 
-def persistent_connect_rceshi(*, robot_ip: str, camera_device_index: int = 0) -> HardwareProbeBundle:
-    """建立并**保持**节卡 + VSensor 连接；会先断开旧会话。"""
-    global _robot, _camera, _robot_ip, _camera_device_index
+def persistent_connect(
+    *,
+    robot_backend: str,
+    camera_backend: str,
+    robot_ip: str,
+    camera_device_index: int = 0,
+) -> HardwareProbeBundle:
+    """Build and keep configured robot/camera sessions; replaces any old session."""
+    global _robot, _camera, _robot_backend, _camera_backend, _robot_ip, _camera_device_index
 
     disconnect_persistent()
 
     r: RobotBackend | None = None
     try:
-        r = create_robot("rceshi_jaka", ip=robot_ip)
+        r = create_robot(robot_backend, ip=robot_ip)
         r.connect()
         robot_out = ProbeOutcome(True, "", endpoint=robot_ip)
     except Exception as exc:  # noqa: BLE001
@@ -38,7 +46,7 @@ def persistent_connect_rceshi(*, robot_ip: str, camera_device_index: int = 0) ->
 
     c: CameraBackend | None = None
     try:
-        c = create_camera("rceshi_vsensor", device_index=camera_device_index)
+        c = create_camera(camera_backend, device_index=camera_device_index)
         c.connect()
         endpoint = str(getattr(c, "last_connected_endpoint", "") or "").strip()
         if not endpoint:
@@ -51,12 +59,16 @@ def persistent_connect_rceshi(*, robot_ip: str, camera_device_index: int = 0) ->
     with _lock:
         _robot = r
         _camera = c
+        _robot_backend = robot_backend
+        _camera_backend = camera_backend
         _robot_ip = robot_ip
         _camera_device_index = camera_device_index
 
     return HardwareProbeBundle(
         robot=robot_out,
         camera=camera_out,
+        robot_backend=robot_backend,
+        camera_backend=camera_backend,
         robot_ip=robot_ip,
         camera_device_index=camera_device_index,
     )
@@ -100,6 +112,8 @@ def peek_persistent_status() -> HardwareProbeBundle:
     with _lock:
         r = _robot
         c = _camera
+        rkind = _robot_backend
+        ckind = _camera_backend
         rip = _robot_ip or ""
         cidx = _camera_device_index
 
@@ -125,6 +139,8 @@ def peek_persistent_status() -> HardwareProbeBundle:
     return HardwareProbeBundle(
         robot=robot_out,
         camera=camera_out,
+        robot_backend=rkind,
+        camera_backend=ckind,
         robot_ip=rip,
         camera_device_index=cidx,
     )

@@ -27,7 +27,7 @@ class StatusMonitor(QWidget):
         form.setContentsMargins(10, 8, 10, 8)
         form.setSpacing(7)
         form.addRow("机器人", self.robot_state)
-        form.addRow("外设SDK", self.peripheral_state)
+        form.addRow("外设状态", self.peripheral_state)
         form.addRow("控制器", self.controller_state)
         form.addRow("TCP", self.tcp_state)
         form.addRow("程序", self.program_state)
@@ -45,7 +45,7 @@ class StatusMonitor(QWidget):
         self.robot_state.setText(model_key)
         self.controller_state.setText("仿真在线")
 
-    def set_peripheral_sdk_summary(self, text: str, *, ok: bool | None) -> None:
+    def set_peripheral_summary(self, text: str, *, ok: bool | None) -> None:
         """ok=None 表示检测中；True/False 为外设链路是否双通。"""
         self.peripheral_state.setText(text)
         if ok is None:

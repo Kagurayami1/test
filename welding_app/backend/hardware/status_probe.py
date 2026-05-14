@@ -1,4 +1,4 @@
-"""Synchronous probe for rceshi robot / VSensor camera (short connect/disconnect)."""
+"""Synchronous hardware probes (short connect/disconnect)."""
 
 from __future__ import annotations
 
@@ -15,10 +15,24 @@ class ProbeOutcome:
     endpoint: str = ""
 
 
-def probe_rceshi_robot(ip: str) -> ProbeOutcome:
-    """Try ``login`` then ``logout`` on default JAKA backend."""
+@dataclass(frozen=True, slots=True)
+class HardwareProbeBundle:
+    robot: ProbeOutcome
+    camera: ProbeOutcome
+    robot_backend: str = ""
+    camera_backend: str = ""
+    robot_ip: str = ""
+    camera_device_index: int = 0
+
+    @property
+    def bus_ok(self) -> bool:
+        return self.robot.ok and self.camera.ok
+
+
+def probe_robot(kind: str, *, ip: str) -> ProbeOutcome:
+    """Try connect/disconnect on a configured robot backend."""
     try:
-        robot = create_robot("rceshi_jaka", ip=ip)
+        robot = create_robot(kind, ip=ip)
         robot.connect()
         try:
             robot.disconnect()
@@ -29,10 +43,10 @@ def probe_rceshi_robot(ip: str) -> ProbeOutcome:
         return ProbeOutcome(False, str(exc).strip() or type(exc).__name__)
 
 
-def probe_rceshi_camera(*, device_index: int = 0) -> ProbeOutcome:
-    """Try camera discovery + connect + ``DeviceUnInit``."""
+def probe_camera(kind: str, *, device_index: int = 0) -> ProbeOutcome:
+    """Try connect/disconnect on a configured camera backend."""
     try:
-        cam = create_camera("rceshi_vsensor", device_index=device_index)
+        cam = create_camera(kind, device_index=device_index)
         cam.connect()
         endpoint = str(getattr(cam, "last_connected_endpoint", "") or "").strip()
         if not endpoint:
@@ -46,22 +60,18 @@ def probe_rceshi_camera(*, device_index: int = 0) -> ProbeOutcome:
         return ProbeOutcome(False, str(exc).strip() or type(exc).__name__)
 
 
-@dataclass(frozen=True, slots=True)
-class HardwareProbeBundle:
-    robot: ProbeOutcome
-    camera: ProbeOutcome
-    robot_ip: str = ""
-    camera_device_index: int = 0
-
-    @property
-    def bus_ok(self) -> bool:
-        return self.robot.ok and self.camera.ok
-
-
-def probe_rceshi_bundle(*, robot_ip: str, camera_device_index: int = 0) -> HardwareProbeBundle:
+def probe_hardware_bundle(
+    *,
+    robot_backend: str,
+    camera_backend: str,
+    robot_ip: str,
+    camera_device_index: int = 0,
+) -> HardwareProbeBundle:
     return HardwareProbeBundle(
-        robot=probe_rceshi_robot(robot_ip),
-        camera=probe_rceshi_camera(device_index=camera_device_index),
+        robot=probe_robot(robot_backend, ip=robot_ip),
+        camera=probe_camera(camera_backend, device_index=camera_device_index),
+        robot_backend=robot_backend,
+        camera_backend=camera_backend,
         robot_ip=robot_ip,
         camera_device_index=camera_device_index,
     )

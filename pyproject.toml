@@ -22,8 +22,12 @@ robot-planning-sim = "welding_app.app:main"
 packages = [
     "welding_app",
     "welding_app.backend",
+    "welding_app.backend.hardware",
+    "welding_app.backend.hardware.backends",
     "welding_app.backend.simulation",
+    "welding_app.controllers",
     "welding_app.io",
+    "welding_app.view_models",
     "welding_app.views",
     "welding_app.widgets",
     "moveit_gui",

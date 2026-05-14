@@ -5,7 +5,7 @@ from .app_runtime import (
     get_persistent_camera,
     get_persistent_robot,
     peek_persistent_status,
-    persistent_connect_rceshi,
+    persistent_connect,
 )
 from .backends import register_builtin_backends
 from .exceptions import (
@@ -35,7 +35,7 @@ from .types import CameraConnectSpec, Pose6, RobotConnectSpec
 register_builtin_backends()
 
 __all__ = [
-    "persistent_connect_rceshi",
+    "persistent_connect",
     "disconnect_persistent",
     "get_persistent_robot",
     "get_persistent_camera",

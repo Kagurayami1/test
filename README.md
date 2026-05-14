@@ -4,6 +4,20 @@
 
 这份 README 面向新接手开发者，目标是让你快速知道：项目怎么启动、主流程怎么跑、每个目录和文件负责什么、常见修改应该从哪里入手。
 
+## 2026-05-13 更新摘要
+
+今天的主要改动集中在“自定义机器人模型接入”和“真实硬件接入框架”两条线：
+
+- 新增 JAKA A5 机器人仿真资源，包含 `assets/jaka_A5/jaka_a5.xml`、`scene.xml`、`robot.urdf`、六轴 STL 网格和模型说明文档。
+- 将 JAKA A5 注册到仿真模型列表，执行控制面板的机器人下拉框改为自动读取 `AVAILABLE_MODELS`。
+- 优化 JAKA A5 的 MuJoCo 显示材质，当前每个 link/轴都可以在 `jaka_a5.xml` 中独立指定颜色。
+- 新增 `sdk/` 目录，用于收纳真实机器人、相机等厂家 SDK 文件和说明，目前包含 JAKA 机器人 SDK 与 VSensor 相机 SDK。
+- 新增 `welding_app/backend/hardware/` 硬件抽象层，提供机器人、相机、状态探测、工厂创建、运行时服务和异常类型。
+- 新增硬件探测与 TCP 轮询相关 Qt Worker，避免把真实设备状态读取逻辑塞进主窗口和 UI 控件。
+- 硬件后端类型改为配置驱动，默认机器人/相机后端通过 `QIYU_ROBOT_BACKEND`、`QIYU_CAMERA_BACKEND` 等环境变量覆盖。
+- 系统状态浮层改为消费 `SystemStatusViewModel`，UI 不再直接依赖硬件探测结果结构或具体 SDK 命名。
+- 新增硬件工厂、状态探测、探测控制、应用运行时等测试，保证新抽象层能独立验证。
+
 ## 快速启动
 
 推荐使用项目已有的 `qiyu` Conda 环境。
@@ -41,6 +55,7 @@ cd /d D:\qiyu\09RobotPlanningSim
 main.py
   -> welding_app.app.main()
       -> QApplication / 全局 QSS / WeldingMainWindow
+          -> HardwareController
           -> TopNavigationBar
           -> TaskExecutionPage
               -> WeldTaskPanel
@@ -51,7 +66,7 @@ main.py
           -> WorkpieceManagerPage / ProductionReportPage / ParameterSettingsPage
 ```
 
-主应用代码集中在 `welding_app/`。机器人仿真核心在 `welding_app/backend/simulation/`。机器人模型资源在 `assets/`。MoveIt/RViz 风格的独立规划工作台在 `moveit_gui/`，当前主界面不默认进入它。
+主应用代码集中在 `welding_app/`。页面装配在 `welding_app/main_window.py`，硬件会话和状态轮询在 `welding_app/controllers/`，机器人仿真核心在 `welding_app/backend/simulation/`。机器人模型资源在 `assets/`。MoveIt/RViz 风格的独立规划工作台在 `moveit_gui/`，当前主界面不默认进入它。
 
 ## 当前功能
 
@@ -62,6 +77,8 @@ main.py
 - 工件管理：支持 PCD 点云导入、STL 模型导入、TCP 轨迹预览和清空场景。
 - 底部监控：运行日志、报警信息、IO 状态明细、IO 状态灯。
 - 用户信息：通过右上角“当前用户”弹窗展示和编辑基础用户信息。
+- 自定义机器人：当前已接入 JAKA A5 模型，可在仿真模型下拉框中加载。
+- 硬件接入框架：已建立机器人/相机抽象接口、stub 后端、厂家后端、状态探测和服务层。
 
 ## 目录职责
 
@@ -77,6 +94,7 @@ main.py
 |-- resources/styles/               全局 QSS 样式。
 |-- welding_app/                    当前主应用。
 |-- moveit_gui/                     独立路径规划工作台。
+|-- sdk/                            厂家 SDK、硬件库文件和接入说明。
 |-- assets/                         MuJoCo 机器人模型资源。
 |-- docs/                           额外说明文档。
 |-- runtime/                        运行时生成文件、补丁模型、日志。
@@ -102,9 +120,30 @@ main.py
 | `welding_app/__init__.py` | Python 包标识。 | 让 `welding_app` 可被正常导入。 |
 | `welding_app/app.py` | 创建 `QApplication`，加载样式，创建主窗口，默认最大化显示。 | 应用生命周期入口。 |
 | `welding_app/config.py` | 项目路径、运行目录、应用名、版本号、默认用户等常量。 | 应用级配置集中管理，避免字符串散落。 |
-| `welding_app/main_window.py` | 主窗口装配层，创建各页面/面板，连接信号，处理页面切换和主流程事件。 | UI 编排中心，不应堆太多具体控件细节。 |
+| `welding_app/main_window.py` | 主窗口装配层，创建各页面/面板，连接页面级信号，处理页面切换和仿真/工件入口事件。 | UI 编排中心，真实硬件会话已下沉到 controller。 |
 | `welding_app/pages.py` | 工件管理、生产报表、参数设置、登录页等静态/半静态页面。 | 放非任务执行页的大型页面 UI。 |
 | `welding_app/styles.py` | 读取 `resources/styles/dark_industrial.qss` 并导出 `APP_STYLE`。 | 全局样式加载入口。 |
+
+硬件默认配置位于 `welding_app/config.py`：
+
+- `QIYU_ROBOT_BACKEND`：机器人后端 key，默认 `rceshi_jaka`。
+- `QIYU_CAMERA_BACKEND`：相机后端 key，默认 `rceshi_vsensor`。
+- `QIYU_ROBOT_IP`：机器人控制器 IP。
+- `QIYU_CAMERA_DEVICE_INDEX`：相机设备索引。
+
+## `welding_app/controllers/` 应用控制器
+
+| 文件 | 作用 | 意义 |
+| --- | --- | --- |
+| `controllers/__init__.py` | Python 包标识。 | 放置跨多个 UI 控件的应用流程控制器。 |
+| `controllers/hardware_controller.py` | 管理真实机器人/相机常驻连接、硬件状态心跳、真实 TCP 轮询和相关 UI 状态同步。 | 把硬件会话生命周期从 `main_window.py` 拆出，避免主窗口继续膨胀。 |
+
+## `welding_app/view_models/` UI 状态模型
+
+| 文件 | 作用 | 意义 |
+| --- | --- | --- |
+| `view_models/__init__.py` | Python 包标识。 | 放置 UI 可直接消费的数据模型。 |
+| `view_models/system_status.py` | 定义 `SystemStatusViewModel` 和 `SystemStatusItem`。 | 让状态浮层只关心“显示什么”，不关心数据来自哪个 SDK 或硬件后端。 |
 
 ## `welding_app/widgets/` UI 组件
 

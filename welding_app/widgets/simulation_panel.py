@@ -11,13 +11,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from welding_app.backend.hardware.status_probe import HardwareProbeBundle
 from welding_app.views.geometry_view import GeometryView
 from welding_app.views.simulation_view import SimulationView
+from welding_app.view_models.system_status import SystemStatusViewModel
 
 
 class SystemStateOverlay(QFrame):
-    """左上系统状态：外设 SDK 与生产子系统占位行。"""
+    """左上系统状态：只显示系统状态，不关心具体硬件后端实现。"""
 
     def __init__(self) -> None:
         super().__init__()
@@ -35,8 +35,8 @@ class SystemStateOverlay(QFrame):
         self._value_labels: dict[str, QLabel] = {}
         for key, name, value, state in [
             ("bus", "设备链路", "检测中…", "warn"),
-            ("robot_sdk", "机器人SDK", "—", "warn"),
-            ("camera_sdk", "全局相机SDK", "—", "warn"),
+            ("robot", "机器人", "—", "warn"),
+            ("camera", "全局相机", "—", "warn"),
             ("welder", "焊机", "未接入", "warn"),
             ("local_cam", "局部相机", "未接入", "warn"),
             ("torch_clean", "清枪装置", "未接入", "warn"),
@@ -69,25 +69,9 @@ class SystemStateOverlay(QFrame):
         }.get(state, "stateValueWarn")
         value_label.setObjectName(obj)
 
-    def apply_hardware_probe(self, bundle: HardwareProbeBundle) -> None:
-        """根据短连接探测结果刷新 SDK 三行。"""
-        bus_state = "ok" if bundle.bus_ok else "error"
-        self._set_row("bus", "正常" if bundle.bus_ok else "异常", bus_state, "")
-
-        r_ok = bundle.robot.ok
-        self._set_row(
-            "robot_sdk",
-            "正常" if r_ok else "异常",
-            "ok" if r_ok else "error",
-            bundle.robot.detail,
-        )
-        c_ok = bundle.camera.ok
-        self._set_row(
-            "camera_sdk",
-            "正常" if c_ok else "异常",
-            "ok" if c_ok else "error",
-            bundle.camera.detail,
-        )
+    def apply_status(self, status: SystemStatusViewModel) -> None:
+        for item in status.items:
+            self._set_row(item.key, item.value, item.state, item.tooltip)
 
     def _set_row(self, key: str, text: str, state: str, tooltip: str) -> None:
         lab = self._value_labels.get(key)
@@ -142,7 +126,7 @@ class TcpTelemetryOverlay(QFrame):
             name_label.setObjectName("tcpValue")
             value_label = QLabel("—")
             value_label.setObjectName("tcpValue")
-            value_label.setToolTip("实机节卡 TCP：位置 mm，姿态 °（与 SDK get_actual_tcp_position 一致）")
+            value_label.setToolTip("实机 TCP：位置 mm，姿态 °")
             # 130 左右即可保证 \"-1234.567 mm\" 这类完整显示，同时整体不至于太宽
             value_label.setMinimumWidth(130)
             self._value_labels[key] = value_label
@@ -242,8 +226,8 @@ class SimulationPanel(QWidget):
     def set_scene_status(self, text: str) -> None:
         self.scene_status = text
 
-    def apply_hardware_probe(self, bundle: HardwareProbeBundle) -> None:
-        self.system_state_overlay.apply_hardware_probe(bundle)
+    def apply_system_status(self, status: SystemStatusViewModel) -> None:
+        self.system_state_overlay.apply_status(status)
 
     def show_simulation(self) -> None:
         self.stack.setCurrentIndex(0)
