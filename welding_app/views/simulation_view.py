@@ -8,14 +8,21 @@ from welding_app.config import ASSET_ROOT
 
 
 class SimulationView(QWidget):
+    """主仿真视图；含实机关节同步与仿真关节测试等信号。"""
+
     logMessage = Signal(str, str)
     modelLoaded = Signal(str)
+    realRobotMirrorDisabledForSimTest = Signal()
+    realRobotTcpMirrorDisabledForSimTest = Signal()
+    simulationPauseStateChanged = Signal(bool)
 
     def __init__(self) -> None:
         super().__init__()
         self.asset_root = ASSET_ROOT
         self.current_model_key: str | None = None
         self.gl_widget = None
+        self._mirror_real_robot_desired = False
+        self._mirror_tcp_desired = False
 
         self._layout = QStackedLayout(self)
         self.placeholder = QLabel("3D机器人焊接仿真视图")
@@ -59,6 +66,7 @@ class SimulationView(QWidget):
             self.current_model_key = model_key
             self._layout.setCurrentWidget(gl_widget)
             gl_widget.setFocus()
+            gl_widget.set_mirror_real_robot(self._mirror_real_robot_desired)
             self.modelLoaded.emit(model_key)
             self.logMessage.emit(f"已加载机器人模型：{model_key}", "INFO")
         except Exception as exc:
@@ -72,13 +80,114 @@ class SimulationView(QWidget):
         self.gl_widget.update()
         self.logMessage.emit("仿真已复位", "INFO")
 
-    def set_paused(self, paused: bool) -> None:
+    def set_paused(self, paused: bool, *, log: bool = True) -> None:
         if self.gl_widget is None or self.gl_widget.core is None:
-            self.logMessage.emit("尚未加载机器人，无法切换暂停状态", "WARN")
+            if log:
+                self.logMessage.emit("尚未加载机器人，无法切换暂停状态", "WARN")
             return
         self.gl_widget.core.control_state.paused = paused
         self.gl_widget.update()
-        self.logMessage.emit("仿真暂停" if paused else "仿真继续", "INFO")
+        if log:
+            self.logMessage.emit("仿真暂停" if paused else "仿真继续", "INFO")
+
+    def set_real_robot_joint_mirror_enabled(self, on: bool, *, log: bool = True) -> None:
+        self._mirror_real_robot_desired = bool(on)
+        if self.gl_widget is not None:
+            self.gl_widget.set_mirror_real_robot(self._mirror_real_robot_desired)
+        if log:
+            self.logMessage.emit(
+                "已开启实机关节同步到仿真（建议加载与实机一致的机械臂模型，如 jaka_A5）"
+                if on
+                else "已关闭实机关节同步",
+                "INFO",
+            )
+
+    def set_real_robot_tcp_mirror_enabled(self, on: bool, *, log: bool = True) -> None:
+        self._mirror_tcp_desired = bool(on)
+        if log:
+            self.logMessage.emit(
+                "已开启实机 TCP（位姿）同步到仿真：末端需为 attachment_site；"
+                "节卡姿态 R=Rz·Ry·Rx；相对 SDK 对 -X,+Y,-Z(mm) 与 -Rx,+Ry,-Rz(rad) 再乘标定。"
+                "可选 assets/jaka_A5/tcp_calib.json。"
+                if on
+                else "已关闭实机 TCP 同步到仿真",
+                "INFO",
+            )
+
+    def get_arm_joint_positions_radians(self) -> tuple[float, ...] | None:
+        if self.gl_widget is None or self.gl_widget.core is None:
+            return None
+        core = self.gl_widget.core
+        off = int(core.qpos_offset)
+        n = int(core.num_joints)
+        arr = np.asarray(core.data.qpos[off : off + n], dtype=np.float64)
+        return tuple(float(x) for x in arr)
+
+    def apply_real_robot_tcp_pose_mm_rad(
+        self,
+        x_mm: float,
+        y_mm: float,
+        z_mm: float,
+        rx_rad: float,
+        ry_rad: float,
+        rz_rad: float,
+    ) -> None:
+        if not self._mirror_tcp_desired:
+            return
+        if self.gl_widget is None or self.gl_widget.core is None:
+            return
+        ok, err = self.gl_widget.apply_real_tcp_pose_mm_rad(
+            x_mm, y_mm, z_mm, rx_rad, ry_rad, rz_rad
+        )
+        self.gl_widget.update()
+        if not ok and err:
+            self.logMessage.emit(f"实机 TCP→仿真 IK：{err}", "WARN")
+
+    def apply_real_robot_joint_mirror(self, joints_rad: object) -> None:
+        if self.gl_widget is None or self.gl_widget.core is None:
+            return
+        self.gl_widget.apply_mirror_joint_positions(joints_rad)
+        self.gl_widget.update()
+
+    def apply_simulation_joint_targets_degrees(self, degrees: object) -> None:
+        """仿真测试：将当前已加载模型的关节设为目标角（度），仅前 6 轴与界面一致。"""
+        import math
+
+        if self.gl_widget is None or self.gl_widget.core is None:
+            self.logMessage.emit("尚未加载仿真模型，无法设置关节。", "WARN")
+            return
+        if not isinstance(degrees, (tuple, list)) or len(degrees) != 6:
+            self.logMessage.emit("仿真关节测试：需要 6 个角度（度）。", "WARN")
+            return
+        core = self.gl_widget.core
+        off = core.qpos_offset
+        full = np.asarray(
+            core.data.qpos[off : off + core.num_joints],
+            dtype=np.float64,
+        ).copy()
+        for i in range(min(6, core.num_joints)):
+            full[i] = math.radians(float(degrees[i]))
+        had_mirror = bool(core.mirror_real_robot)
+        core.apply_simulation_joint_targets_radians(full)
+        if had_mirror:
+            self._mirror_real_robot_desired = False
+            self.gl_widget.set_mirror_real_robot(False)
+            self.realRobotMirrorDisabledForSimTest.emit()
+            self.logMessage.emit(
+                "已自动关闭「实机关节同步」（否则实机轮询会覆盖仿真目标角，姿态会像下垂）。",
+                "WARN",
+            )
+        if self._mirror_tcp_desired:
+            self._mirror_tcp_desired = False
+            self.realRobotTcpMirrorDisabledForSimTest.emit()
+            self.logMessage.emit("仿真关节测试：已自动关闭「实机 TCP 同步」。", "WARN")
+        self.logMessage.emit(
+            f"仿真已运动到目标关节（度）：{', '.join(f'{float(degrees[i]):.2f}' for i in range(6))}"
+            "；已自动暂停仿真以固定姿态（无 mj_step，点「继续」恢复动力学）。",
+            "INFO",
+        )
+        self.set_paused(True, log=False)
+        self.simulationPauseStateChanged.emit(True)
 
     def run_weld_preview(self) -> None:
         if self.gl_widget is None or self.gl_widget.core is None:

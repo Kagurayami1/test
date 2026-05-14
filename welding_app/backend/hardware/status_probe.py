@@ -3,8 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol
 
 from .factories import create_camera, create_robot
+
+
+class _Connectable(Protocol):
+    def connect(self) -> None: ...
+
+    def disconnect(self) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,33 +38,31 @@ class HardwareProbeBundle:
 
 def probe_robot(kind: str, *, ip: str) -> ProbeOutcome:
     """Try connect/disconnect on a configured robot backend."""
+    robot = None
     try:
         robot = create_robot(kind, ip=ip)
         robot.connect()
-        try:
-            robot.disconnect()
-        except Exception:
-            pass
         return ProbeOutcome(True, "", endpoint=ip)
     except Exception as exc:  # noqa: BLE001
         return ProbeOutcome(False, str(exc).strip() or type(exc).__name__)
+    finally:
+        _disconnect_quietly(robot)
 
 
 def probe_camera(kind: str, *, device_index: int = 0) -> ProbeOutcome:
     """Try connect/disconnect on a configured camera backend."""
+    cam = None
     try:
         cam = create_camera(kind, device_index=device_index)
         cam.connect()
         endpoint = str(getattr(cam, "last_connected_endpoint", "") or "").strip()
         if not endpoint:
             endpoint = f"设备索引 {device_index}"
-        try:
-            cam.disconnect()
-        except Exception:
-            pass
         return ProbeOutcome(True, "", endpoint=endpoint)
     except Exception as exc:  # noqa: BLE001
         return ProbeOutcome(False, str(exc).strip() or type(exc).__name__)
+    finally:
+        _disconnect_quietly(cam)
 
 
 def probe_hardware_bundle(
@@ -75,3 +80,12 @@ def probe_hardware_bundle(
         robot_ip=robot_ip,
         camera_device_index=camera_device_index,
     )
+
+
+def _disconnect_quietly(device: _Connectable | None) -> None:
+    if device is None:
+        return
+    try:
+        device.disconnect()
+    except Exception:
+        pass

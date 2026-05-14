@@ -10,7 +10,7 @@ import math
 from functools import partial
 from pathlib import Path
 from dataclasses import dataclass, field
-from typing import Dict, List, Tuple, Optional, Callable
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 from enum import Enum
 import numpy as np
 
@@ -43,6 +43,12 @@ from .collision_manager import CollisionManager
 from .path_planner import RRTConnect, PlanningResult
 from .scene_floor_runtime import resolve_model_xml_with_scene_floor
 from .demo_controller import DemoController
+from .tcp_sync.calibration import apply_tcp_calib_left, load_tcp_calib_T_left
+from .tcp_sync.site_ik import (
+    has_pose_ik_support,
+    solve_site_pose_ik,
+    solve_site_position_ik,
+)
 
 # 「帮助 → 操作说明」对话框正文（与侧栏原说明一致并略作补充）
 _OPERATION_HELP_TEXT = (
@@ -190,6 +196,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         # 仿真核心
         self.core = None
         self.model_key = "ur5e"
+        self._mirror_real_robot_enabled = False
         
         # 延迟初始化标志
         self._pending_context = False
@@ -293,6 +300,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         
         self.opt = mujoco.MjvOption()
         mujoco.mjv_defaultOption(self.opt)
+        self.core.mirror_real_robot = self._mirror_real_robot_enabled
         # 勿将 geomgroup 全开：group 3 为碰撞近似（胶囊等），与 group 2 网格同时显示会
         # 叠在一起，KUKA/UR 等 Menagerie 模型会变色、变形。默认 [1,1,1,0,0,0] 即可；
         # 障碍物已放在 group 2，仍可正常显示。
@@ -301,6 +309,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         """切换模型"""
         self.model_key = model_key
         self.core = ArmSimulationCore(model_path, model_config)
+        self.core.mirror_real_robot = self._mirror_real_robot_enabled
         self.scene = mujoco.MjvScene(self.core.model, maxgeom=10000)
         # 重新创建渲染上下文（model 变更后必须新建）
         self.context = mujoco.MjrContext(self.core.model, mujoco.mjtFontScale.mjFONTSCALE_150)
@@ -339,7 +348,88 @@ class MuJoCoGLWidget(QOpenGLWidget):
         # 更新 FPS
         if dt > 0:
             self.fps = 0.9 * self.fps + 0.1 * (1.0 / dt)
-            
+
+    def set_mirror_real_robot(self, enabled: bool) -> None:
+        """将实机关节角同步为仿真期望位形（需在 ``manual`` 等关节空间场景下使用）。"""
+        self._mirror_real_robot_enabled = bool(enabled)
+        if self.core is not None:
+            self.core.mirror_real_robot = self._mirror_real_robot_enabled
+            if enabled:
+                try:
+                    self.core.set_scenario("manual")
+                except ValueError:
+                    pass
+
+    def apply_mirror_joint_positions(self, radians: Sequence[float]) -> None:
+        if self.core is None or not self.core.mirror_real_robot:
+            return
+        self.core.apply_mirror_joint_pose_direct(radians)
+
+    def apply_real_tcp_pose_mm_rad(
+        self,
+        x_mm: float,
+        y_mm: float,
+        z_mm: float,
+        rx_rad: float,
+        ry_rad: float,
+        rz_rad: float,
+    ) -> tuple[bool, str]:
+        """实机 TCP（mm + 弧度）→ IK → 写入当前仿真。需模型含 ``attachment_site``。"""
+        if self.core is None:
+            return False, "仿真未初始化"
+        site_id = self._get_ee_site_id()
+        if site_id < 0:
+            return False, "当前模型无 attachment_site，无法做 TCP IK"
+
+        T_left = load_tcp_calib_T_left()
+        tgt_m, R_pose = apply_tcp_calib_left(T_left, x_mm, y_mm, z_mm, rx_rad, ry_rad, rz_rad)
+        model = self.core.model
+        data = self.core.data
+        off = self.core.qpos_offset
+        v0 = self.core.qvel_offset
+        n = self.core.num_joints
+        limits = self.core.joint_limits
+
+        self.core.mirror_real_robot = False
+        try:
+            if has_pose_ik_support() and n >= 6:
+                ok = solve_site_pose_ik(
+                    model,
+                    data,
+                    site_id=site_id,
+                    target_pos_m=tgt_m,
+                    target_rotmat=R_pose,
+                    qpos_offset=off,
+                    qvel_offset=v0,
+                    num_joints=n,
+                    joint_limits=limits,
+                )
+            else:
+                ok = solve_site_position_ik(
+                    model,
+                    data,
+                    site_id=site_id,
+                    target_pos_m=tgt_m,
+                    qpos_offset=off,
+                    qvel_offset=v0,
+                    num_joints=n,
+                    joint_limits=limits,
+                )
+        except Exception as exc:  # noqa: BLE001
+            return False, str(exc)
+
+        joints = np.asarray(data.qpos[off : off + n], dtype=np.float64).copy()
+        self.core.control_state.manual_targets[:] = joints
+        if self.core.position_actuators:
+            self.core.data.ctrl[:n] = joints
+        data.qvel[v0 : v0 + n] = 0.0
+        try:
+            self.core.set_scenario("manual")
+        except ValueError:
+            pass
+        mujoco.mj_forward(model, data)
+        return ok, ""
+
     def paintGL(self):
         """OpenGL 绘制：在 Qt 已把当前上下文设为 current 时调用，确保 MuJoCo 正确渲染。"""
         if self.core is None or self.scene is None:

@@ -31,6 +31,10 @@ class RobotBackend(ABC):
     def get_tcp_pose(self) -> Pose6:
         """Current tool-centre-point pose in the robot base frame."""
 
+    def get_joint_positions_radians(self) -> Sequence[float] | None:
+        """Actual joint angles in radians, base order; ``None`` if unsupported."""
+        return None
+
     def move_joint_positions(self, radians: Sequence[float]) -> None:
         """Optional motion API; default raises to signal unsupported stub."""
         raise NotImplementedError(f"{type(self).__name__} 未实现关节运动接口")

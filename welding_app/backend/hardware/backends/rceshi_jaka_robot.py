@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any, Sequence
+
+import numpy as np
 
 from welding_app.config import SDK_ROOT
 
@@ -15,6 +18,113 @@ from ..types import Pose6
 
 def jaka_bundle_dir() -> Path:
     return SDK_ROOT / "robots" / "jaka"
+
+
+def _jkrc_joint_payload_to_six(payload: object, *, depth: int = 0) -> tuple[float, ...] | None:
+    """解析 jkrc 关节数组。
+
+    - 常见：6 个 float（关节 1..6），或 7 个（索引 0 占位，1..6 为关节）。
+    - 部分版本 ``get_actual_joint_position`` 的 ``ret[1]`` 实为 ``get_robot_status`` 的
+      24 元组，关节角在索引 **19**（官方文档「robotstatus return data order」）。
+    """
+    if payload is None or depth > 3:
+        return None
+    if isinstance(payload, (list, tuple)) and len(payload) in (24, 25):
+        try:
+            return _jkrc_joint_payload_to_six(payload[19], depth=depth + 1)
+        except (IndexError, TypeError, ValueError):
+            return None
+    try:
+        arr = np.asarray(payload, dtype=np.float64).ravel()
+    except (TypeError, ValueError):
+        return None
+    n = int(arr.size)
+    if n >= 7:
+        return tuple(float(arr[i]) for i in range(1, 7))
+    if n == 6:
+        return tuple(float(arr[i]) for i in range(6))
+    return None
+
+
+def _jkrc_robot_status_explain(st: object) -> str:
+    """节卡 V3 ``get_robot_status`` 的 ``ret[1]``：索引 2=上电、3=使能；长度常为 25（文档曾写 24）。"""
+    if not isinstance(st, (list, tuple)) or len(st) < 4:
+        return ""
+    try:
+        inpos = st[1]
+        powered = st[2]
+        enabled = st[3]
+    except (IndexError, TypeError):
+        return ""
+    parts = [
+        f"robotstatus: len={len(st)}",
+        f"inpos={inpos!r}",
+        f"powered_on={powered!r}(需1)",
+        f"enabled={enabled!r}(需1)",
+    ]
+    try:
+        pi = int(powered)
+        ei = int(enabled)
+    except (TypeError, ValueError):
+        pi, ei = 0, 0
+    if pi != 1 or ei != 1:
+        parts.append(
+            "→ 未上电或未使能时伺服反馈关节角常为全0；请在示教器「上电+使能」，"
+            "或在连接后调用 jkrc 的 power_on()/enable_robot()（注意安全）"
+        )
+    if len(st) > 19:
+        try:
+            parts.append(f"joint_pos[19]={_jkrc_repr_short(st[19], 100)}")
+        except Exception as exc:  # noqa: BLE001
+            parts.append(f"joint_pos[19]_err={exc!r}")
+    return " | ".join(parts)
+
+
+def _jkrc_describe_joint_ret(method: str, ret: object) -> str:
+    """供界面日志排查：截断的原始返回结构说明。"""
+    parts: list[str] = [method]
+    if ret is None:
+        return f"{method}: ret=None"
+    try:
+        parts.append(f"ret0={ret[0]!r}")
+        body = ret[1]
+        parts.append(f"ret1_type={type(body).__name__}")
+        if isinstance(body, (list, tuple)):
+            parts.append(f"ret1_len={len(body)}")
+            if method == "get_robot_status" and len(body) >= 4:
+                parts.append(_jkrc_robot_status_explain(body))
+            if len(body) >= 24:
+                try:
+                    jp = body[19]
+                    parts.append(f"ret1[19]_type={type(jp).__name__}")
+                    parts.append(f"ret1[19]_preview={_jkrc_repr_short(jp)}")
+                except Exception as exc:  # noqa: BLE001
+                    parts.append(f"ret1[19]_err={exc!r}")
+            elif len(body) < 24:
+                parts.append(f"ret1_preview={_jkrc_repr_short(body)}")
+        else:
+            parts.append(f"ret1_preview={_jkrc_repr_short(body)}")
+    except Exception as exc:  # noqa: BLE001
+        parts.append(f"read_err={exc!r}")
+    return " | ".join(parts)
+
+
+def _jkrc_repr_short(obj: object, limit: int = 160) -> str:
+    try:
+        s = repr(obj)
+    except Exception as exc:  # noqa: BLE001
+        return f"<repr_err {exc!r}>"
+    return s if len(s) <= limit else s[: limit - 3] + "..."
+
+
+def _jkrc_rad_or_deg_to_rad(vals: tuple[float, ...]) -> tuple[float, ...]:
+    """若数值明显超出 ±2π，按度转弧度（兼容部分固件/封装）。"""
+    if not vals:
+        return vals
+    m = max(abs(v) for v in vals)
+    if m > 2.0 * math.pi + 0.01:
+        return tuple(math.radians(v) for v in vals)
+    return vals
 
 
 class RceshiJakaRobotBackend(RobotBackend):
@@ -34,6 +144,7 @@ class RceshiJakaRobotBackend(RobotBackend):
         self._ip = ip
         self._joint_speed_rad_s = float(joint_speed_rad_s)
         self._robot: Any = None
+        self.last_joint_sdk_trace: str = ""
 
     def connect(self) -> None:
         bundle = jaka_bundle_dir()
@@ -68,7 +179,7 @@ class RceshiJakaRobotBackend(RobotBackend):
         return self._robot is not None
 
     def get_tcp_pose(self) -> Pose6:
-        """TCP from ``get_actual_tcp_position()``：位置 mm，姿态与 SDK 一致（通常为弧度）。"""
+        """TCP from ``get_actual_tcp_position()``：位置 mm；姿态 Rx,Ry,Rz 与 SDK 一致（多为弧度，过大时按度解析）。"""
         if self._robot is None:
             raise NotConnectedError("rceshi_jaka 未连接")
         ret = self._robot.get_actual_tcp_position()
@@ -77,14 +188,87 @@ class RceshiJakaRobotBackend(RobotBackend):
         tcp = ret[1]
         if len(tcp) != 6:
             raise HardwareError(f"TCP 长度异常: {len(tcp)}")
+        rx, ry, rz = _jkrc_rad_or_deg_to_rad((float(tcp[3]), float(tcp[4]), float(tcp[5])))
         return Pose6(
             float(tcp[0]),
             float(tcp[1]),
             float(tcp[2]),
-            float(tcp[3]),
-            float(tcp[4]),
-            float(tcp[5]),
+            rx,
+            ry,
+            rz,
         )
+
+    def get_joint_positions_radians(self) -> Sequence[float] | None:
+        """读取当前关节角（弧度）。
+
+        依次尝试 ``get_actual_joint_position``、``get_joint_position``、``get_robot_status``
+        中索引 19 的 ``joint_position``；并兼容 ``ret[1]`` 为 24 元组整表的情况。
+        """
+        if self._robot is None:
+            raise NotConnectedError("rceshi_jaka 未连接")
+
+        dbg: list[str] = []
+
+        def _invoke(method: str) -> object | None:
+            fn = getattr(self._robot, method, None)
+            if not callable(fn):
+                dbg.append(f"{method}: <无此方法>")
+                return None
+            try:
+                ret = fn()
+            except Exception as exc:  # noqa: BLE001
+                dbg.append(f"{method}: 调用异常 {exc!r}")
+                return None
+            dbg.append(_jkrc_describe_joint_ret(method, ret))
+            if not isinstance(ret, (list, tuple)) or len(ret) < 2:
+                return None
+            return ret
+
+        def _six_from_ret(ret: object | None) -> tuple[float, ...] | None:
+            if ret is None or not isinstance(ret, (list, tuple)) or len(ret) < 2 or ret[0] != 0:
+                return None
+            return _jkrc_joint_payload_to_six(ret[1])
+
+        actual_ret = _invoke("get_actual_joint_position")
+        cmd_ret = _invoke("get_joint_position")
+
+        status_ret: object | None = None
+        st_fn = getattr(self._robot, "get_robot_status", None)
+        if callable(st_fn):
+            try:
+                status_ret = st_fn()
+                dbg.append(_jkrc_describe_joint_ret("get_robot_status", status_ret))
+            except Exception as exc:  # noqa: BLE001
+                dbg.append(f"get_robot_status: 调用异常 {exc!r}")
+
+        actual = _six_from_ret(actual_ret)
+        cmd = _six_from_ret(cmd_ret)
+        status_joints: tuple[float, ...] | None = None
+        if isinstance(status_ret, (list, tuple)) and len(status_ret) >= 2 and status_ret[0] == 0:
+            body = status_ret[1]
+            if isinstance(body, (list, tuple)) and len(body) > 19:
+                try:
+                    status_joints = _jkrc_joint_payload_to_six(body[19])
+                except (IndexError, TypeError, ValueError):
+                    status_joints = None
+
+        def _is_nonzero(t: tuple[float, ...] | None) -> bool:
+            return t is not None and any(abs(x) > 1e-9 for x in t)
+
+        chosen: tuple[float, ...] | None
+        if _is_nonzero(actual):
+            chosen = actual
+        elif _is_nonzero(cmd):
+            chosen = cmd
+        elif _is_nonzero(status_joints):
+            chosen = status_joints
+        else:
+            chosen = actual if actual is not None else (cmd if cmd is not None else status_joints)
+
+        self.last_joint_sdk_trace = " || ".join(dbg)
+        if chosen is None:
+            return None
+        return _jkrc_rad_or_deg_to_rad(chosen)
 
     def move_joint_positions(self, radians: Sequence[float]) -> None:
         """``joint_move(joint_move_radians, 0, False, speed)``，与 robot_module 一致。"""

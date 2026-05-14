@@ -1,12 +1,12 @@
 # 09RobotPlanningSim
 
-邦普工业自动化焊接执行软件。项目基于 PySide6 构建桌面端执行界面，集成 MuJoCo 机器人仿真、PyVista 几何显示、PCD/STL 工件预览、TCP 轨迹显示、焊缝任务选择、工艺参数设置、运行日志和 IO 状态监控。
+邦普工业自动化焊接执行软件。项目基于 PySide6 构建桌面端执行界面，集成 MuJoCo 机器人仿真、PyVista 几何显示、PCD/STL 工件预览、TCP 轨迹显示、焊缝任务选择、工艺参数设置、真实机器人/相机接入、运行日志和 IO 状态监控。
 
 这份 README 面向新接手开发者，目标是让你快速知道：项目怎么启动、主流程怎么跑、每个目录和文件负责什么、常见修改应该从哪里入手。
 
-## 2026-05-13 更新摘要
+## 2026-05-14 更新摘要
 
-今天的主要改动集中在“自定义机器人模型接入”和“真实硬件接入框架”两条线：
+近期主要改动集中在“自定义机器人模型接入”“真实硬件接入框架”和“实机同步仿真”三条线：
 
 - 新增 JAKA A5 机器人仿真资源，包含 `assets/jaka_A5/jaka_a5.xml`、`scene.xml`、`robot.urdf`、六轴 STL 网格和模型说明文档。
 - 将 JAKA A5 注册到仿真模型列表，执行控制面板的机器人下拉框改为自动读取 `AVAILABLE_MODELS`。
@@ -17,6 +17,11 @@
 - 硬件后端类型改为配置驱动，默认机器人/相机后端通过 `QIYU_ROBOT_BACKEND`、`QIYU_CAMERA_BACKEND` 等环境变量覆盖。
 - 系统状态浮层改为消费 `SystemStatusViewModel`，UI 不再直接依赖硬件探测结果结构或具体 SDK 命名。
 - 新增硬件工厂、状态探测、探测控制、应用运行时等测试，保证新抽象层能独立验证。
+- 新增 `welding_app/backend/simulation/tcp_sync/`，集中放置 JAKA/TCP 坐标轴修正、TCP 标定矩阵读取、site IK 求解等逻辑。
+- 实机关节同步改为直接写 MuJoCo `qpos` 并 `mj_forward`，用于实时展示实机姿态，减少通过 actuator/PD 跟随造成的视觉延迟。
+- 软件启动并且机器人常驻连接成功后，会自动开启“实机关节同步到仿真”，右侧勾选框同步勾选；用户仍可手动取消或重新开启。
+- TCP 同步链路修复为直接启用 TCP 位姿流驱动仿真，避免预同步状态挡住真实 TCP 数据。
+- 新增 `controllers/real_robot_sync.py`，将 TCP 预同步状态机从硬件控制器中拆出，降低 `HardwareController` 复杂度。
 
 ## 快速启动
 
@@ -26,6 +31,13 @@
 conda activate qiyu
 cd /d D:\qiyu\09RobotPlanningSim
 python main.py
+```
+
+如果不想切换当前 shell 环境，也可以直接通过 `conda run` 启动：
+
+```powershell
+cd /d D:\qiyu\09RobotPlanningSim
+conda run -n qiyu python main.py
 ```
 
 也可以使用 Windows 批处理入口：
@@ -38,6 +50,14 @@ cd /d D:\qiyu\09RobotPlanningSim
 
 启动后默认打开主窗口并最大化，默认加载 UR5e 仿真模型。
 
+启动后的默认行为：
+
+- 主窗口默认最大化显示，可通过右上角窗口按钮最小化、最大化/还原、关闭。
+- 默认加载 `ur5e` 仿真模型；可在右侧执行控制中切换 `jaka_A5`、`kuka_iiwa_14` 等模型。
+- 后台会尝试建立机器人和相机常驻连接。
+- 当机器人连接正常后，系统会自动开启“实机关节同步到仿真”，并同步勾选右侧复选框。
+- 如果用户手动取消关节同步，本次启动内不会被健康检查再次自动打开。
+
 ## 技术栈
 
 - Python 3.10+
@@ -46,6 +66,8 @@ cd /d D:\qiyu\09RobotPlanningSim
 - PyVista / PyVistaQt / VTK：点云、STL、轨迹几何显示
 - NumPy：轨迹和点云数据处理
 - scikit-learn：部分规划/几何逻辑的依赖预留
+- scipy：TCP 位姿 IK 中用于姿态求解；缺失时仍可走位置 IK 备用路径
+- 厂家 SDK：JAKA 机器人 SDK、VSensor 相机 SDK 等放在 `sdk/`
 
 依赖声明在 `pyproject.toml`、`requirements.txt` 和 `environment.yml` 中。
 

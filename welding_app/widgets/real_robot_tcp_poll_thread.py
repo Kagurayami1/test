@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import threading
 
 from PySide6.QtCore import QThread, Signal
 
@@ -11,14 +12,27 @@ from welding_app.backend.hardware.probe_control import periodic_hardware_probe_p
 
 
 class RealRobotTcpPollThread(QThread):
-    """Periodic :meth:`get_tcp_pose` on a worker thread; emit SI units for UI (mm + deg)."""
+    """轮询 ``get_tcp_pose``：``pose_mm_deg`` 为 UI（mm+度）；``pose_mm_rad`` 为 IK（mm+弧度）。"""
 
     pose_mm_deg = Signal(float, float, float, float, float, float)
+    pose_mm_rad = Signal(float, float, float, float, float, float)
+    joints_rad = Signal(object)
 
     def __init__(self, *, interval_ms: int = 50, parent: object | None = None) -> None:
         super().__init__(parent)
         self._stop = False
         self._interval_ms = max(20, interval_ms)
+        self._lock = threading.Lock()
+        self._poll_joint_positions = False
+        self._emit_pose_rad = True
+
+    def set_joint_poll_enabled(self, enabled: bool) -> None:
+        with self._lock:
+            self._poll_joint_positions = bool(enabled)
+
+    def set_pose_rad_enabled(self, enabled: bool) -> None:
+        with self._lock:
+            self._emit_pose_rad = bool(enabled)
 
     def stop_and_wait(self, timeout_ms: int = 3000) -> None:
         self._stop = True
@@ -32,6 +46,9 @@ class RealRobotTcpPollThread(QThread):
             robot = get_persistent_robot()
             if robot is None or not robot.is_connected():
                 continue
+            with self._lock:
+                poll_joint_positions = self._poll_joint_positions
+                emit_pose_rad = self._emit_pose_rad
             try:
                 p = robot.get_tcp_pose()
                 self.pose_mm_deg.emit(
@@ -42,5 +59,22 @@ class RealRobotTcpPollThread(QThread):
                     math.degrees(float(p.ry)),
                     math.degrees(float(p.rz)),
                 )
+                if emit_pose_rad:
+                    self.pose_mm_rad.emit(
+                        float(p.x),
+                        float(p.y),
+                        float(p.z),
+                        float(p.rx),
+                        float(p.ry),
+                        float(p.rz),
+                    )
+            except Exception:
+                pass
+            if not poll_joint_positions:
+                continue
+            try:
+                joints = robot.get_joint_positions_radians()
+                if joints is not None:
+                    self.joints_rad.emit(tuple(float(x) for x in joints))
             except Exception:
                 pass

@@ -1,10 +1,18 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QThreadPool, QTimer, Qt
+import time
 
-from welding_app.backend.hardware.app_runtime import disconnect_persistent, peek_persistent_status
+from PySide6.QtCore import QObject, QThreadPool, QTimer, Qt, Signal
+
+from welding_app.backend.hardware.app_runtime import (
+    disconnect_persistent,
+    get_persistent_robot,
+    peek_persistent_status,
+)
 from welding_app.backend.hardware.probe_control import periodic_hardware_probe_paused
 from welding_app.backend.hardware.status_probe import HardwareProbeBundle
+from welding_app.backend.simulation.tcp_sync.site_ik import jaka_tcp_vendor_axes_fix_mm_rad
+from welding_app.controllers.real_robot_sync import TcpMirrorWarmup, WarmupResult
 from welding_app.config import (
     DEFAULT_HARDWARE_CAMERA_BACKEND,
     DEFAULT_HARDWARE_CAMERA_DEVICE_INDEX,
@@ -24,6 +32,9 @@ from welding_app.widgets.status_monitor import StatusMonitor
 
 class HardwareController(QObject):
     """Owns persistent hardware sessions and keeps related UI panels in sync."""
+
+    tcp_mirror_warmup_cancelled = Signal()
+    joint_mirror_state_changed = Signal(bool)
 
     def __init__(
         self,
@@ -48,6 +59,13 @@ class HardwareController(QObject):
         self._hardware_io_busy = False
         self._last_logged_robot_ok: bool | None = None
         self._last_logged_camera_ok: bool | None = None
+        self._joint_mirror_enabled = False
+        self._auto_joint_mirror_attempted = False
+        self._last_joint_zero_sdk_trace_log_monotonic = 0.0
+        self._tcp_mirror_enabled = False
+        self._tcp_warmup = TcpMirrorWarmup()
+        self._tcp_warmup_timer: QTimer | None = None
+        self._last_joint_rad: tuple[float, ...] | None = None
 
         self._probe_signals = HardwareProbeSignals(self)
         self._probe_signals.finished.connect(
@@ -64,6 +82,41 @@ class HardwareController(QObject):
             self._on_real_robot_tcp_pose,
             Qt.ConnectionType.QueuedConnection,
         )
+        self._tcp_poll_thread.joints_rad.connect(
+            self._on_real_robot_joints_rad,
+            Qt.ConnectionType.QueuedConnection,
+        )
+        self._tcp_poll_thread.pose_mm_rad.connect(
+            self._on_real_robot_tcp_pose_mm_rad,
+            Qt.ConnectionType.QueuedConnection,
+        )
+
+    def set_tcp_mirror_enabled(self, enabled: bool) -> None:
+        """实机 TCP 经 IK 驱动仿真。开启时先短时关节镜像预同步，再切 TCP。"""
+        if not enabled:
+            self._stop_tcp_mirror_warmup(clear_joint_from_warmup=True)
+            self._tcp_mirror_enabled = False
+            self._tcp_poll_thread.set_pose_rad_enabled(False)
+            self._tcp_poll_thread.set_joint_poll_enabled(self._joint_mirror_enabled)
+            self._simulation_panel.set_real_robot_tcp_mirror_enabled(False, log=True)
+            return
+        self._start_tcp_mirror_joint_warmup()
+
+    def set_joint_mirror_enabled(self, enabled: bool) -> None:
+        """实机关节角驱动仿真模型（需后端实现 :meth:`get_joint_positions_radians`）。"""
+        changed = self._joint_mirror_enabled != bool(enabled)
+        if enabled and self._tcp_warmup.active:
+            self._stop_tcp_mirror_warmup(clear_joint_from_warmup=True)
+            self.tcp_mirror_warmup_cancelled.emit()
+        if enabled:
+            self._tcp_mirror_enabled = False
+            self._simulation_panel.set_real_robot_tcp_mirror_enabled(False, log=True)
+            self._tcp_poll_thread.set_pose_rad_enabled(False)
+        self._joint_mirror_enabled = bool(enabled)
+        self._tcp_poll_thread.set_joint_poll_enabled(self._joint_mirror_enabled)
+        self._simulation_panel.set_real_robot_joint_mirror_enabled(self._joint_mirror_enabled, log=True)
+        if changed:
+            self.joint_mirror_state_changed.emit(self._joint_mirror_enabled)
 
     def start(self) -> None:
         QTimer.singleShot(900, self.enqueue_persistent_connect)
@@ -72,6 +125,7 @@ class HardwareController(QObject):
 
     def shutdown(self) -> None:
         self._health_timer.stop()
+        self._stop_tcp_mirror_warmup(clear_joint_from_warmup=True)
         self._tcp_poll_thread.stop_and_wait()
         disconnect_persistent()
 
@@ -101,10 +155,121 @@ class HardwareController(QObject):
         ry_deg: float,
         rz_deg: float,
     ) -> None:
-        self._simulation_panel.tcp_telemetry_overlay.set_real_tcp_mm_deg(
-            x_mm, y_mm, z_mm, rx_deg, ry_deg, rz_deg
+        # 与 TCP→IK 路径一致：先轴对齐再显示，避免与「关节驱动的仿真 FK」心理预期不一致
+        ax, ay, az, arx, ary, arz = jaka_tcp_vendor_axes_fix_mm_rad(
+            x_mm,
+            y_mm,
+            z_mm,
+            rx_deg * 0.017453292519943295,
+            ry_deg * 0.017453292519943295,
+            rz_deg * 0.017453292519943295,
         )
-        self._status_monitor.set_tcp_text(f"{x_mm:.3f}, {y_mm:.3f}, {z_mm:.3f}")
+        self._simulation_panel.tcp_telemetry_overlay.set_real_tcp_mm_deg(
+            ax,
+            ay,
+            az,
+            arx * 57.29577951308232,
+            ary * 57.29577951308232,
+            arz * 57.29577951308232,
+        )
+        self._status_monitor.set_tcp_text(f"{ax:.3f}, {ay:.3f}, {az:.3f}")
+
+    def _on_real_robot_tcp_pose_mm_rad(
+        self,
+        x_mm: float,
+        y_mm: float,
+        z_mm: float,
+        rx_rad: float,
+        ry_rad: float,
+        rz_rad: float,
+    ) -> None:
+        if not self._tcp_mirror_enabled:
+            return
+        self._simulation_panel.apply_real_robot_tcp_pose_mm_rad(
+            x_mm, y_mm, z_mm, rx_rad, ry_rad, rz_rad
+        )
+
+    def _on_real_robot_joints_rad(self, joints: object) -> None:
+        if not isinstance(joints, (tuple, list)) or len(joints) == 0:
+            return
+        vals = tuple(float(x) for x in joints)
+        self._last_joint_rad = vals
+        now = time.monotonic()
+        all_zero = all(abs(v) < 1e-9 for v in vals)
+        if all_zero and now - self._last_joint_zero_sdk_trace_log_monotonic >= 5.0:
+            self._last_joint_zero_sdk_trace_log_monotonic = now
+            r = get_persistent_robot()
+            tr = (getattr(r, "last_joint_sdk_trace", None) or "").strip()
+            if tr:
+                self._log_panel.append_log(
+                    f"[实机关节·jkrc 诊断] 解析结果全为 0，以下为最近一次读关节时的 SDK 返回摘要（每 5s 最多一条）：{tr}",
+                    "WARN",
+                )
+            else:
+                self._log_panel.append_log(
+                    "[实机关节·jkrc 诊断] 解析结果全为 0，且未取到 SDK 摘要（后端可能非节卡或未实现读关节）。",
+                    "WARN",
+                )
+        if self._joint_mirror_enabled:
+            self._simulation_panel.apply_real_robot_joint_mirror(vals)
+
+    def _stop_tcp_mirror_warmup(self, *, clear_joint_from_warmup: bool) -> None:
+        was = self._tcp_warmup.stop()
+        if self._tcp_warmup_timer is not None:
+            self._tcp_warmup_timer.stop()
+            self._tcp_warmup_timer.deleteLater()
+            self._tcp_warmup_timer = None
+        if was and clear_joint_from_warmup and self._joint_mirror_enabled and not self._tcp_mirror_enabled:
+            self._joint_mirror_enabled = False
+            self._simulation_panel.set_real_robot_joint_mirror_enabled(False, log=False)
+        self._tcp_poll_thread.set_joint_poll_enabled(self._joint_mirror_enabled)
+
+    def _start_tcp_mirror_joint_warmup(self) -> None:
+        self._stop_tcp_mirror_warmup(clear_joint_from_warmup=True)
+        self._tcp_warmup.stop()
+        self._tcp_mirror_enabled = True
+        self._tcp_poll_thread.set_pose_rad_enabled(True)
+        self._simulation_panel.set_real_robot_tcp_mirror_enabled(True, log=True)
+        self._joint_mirror_enabled = False
+        self._tcp_poll_thread.set_joint_poll_enabled(False)
+        self._simulation_panel.set_real_robot_joint_mirror_enabled(False, log=False)
+        self._log_panel.append_log(
+            "TCP 同步：已启用实机 TCP 位姿驱动仿真。",
+            "INFO",
+        )
+
+    def _tcp_warmup_tick(self) -> None:
+        if not self._tcp_warmup.active:
+            return
+        result = self._tcp_warmup.tick(
+            real_joints=self._last_joint_rad,
+            sim_joints=self._simulation_panel.get_arm_joint_positions_radians(),
+        )
+        if result is WarmupResult.TIMEOUT:
+            self._log_panel.append_log(
+                "TCP 预同步：超时或尚未加载仿真模型，仍切换为 TCP 驱动。",
+                "WARN",
+            )
+            self._finish_tcp_warmup_enable_tcp()
+            return
+        if result is WarmupResult.READY:
+            self._log_panel.append_log("TCP 预同步：关节已对齐，切换为 TCP 驱动。", "INFO")
+            self._finish_tcp_warmup_enable_tcp()
+
+    def _finish_tcp_warmup_enable_tcp(self) -> None:
+        if not self._tcp_warmup.active:
+            return
+        self._tcp_warmup.stop()
+        if self._tcp_warmup_timer is not None:
+            self._tcp_warmup_timer.stop()
+            self._tcp_warmup_timer.deleteLater()
+            self._tcp_warmup_timer = None
+        self._joint_mirror_enabled = False
+        self._tcp_poll_thread.set_joint_poll_enabled(False)
+        self._simulation_panel.set_real_robot_joint_mirror_enabled(False, log=False)
+        self._tcp_mirror_enabled = True
+        self._tcp_poll_thread.set_pose_rad_enabled(True)
+        self._simulation_panel.set_real_robot_tcp_mirror_enabled(True, log=True)
 
     def _on_persistent_connect_finished(self, bundle: object) -> None:
         self._hardware_io_busy = False
@@ -145,6 +310,8 @@ class HardwareController(QObject):
                     "WARN",
                 )
             self._last_logged_robot_ok = bundle.robot.ok
+        if bundle.robot.ok:
+            self._auto_enable_joint_mirror_once()
 
         if camera_changed:
             if bundle.camera.ok:
@@ -170,6 +337,16 @@ class HardwareController(QObject):
         if not bundle.camera.ok:
             bad.append("相机")
         self._status_monitor.set_peripheral_summary(f"异常（{'、'.join(bad)}）", ok=False)
+
+    def _auto_enable_joint_mirror_once(self) -> None:
+        """Startup convenience: enable joint mirror once when the robot session is ready."""
+        if self._auto_joint_mirror_attempted:
+            return
+        self._auto_joint_mirror_attempted = True
+        if self._joint_mirror_enabled or self._tcp_mirror_enabled:
+            return
+        self._log_panel.append_log("机器人已连接，自动开启实机关节同步到仿真。", "INFO")
+        self.set_joint_mirror_enabled(True)
 
     @staticmethod
     def _system_status_from_probe(bundle: HardwareProbeBundle) -> SystemStatusViewModel:

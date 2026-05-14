@@ -19,7 +19,7 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 from .dependency_manager import ensure_dependencies
 
@@ -288,6 +288,8 @@ class ArmSimulationCore:
         base_kd = 15.0
         self.kp = np.full(self.num_joints, base_kp)
         self.kd = np.full(self.num_joints, base_kd)
+        self.mirror_real_robot: bool = False
+        self._mirror_joint_targets: np.ndarray | None = None
 
     def reset(self) -> None:
         if self.model.nkey > 0:
@@ -299,6 +301,77 @@ class ArmSimulationCore:
         self.control_state.home_targets = joint_qpos.copy()
         self.control_state.gait_scale = self.gait_scale
         self.active_scenario.reset(self.data, self.control_state)
+
+    @staticmethod
+    def _mirror_equivalent_joint_angle(q: float, lo: float, hi: float, q_ref: float) -> float:
+        """把实机关节角映射到 MuJoCo 关节范围内与 ``q_ref`` 最接近的等价角（差 2π 视为同姿）。"""
+        span = hi - lo
+        if span >= 2.0 * math.pi * 0.92:
+            best: float | None = None
+            best_delta = 1e9
+            for k in range(-12, 13):
+                c = q + k * 2.0 * math.pi
+                if c < lo - 1e-6 or c > hi + 1e-6:
+                    continue
+                delta = math.atan2(math.sin(c - q_ref), math.cos(c - q_ref))
+                ad = abs(delta)
+                if ad < best_delta - 1e-12:
+                    best_delta = ad
+                    best = c
+            if best is not None:
+                return best
+        return float(np.clip(q, lo, hi))
+
+    def apply_mirror_joint_targets(self, radians: Sequence[float]) -> None:
+        """主线程填入实机关节角（弧度），并映射到当前 MuJoCo 关节范围。"""
+        arr = np.asarray(radians, dtype=np.float64).ravel()
+        n = min(int(arr.size), self.num_joints)
+        if n <= 0:
+            return
+        off = self.qpos_offset
+        current = self.data.qpos[off : off + self.num_joints]
+        clipped = self.control_state.manual_targets.copy()
+        for i in range(n):
+            lo, hi = float(self.joint_limits[i, 0]), float(self.joint_limits[i, 1])
+            q_raw = float(arr[i])
+            q_ref = float(current[i]) if i < len(current) else 0.0
+            clipped[i] = self._mirror_equivalent_joint_angle(q_raw, lo, hi, q_ref)
+        self._mirror_joint_targets = clipped
+
+    def apply_mirror_joint_pose_direct(self, radians: Sequence[float]) -> None:
+        """实机关节同步专用：直接写入 qpos，避免 actuator/PD 跟随造成显示延迟。"""
+        self.apply_mirror_joint_targets(radians)
+        if self._mirror_joint_targets is None:
+            return
+        targets = np.asarray(self._mirror_joint_targets, dtype=np.float64).copy()
+        off = self.qpos_offset
+        v0 = self.qvel_offset
+        self.control_state.manual_targets[:] = targets
+        self.data.qpos[off : off + self.num_joints] = targets
+        self.data.qvel[v0 : v0 + self.num_joints] = 0.0
+        if self.position_actuators:
+            self.data.ctrl[: self.num_joints] = targets
+        else:
+            self.data.ctrl[: self.num_joints] = 0.0
+        try:
+            self.set_scenario("manual")
+        except ValueError:
+            pass
+        mujoco.mj_forward(self.model, self.data)
+
+    def apply_simulation_joint_targets_radians(self, radians: Sequence[float]) -> None:
+        """立即将仿真机械臂设为目标关节角（弧度），切换为 manual 并 mj_forward（不依赖实机镜像）。"""
+        self.apply_mirror_joint_targets(radians)
+        targets = np.asarray(self._mirror_joint_targets, dtype=np.float64).copy()
+        off = self.qpos_offset
+        self.control_state.manual_targets[:] = targets
+        self.data.qpos[off : off + self.num_joints] = targets
+        if self.position_actuators:
+            self.data.ctrl[: self.num_joints] = targets
+        nv_slice = slice(self.qvel_offset, self.qvel_offset + self.num_joints)
+        self.data.qvel[nv_slice] = 0.0
+        self.set_scenario("manual")
+        mujoco.mj_forward(self.model, self.data)
 
     def set_scenario(self, name: str) -> None:
         if name not in self.scenarios:
@@ -327,9 +400,13 @@ class ArmSimulationCore:
     def step(self, substeps: int = 1) -> None:
         for _ in range(substeps):
             if not self.control_state.paused:
-                desired = self.active_scenario.update(
-                    self.model.opt.timestep, self.control_state, self.data
-                )
+                if self.mirror_real_robot and self._mirror_joint_targets is not None:
+                    desired = self._mirror_joint_targets
+                    self.control_state.manual_targets[:] = desired
+                else:
+                    desired = self.active_scenario.update(
+                        self.model.opt.timestep, self.control_state, self.data
+                    )
                 if self.position_actuators:
                     self.data.ctrl[: self.num_joints] = desired
                 else:
@@ -346,6 +423,13 @@ class ArmSimulationCore:
                         self.control_state.home_targets = joint_qpos.copy()
             else:
                 # 暂停时不 mj_step：否则 ctrl 仍为上一次的力矩，会把 IK/拖拽改过的 qpos 拉回
+                if self.mirror_real_robot and self._mirror_joint_targets is not None:
+                    desired = self._mirror_joint_targets
+                    self.control_state.manual_targets[:] = desired
+                    off = self.qpos_offset
+                    self.data.qpos[off : off + self.num_joints] = desired
+                    if self.position_actuators:
+                        self.data.ctrl[: self.num_joints] = desired
                 mujoco.mj_forward(self.model, self.data)
 
 

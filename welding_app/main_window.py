@@ -132,11 +132,62 @@ class WeldingMainWindow(QMainWindow):
         self.execution_panel.resetRequested.connect(self.sim_view.reset_simulation)
         self.execution_panel.pauseRequested.connect(self.sim_view.set_paused)
         self.execution_panel.simulateRequested.connect(self._run_simulation_preview)
+        self.execution_panel.jointMirrorToSimChanged.connect(
+            self.hardware_controller.set_joint_mirror_enabled
+        )
+        self.execution_panel.tcpMirrorToSimChanged.connect(
+            self.hardware_controller.set_tcp_mirror_enabled
+        )
+        self.execution_panel.simJointMoveDegRequested.connect(
+            self.sim_view.apply_simulation_joint_targets_degrees
+        )
 
         self.sim_view.logMessage.connect(self.log_panel.append_log)
         self.geometry_view.logMessage.connect(self.log_panel.append_log)
         self.workpiece_geometry_view.logMessage.connect(self.log_panel.append_log)
         self.sim_view.modelLoaded.connect(self._on_model_loaded)
+        self.sim_view.realRobotMirrorDisabledForSimTest.connect(
+            self._on_real_robot_mirror_cleared_for_sim_test
+        )
+        self.sim_view.realRobotTcpMirrorDisabledForSimTest.connect(
+            self._on_real_robot_tcp_mirror_cleared_for_sim_test
+        )
+        self.hardware_controller.tcp_mirror_warmup_cancelled.connect(
+            self._on_tcp_mirror_warmup_cancelled
+        )
+        self.hardware_controller.joint_mirror_state_changed.connect(
+            self._reflect_joint_mirror_state
+        )
+        self.sim_view.simulationPauseStateChanged.connect(
+            self.execution_panel.reflect_simulation_paused
+        )
+
+    def _reflect_joint_mirror_state(self, enabled: bool) -> None:
+        self.execution_panel.joint_mirror_check.blockSignals(True)
+        self.execution_panel.joint_mirror_check.setChecked(enabled)
+        self.execution_panel.joint_mirror_check.blockSignals(False)
+        if enabled:
+            self.execution_panel.tcp_mirror_check.blockSignals(True)
+            self.execution_panel.tcp_mirror_check.setChecked(False)
+            self.execution_panel.tcp_mirror_check.blockSignals(False)
+
+    def _on_real_robot_mirror_cleared_for_sim_test(self) -> None:
+        self.execution_panel.joint_mirror_check.blockSignals(True)
+        self.execution_panel.joint_mirror_check.setChecked(False)
+        self.execution_panel.joint_mirror_check.blockSignals(False)
+        self.hardware_controller.set_joint_mirror_enabled(False)
+
+    def _on_real_robot_tcp_mirror_cleared_for_sim_test(self) -> None:
+        self.execution_panel.tcp_mirror_check.blockSignals(True)
+        self.execution_panel.tcp_mirror_check.setChecked(False)
+        self.execution_panel.tcp_mirror_check.blockSignals(False)
+        self.hardware_controller.set_tcp_mirror_enabled(False)
+
+    def _on_tcp_mirror_warmup_cancelled(self) -> None:
+        """关节同步抢占了 TCP 预同步（例如 API 侧打开关节镜像）时，取消 TCP 勾选。"""
+        self.execution_panel.tcp_mirror_check.blockSignals(True)
+        self.execution_panel.tcp_mirror_check.setChecked(False)
+        self.execution_panel.tcp_mirror_check.blockSignals(False)
 
     def _switch_page(self, page_key: str) -> None:
         page = self.page_map.get(page_key)
@@ -273,4 +324,3 @@ class WeldingMainWindow(QMainWindow):
         if len(points):
             p = points[-1]
             self.status_monitor.set_tcp_text(f"{p[0]:.3f}, {p[1]:.3f}, {p[2]:.3f}")
-

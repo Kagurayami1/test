@@ -37,6 +37,6 @@ class TaskExecutionPage(QWidget):
         bottom_monitor.setMaximumHeight(165)
         left_center_column.addWidget(bottom_monitor)
 
-        execution_panel.setFixedWidth(286)
+        execution_panel.setFixedWidth(312)
         root.addLayout(left_center_column, stretch=1)
         root.addWidget(execution_panel)

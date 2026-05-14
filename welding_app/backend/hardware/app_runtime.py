@@ -7,7 +7,7 @@ UI 周期任务只调用 :func:`peek_persistent_status` 做轻量检查（如读
 from __future__ import annotations
 
 import threading
-from typing import Optional
+from typing import Callable, Optional, TypeVar
 
 from .base import CameraBackend, RobotBackend
 from .exceptions import HardwareError, NotConnectedError
@@ -21,6 +21,7 @@ _robot_backend: str = ""
 _camera_backend: str = ""
 _robot_ip: str = ""
 _camera_device_index: int = 0
+TBackend = TypeVar("TBackend")
 
 
 def persistent_connect(
@@ -35,26 +36,15 @@ def persistent_connect(
 
     disconnect_persistent()
 
-    r: RobotBackend | None = None
-    try:
-        r = create_robot(robot_backend, ip=robot_ip)
-        r.connect()
-        robot_out = ProbeOutcome(True, "", endpoint=robot_ip)
-    except Exception as exc:  # noqa: BLE001
-        robot_out = ProbeOutcome(False, str(exc).strip() or type(exc).__name__)
-        r = None
-
-    c: CameraBackend | None = None
-    try:
-        c = create_camera(camera_backend, device_index=camera_device_index)
-        c.connect()
-        endpoint = str(getattr(c, "last_connected_endpoint", "") or "").strip()
-        if not endpoint:
-            endpoint = f"设备索引 {camera_device_index}"
-        camera_out = ProbeOutcome(True, "", endpoint=endpoint)
-    except Exception as exc:  # noqa: BLE001
-        camera_out = ProbeOutcome(False, str(exc).strip() or type(exc).__name__)
-        c = None
+    r, robot_out = _connect_backend(
+        lambda: create_robot(robot_backend, ip=robot_ip),
+        endpoint=lambda device: robot_ip,
+    )
+    c, camera_out = _connect_backend(
+        lambda: create_camera(camera_backend, device_index=camera_device_index),
+        endpoint=lambda device: str(getattr(device, "last_connected_endpoint", "") or "").strip()
+        or f"设备索引 {camera_device_index}",
+    )
 
     with _lock:
         _robot = r
@@ -72,6 +62,19 @@ def persistent_connect(
         robot_ip=robot_ip,
         camera_device_index=camera_device_index,
     )
+
+
+def _connect_backend(
+    factory: Callable[[], TBackend],
+    *,
+    endpoint: Callable[[TBackend], str],
+) -> tuple[TBackend | None, ProbeOutcome]:
+    try:
+        device = factory()
+        device.connect()
+        return device, ProbeOutcome(True, "", endpoint=endpoint(device))
+    except Exception as exc:  # noqa: BLE001
+        return None, ProbeOutcome(False, str(exc).strip() or type(exc).__name__)
 
 
 def disconnect_persistent() -> None:
@@ -144,3 +147,4 @@ def peek_persistent_status() -> HardwareProbeBundle:
         robot_ip=rip,
         camera_device_index=cidx,
     )
+        

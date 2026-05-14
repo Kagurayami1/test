@@ -5,7 +5,7 @@ import sys
 from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout, QPushButton
 from PySide6.QtCore import Signal
 
-class TestButton(QPushButton):
+class DemoButton(QPushButton):
     """测试按钮"""
     button_clicked = Signal(str)
     
@@ -21,7 +21,7 @@ class TestButton(QPushButton):
         self.button_clicked.emit(self.key)
         print(f"Button clicked: {self.key}")
 
-class TestWindow(QWidget):
+class DemoWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Button Test")
@@ -31,7 +31,7 @@ class TestWindow(QWidget):
         
         self.buttons = {}
         for key in ["A", "B", "C"]:
-            btn = TestButton(key, f"Button {key}")
+            btn = DemoButton(key, f"Button {key}")
             btn.button_clicked.connect(self.on_button_clicked)
             layout.addWidget(btn)
             self.buttons[key] = btn
@@ -44,6 +44,6 @@ class TestWindow(QWidget):
         
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    window = TestWindow()
+    window = DemoWindow()
     window.show()
     sys.exit(app.exec())

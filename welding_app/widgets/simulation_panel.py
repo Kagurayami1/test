@@ -105,7 +105,7 @@ class TcpTelemetryOverlay(QFrame):
         self._value_labels = {}
 
         # 第一列标题: TCP
-        tcp_title = QLabel("TCP")
+        tcp_title = QLabel("TCP（轴对齐）")
         tcp_title.setObjectName("tcpValue")
         layout.addWidget(tcp_title, 0, 0)
 
@@ -126,7 +126,6 @@ class TcpTelemetryOverlay(QFrame):
             name_label.setObjectName("tcpValue")
             value_label = QLabel("—")
             value_label.setObjectName("tcpValue")
-            value_label.setToolTip("实机 TCP：位置 mm，姿态 °")
             # 130 左右即可保证 \"-1234.567 mm\" 这类完整显示，同时整体不至于太宽
             value_label.setMinimumWidth(130)
             self._value_labels[key] = value_label
@@ -143,12 +142,18 @@ class TcpTelemetryOverlay(QFrame):
         ry_deg: float,
         rz_deg: float,
     ) -> None:
+        tip = (
+            "与仿真 TCP→IK 相同轴变换（-X,+Y,-Z mm； -Rx,+Ry,-Rz），非示教器原始数。"
+            "关节镜像时：MuJoCo 几何与实机 DH/工具略有差；TCP 镜像时：关节为 IK 多解不必等于实机读回。"
+        )
         self._value_labels["x"].setText(f"{x_mm:.3f} mm")
         self._value_labels["y"].setText(f"{y_mm:.3f} mm")
         self._value_labels["z"].setText(f"{z_mm:.3f} mm")
         self._value_labels["rx"].setText(f"{rx_deg:.2f}°")
         self._value_labels["ry"].setText(f"{ry_deg:.2f}°")
         self._value_labels["rz"].setText(f"{rz_deg:.2f}°")
+        for key in ("x", "y", "z", "rx", "ry", "rz"):
+            self._value_labels[key].setToolTip(tip)
 
 
 class ViewportShell(QFrame):
@@ -228,6 +233,31 @@ class SimulationPanel(QWidget):
 
     def apply_system_status(self, status: SystemStatusViewModel) -> None:
         self.system_state_overlay.apply_status(status)
+
+    def set_real_robot_joint_mirror_enabled(self, on: bool, *, log: bool = True) -> None:
+        self.sim_view.set_real_robot_joint_mirror_enabled(on, log=log)
+
+    def set_real_robot_tcp_mirror_enabled(self, on: bool, *, log: bool = True) -> None:
+        self.sim_view.set_real_robot_tcp_mirror_enabled(on, log=log)
+
+    def get_arm_joint_positions_radians(self) -> tuple[float, ...] | None:
+        return self.sim_view.get_arm_joint_positions_radians()
+
+    def apply_real_robot_joint_mirror(self, joints_rad: object) -> None:
+        self.sim_view.apply_real_robot_joint_mirror(joints_rad)
+
+    def apply_real_robot_tcp_pose_mm_rad(
+        self,
+        x_mm: float,
+        y_mm: float,
+        z_mm: float,
+        rx_rad: float,
+        ry_rad: float,
+        rz_rad: float,
+    ) -> None:
+        self.sim_view.apply_real_robot_tcp_pose_mm_rad(
+            x_mm, y_mm, z_mm, rx_rad, ry_rad, rz_rad
+        )
 
     def show_simulation(self) -> None:
         self.stack.setCurrentIndex(0)
