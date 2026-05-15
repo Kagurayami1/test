@@ -322,6 +322,11 @@ QPushButton#ghostButton {
     border-color: rgba(141, 167, 192, 0.18);
 }
 
+QFrame#viewSwitchBar {
+    background: transparent;
+    border: 0;
+}
+
 QPushButton#viewSwitchButton {
     background: #0d141c;
     color: #9dadbd;

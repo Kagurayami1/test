@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
@@ -210,6 +212,26 @@ class SimulationPanel(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(6)
 
+        switch_bar = QFrame()
+        switch_bar.setObjectName("viewSwitchBar")
+        switch_layout = QHBoxLayout(switch_bar)
+        switch_layout.setContentsMargins(0, 0, 0, 0)
+        switch_layout.setSpacing(6)
+        title = QLabel("显示")
+        title.setObjectName("sectionSubTitle")
+        self.simulation_view_button = self._make_view_switch_button("仿真", checked=True)
+        self.geometry_view_button = self._make_view_switch_button("点云")
+        self._view_button_group = QButtonGroup(self)
+        self._view_button_group.setExclusive(True)
+        self._view_button_group.addButton(self.simulation_view_button, 0)
+        self._view_button_group.addButton(self.geometry_view_button, 1)
+        self._view_button_group.idClicked.connect(self._on_view_switch_clicked)
+        switch_layout.addWidget(title)
+        switch_layout.addWidget(self.simulation_view_button)
+        switch_layout.addWidget(self.geometry_view_button)
+        switch_layout.addStretch(1)
+        root.addWidget(switch_bar)
+
         self.stack = QStackedWidget()
         self.stack.setObjectName("viewportStack")
         self.system_state_overlay = SystemStateOverlay()
@@ -223,6 +245,21 @@ class SimulationPanel(QWidget):
         )
         self.stack.addWidget(self.geometry_view)
         root.addWidget(self.stack, stretch=1)
+
+    @staticmethod
+    def _make_view_switch_button(text: str, *, checked: bool = False) -> QPushButton:
+        button = QPushButton(text)
+        button.setObjectName("viewSwitchButton")
+        button.setCheckable(True)
+        button.setChecked(checked)
+        button.setFixedHeight(28)
+        return button
+
+    def _on_view_switch_clicked(self, index: int) -> None:
+        if index == 1:
+            self.show_geometry()
+        else:
+            self.show_simulation()
 
     def set_robot_loaded(self, model_key: str) -> None:
         self.robot_status = model_key
@@ -261,6 +298,8 @@ class SimulationPanel(QWidget):
 
     def show_simulation(self) -> None:
         self.stack.setCurrentIndex(0)
+        self.simulation_view_button.setChecked(True)
 
     def show_geometry(self) -> None:
         self.stack.setCurrentIndex(1)
+        self.geometry_view_button.setChecked(True)

@@ -94,7 +94,8 @@ main.py
 
 - 顶部自定义无边框标题栏：窗口拖动、最小化、最大化/还原、关闭、当前用户弹窗、时间显示。
 - 任务执行页：焊缝任务列表、焊缝勾选、工艺号下拉选择、仿真视口、执行控制、底部监控。
-- 仿真视口：默认 UR5e，支持 panda、kuka、go2、spot 等 MuJoCo 模型加载能力。
+- 仿真视口：默认 JAKA A5，支持 UR5e、panda、kuka、go2、spot 等 MuJoCo 模型加载能力。
+- 主页面显示切换：任务执行页中间区域提供“仿真 / 点云”切换，点云页复用 `GeometryView` 显示 PCD、STL 和 TCP 轨迹。
 - 浮层状态：系统状态浮层、TCP/电流/电压遥测浮层。
 - 工件管理：支持 PCD 点云导入、STL 模型导入、TCP 轨迹预览和清空场景。
 - 底部监控：运行日志、报警信息、IO 状态明细、IO 状态灯。
@@ -175,7 +176,7 @@ main.py
 | `top_navigation_bar.py` | 顶部自定义标题栏和导航栏。负责页面切换信号、当前用户入口、窗口控制信号、时间刷新、窗口拖动。 | 无边框窗口的核心交互组件。 |
 | `task_execution_page.py` | 任务执行页布局容器，组合左侧焊缝列表、中间仿真、右侧控制、底部监控。 | 页面级布局，不包含具体业务逻辑。 |
 | `weld_task_panel.py` | 焊缝任务列表。支持焊缝勾选、工艺号下拉、全选、任务选择信号。 | 焊缝选择和工艺绑定入口。 |
-| `simulation_panel.py` | 仿真区域容器。组合 `SimulationView`、`GeometryView`、系统状态浮层、TCP 遥测浮层。 | 仿真视口的外层壳和浮层管理。 |
+| `simulation_panel.py` | 仿真区域容器。组合 `SimulationView`、`GeometryView`、系统状态浮层、TCP 遥测浮层和“仿真/点云”显示切换。 | 主页面中间显示区的统一外壳，负责在机器人仿真和点云几何视图之间切换。 |
 | `execution_control_panel.py` | 右侧执行控制。包含开始、暂停、继续、停止、仿真运行、工艺参数、模型加载和复位。 | 操作员执行动作入口。 |
 | `bottom_monitor_panel.py` | 底部监控区域。包含运行日志、报警信息、IO 状态明细和 IO 状态灯。 | 运行过程反馈和设备状态观察入口。 |
 | `log_panel.py` | 日志文本控件，按时间和级别追加日志。 | 所有模块输出运行信息的统一 UI 控件。 |
@@ -310,6 +311,7 @@ pytest
 | 改焊缝列表、勾选、工艺下拉 | `widgets/weld_task_panel.py` |
 | 改执行控制按钮/工艺参数 | `widgets/execution_control_panel.py` |
 | 改仿真视口浮层 | `widgets/simulation_panel.py` |
+| 改主页面“仿真/点云”显示切换 | `widgets/simulation_panel.py`、`resources/styles/dark_industrial.qss` |
 | 改底部日志/报警/IO 状态 | `widgets/bottom_monitor_panel.py`、`widgets/log_panel.py` |
 | 改全局视觉样式 | `resources/styles/dark_industrial.qss` |
 | 改点云读取 | `welding_app/io/pcd.py` |
