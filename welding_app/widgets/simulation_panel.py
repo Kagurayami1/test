@@ -36,13 +36,13 @@ class SystemStateOverlay(QFrame):
 
         self._value_labels: dict[str, QLabel] = {}
         for key, name, value, state in [
-            ("bus", "设备链路", "检测中…", "warn"),
-            ("robot", "机器人", "—", "warn"),
-            ("camera", "全局相机", "—", "warn"),
-            ("welder", "焊机", "未接入", "warn"),
-            ("local_cam", "局部相机", "未接入", "warn"),
-            ("torch_clean", "清枪装置", "未接入", "warn"),
-            ("shutter", "气动保护盖", "—", "warn"),
+            ("bus", "设备链路", "检测中…", "muted"),
+            ("robot", "机器人", "—", "muted"),
+            ("camera", "全局相机", "—", "muted"),
+            ("welder", "焊机", "未接入", "error"),
+            ("local_cam", "局部相机", "未接入", "error"),
+            ("torch_clean", "清枪装置", "未接入", "error"),
+            ("shutter", "气动保护盖", "—", "muted"),
         ]:
             row, vlabel = self._state_row(name, value, state)
             self._value_labels[key] = vlabel
@@ -68,8 +68,12 @@ class SystemStateOverlay(QFrame):
             "ok": "stateValueOk",
             "warn": "stateValueWarn",
             "error": "stateValueError",
-        }.get(state, "stateValueWarn")
+            "muted": "stateValueMuted",
+        }.get(state, "stateValueMuted")
         value_label.setObjectName(obj)
+        style = value_label.style()
+        style.unpolish(value_label)
+        style.polish(value_label)
 
     def apply_status(self, status: SystemStatusViewModel) -> None:
         for item in status.items:
@@ -217,8 +221,6 @@ class SimulationPanel(QWidget):
         switch_layout = QHBoxLayout(switch_bar)
         switch_layout.setContentsMargins(0, 0, 0, 0)
         switch_layout.setSpacing(6)
-        title = QLabel("显示")
-        title.setObjectName("sectionSubTitle")
         self.simulation_view_button = self._make_view_switch_button("仿真", checked=True)
         self.geometry_view_button = self._make_view_switch_button("点云")
         self._view_button_group = QButtonGroup(self)
@@ -226,7 +228,6 @@ class SimulationPanel(QWidget):
         self._view_button_group.addButton(self.simulation_view_button, 0)
         self._view_button_group.addButton(self.geometry_view_button, 1)
         self._view_button_group.idClicked.connect(self._on_view_switch_clicked)
-        switch_layout.addWidget(title)
         switch_layout.addWidget(self.simulation_view_button)
         switch_layout.addWidget(self.geometry_view_button)
         switch_layout.addStretch(1)

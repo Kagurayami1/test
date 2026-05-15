@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QRect, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QProgressBar,
-    QPushButton,
+    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -25,6 +25,54 @@ class WeldTask:
     selected: bool
     status: str
     process_no: str
+
+
+class WeldTaskTableHorizontalHeader(QHeaderView):
+    """「选中」列表头：左侧全选复选框 + 「选中」标签。"""
+
+    selectAllToggled = Signal(bool)
+
+    def __init__(self, table: QTableWidget) -> None:
+        super().__init__(Qt.Orientation.Horizontal, table)
+        self._select_all = QCheckBox(self)
+        self._select_all.setObjectName("taskSelectAllCheck")
+        self._select_all.setToolTip("全选 / 全不选")
+        self._select_all.toggled.connect(lambda checked: self.selectAllToggled.emit(checked))
+
+        self._label = QLabel("选中", self)
+        self._label.setObjectName("taskHeaderSelectLabel")
+
+        self.geometriesChanged.connect(self._layout_select_all)
+
+    def _section_rect(self, logical: int) -> QRect:
+        pos = self.sectionPosition(logical)
+        w = self.sectionSize(logical)
+        return QRect(pos, 0, w, self.height())
+
+    def _layout_select_all(self) -> None:
+        r = self._section_rect(0)
+        if r.width() <= 0 or r.height() <= 0:
+            return
+        ch = self._select_all.sizeHint()
+        lh = self._label.sizeHint()
+        y_cb = r.top() + max(0, (r.height() - ch.height()) // 2)
+        y_lb = r.top() + max(0, (r.height() - lh.height()) // 2)
+        x0 = r.left() + 4
+        self._select_all.setGeometry(x0, y_cb, ch.width(), ch.height())
+        text_x = x0 + ch.width() + 4
+        text_w = max(1, r.right() - text_x - 4)
+        self._label.setGeometry(text_x, y_lb, text_w, lh.height())
+        self._label.raise_()
+        self._select_all.raise_()
+
+    def set_master_checked(self, checked: bool) -> None:
+        self._select_all.blockSignals(True)
+        self._select_all.setChecked(checked)
+        self._select_all.blockSignals(False)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._layout_select_all()
 
 
 class WeldTaskPanel(QWidget):
@@ -41,6 +89,7 @@ class WeldTaskPanel(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.setObjectName("industrialPanel")
+        self._row_checks: list[QCheckBox] = []
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(10)
@@ -56,18 +105,24 @@ class WeldTaskPanel(QWidget):
         root.addLayout(header)
 
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["选中", "焊缝编号", "工艺号", "执行状态"])
+        self.table.setObjectName("weldTaskTable")
+        self._table_header = WeldTaskTableHorizontalHeader(self.table)
+        self.table.setHorizontalHeader(self._table_header)
+        self._table_header.selectAllToggled.connect(self._apply_select_all)
+        self.table.setHorizontalHeaderLabels(["", "焊缝编号", "工艺号", "执行状态"])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
-        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.setColumnWidth(0, 48)
-        self.table.setColumnWidth(2, 108)
-        self.table.itemSelectionChanged.connect(self._emit_current_task)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
+        self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        hdr = self.table.horizontalHeader()
+        hdr.setMinimumSectionSize(40)
+        hdr.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        hdr.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        hdr.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        hdr.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setColumnWidth(0, 80)
+        self.table.cellClicked.connect(self._on_cell_clicked)
         root.addWidget(self.table, stretch=1)
 
         summary = QWidget()
@@ -88,10 +143,6 @@ class WeldTaskPanel(QWidget):
         self.progress.setRange(0, 100)
         self.progress.setValue(25)
         summary_layout.addWidget(self.progress)
-        select_all = QPushButton("全选")
-        select_all.setObjectName("ghostButton")
-        select_all.clicked.connect(self._select_all)
-        summary_layout.addWidget(select_all)
         root.addWidget(summary)
 
         self.set_tasks([
@@ -105,10 +156,16 @@ class WeldTaskPanel(QWidget):
             WeldTask("008", False, "待执行", "WPS-004"),
         ])
 
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._table_header._layout_select_all()
+
     def set_tasks(self, tasks: list[WeldTask]) -> None:
+        self._row_checks.clear()
         self.table.setRowCount(len(tasks))
+        combo_min_w = 96
         for row, task in enumerate(tasks):
-            self.table.setRowHeight(row, 32)
+            self.table.setRowHeight(row, 34)
             values = ["", task.seam_id, "", task.status]
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
@@ -117,47 +174,92 @@ class WeldTaskPanel(QWidget):
                     color = self.STATUS_COLORS.get(task.status, QColor("#9aa9b8"))
                     item.setForeground(color)
                     item.setData(Qt.ItemDataRole.UserRole, task.status)
-                if task.selected:
-                    item.setBackground(QColor("#132a3a"))
                 self.table.setItem(row, col, item)
+
             checkbox = QCheckBox()
             checkbox.setObjectName("taskSelectCheck")
+            checkbox.setTristate(False)
             checkbox.setChecked(task.selected)
-            checkbox.stateChanged.connect(lambda _state, row=row: self._on_checkbox_changed(row))
-            self.table.setCellWidget(row, 0, self._centered_cell(checkbox))
+            checkbox.toggled.connect(lambda _checked, r=row: self._on_row_checkbox_toggled(r))
+            self.table.setCellWidget(row, 0, self._checkbox_cell(checkbox))
+            self._row_checks.append(checkbox)
 
             process_combo = QComboBox()
             process_combo.setObjectName("taskProcessCombo")
+            process_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+            process_combo.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Fixed,
+            )
             process_combo.addItems(self.PROCESS_OPTIONS)
             process_combo.setCurrentText(task.process_no)
+            process_combo.setMinimumWidth(
+                max(combo_min_w, process_combo.sizeHint().width() + 4)
+            )
             self.table.setCellWidget(row, 2, process_combo)
-        if tasks:
-            self.table.selectRow(0)
         completed = sum(1 for task in tasks if task.status == "已完成")
         percent = int(completed / max(1, len(tasks)) * 100)
+        self._sync_select_all_checkbox()
         self._update_selected_count()
         self.progress_label.setText(f"任务进度：{percent}%")
         self.progress.setValue(percent)
+        self._table_header._layout_select_all()
+        self.table.resizeColumnToContents(1)
+        self.table.resizeColumnToContents(3)
+        if self.table.columnWidth(1) < 56:
+            self.table.setColumnWidth(1, 56)
+        if tasks:
+            self._emit_task_for_row(0)
 
-    def _centered_cell(self, widget: QWidget) -> QWidget:
+    @staticmethod
+    def _checkbox_cell(checkbox: QCheckBox) -> QWidget:
         cell = QWidget()
         layout = QHBoxLayout(cell)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addStretch(1)
-        layout.addWidget(widget)
+        layout.addWidget(checkbox)
         layout.addStretch(1)
         return cell
 
     def _checkbox_at(self, row: int) -> QCheckBox | None:
-        cell = self.table.cellWidget(row, 0)
-        if cell is None:
-            return None
-        return cell.findChild(QCheckBox)
+        if 0 <= row < len(self._row_checks):
+            return self._row_checks[row]
+        return None
 
-    def _on_checkbox_changed(self, row: int) -> None:
-        self.table.selectRow(row)
+    def _on_row_checkbox_toggled(self, row: int) -> None:
+        self._sync_select_all_checkbox()
         self._update_selected_count()
+        self._emit_task_for_row(row)
+
+    def _on_cell_clicked(self, row: int, column: int) -> None:
+        if row < 0:
+            return
+        if column == 0:
+            return
+        self._emit_task_for_row(row)
+
+    def _apply_select_all(self, checked: bool) -> None:
+        for row in range(self.table.rowCount()):
+            checkbox = self._checkbox_at(row)
+            if checkbox is not None:
+                checkbox.blockSignals(True)
+                checkbox.setChecked(checked)
+                checkbox.blockSignals(False)
+        self._sync_select_all_checkbox()
+        self._update_selected_count()
+
+    def _sync_select_all_checkbox(self) -> None:
+        total = self.table.rowCount()
+        if total == 0:
+            self._table_header.set_master_checked(False)
+            return
+        n = sum(
+            1
+            for row in range(total)
+            if (cb := self._checkbox_at(row)) is not None and cb.isChecked()
+        )
+        self._table_header.set_master_checked(n == total)
 
     def _update_selected_count(self) -> None:
         selected = 0
@@ -168,17 +270,9 @@ class WeldTaskPanel(QWidget):
                 selected += 1
         self.selected_label.setText(f"已选择：{selected} / {total}")
 
-    def _emit_current_task(self) -> None:
-        row = self.table.currentRow()
-        if row < 0:
+    def _emit_task_for_row(self, row: int) -> None:
+        if row < 0 or row >= self.table.rowCount():
             return
         item = self.table.item(row, 1)
         if item is not None:
             self.taskSelected.emit(item.text())
-
-    def _select_all(self) -> None:
-        for row in range(self.table.rowCount()):
-            checkbox = self._checkbox_at(row)
-            if checkbox is not None:
-                checkbox.setChecked(True)
-        self._update_selected_count()

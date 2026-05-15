@@ -5,13 +5,11 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
-    QFormLayout,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -27,6 +25,8 @@ class ExecutionControlPanel(QWidget):
     jointMirrorToSimChanged = Signal(bool)
     tcpMirrorToSimChanged = Signal(bool)
     simJointMoveDegRequested = Signal(object)
+    cameraCaptureRequested = Signal(bool)
+    openPointCloudViewRequested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -42,7 +42,7 @@ class ExecutionControlPanel(QWidget):
         root.addWidget(title)
 
         root.addWidget(self._build_control_buttons())
-        root.addWidget(self._build_process_params())
+        root.addWidget(self._build_camera_controls())
         root.addWidget(self._build_robot_loader())
         root.addWidget(self._build_robot_joint_test())
         root.addStretch(1)
@@ -104,32 +104,51 @@ class ExecutionControlPanel(QWidget):
         layout.addLayout(row_3)
         return box
 
-    def _build_process_params(self) -> QGroupBox:
-        box = QGroupBox("工艺参数")
+    def _build_camera_controls(self) -> QGroupBox:
+        box = QGroupBox("相机控制")
         box.setMinimumHeight(158)
-        form = QFormLayout(box)
-        form.setContentsMargins(10, 14, 10, 10)
-        form.setSpacing(8)
-        self.current_spin = QSpinBox()
-        self.current_spin.setRange(20, 500)
-        self.current_spin.setValue(220)
-        self.voltage_spin = QDoubleSpinBox()
-        self.voltage_spin.setRange(10.0, 45.0)
-        self.voltage_spin.setDecimals(1)
-        self.voltage_spin.setValue(24.0)
-        self.speed_spin = QDoubleSpinBox()
-        self.speed_spin.setRange(0.1, 30.0)
-        self.speed_spin.setDecimals(1)
-        self.speed_spin.setValue(8.0)
-        self.weave_freq_spin = QDoubleSpinBox()
-        self.weave_freq_spin.setRange(0.0, 10.0)
-        self.weave_freq_spin.setDecimals(1)
-        self.weave_freq_spin.setValue(2.0)
-        form.addRow("起弧电流", self.current_spin)
-        form.addRow("起弧电压", self.voltage_spin)
-        form.addRow("焊接速度", self.speed_spin)
-        form.addRow("摆焊频率", self.weave_freq_spin)
+        layout = QVBoxLayout(box)
+        layout.setContentsMargins(10, 14, 10, 10)
+        layout.setSpacing(10)
+
+        self.capture_btn = QPushButton("拍照并保存点云")
+        self.capture_btn.setObjectName("primaryButton")
+        self.capture_btn.setMinimumHeight(38)
+        self.capture_btn.setToolTip(
+            "调用已连接的全局相机采集一帧点云，保存到 runtime/captured_point_clouds/，"
+            "并自动切换到中间「点云」视图显示。"
+        )
+        self.capture_btn.clicked.connect(lambda: self.cameraCaptureRequested.emit(True))
+
+        self.open_cloud_btn = QPushButton("打开点云视图")
+        self.open_cloud_btn.setObjectName("ghostButton")
+        self.open_cloud_btn.setMinimumHeight(34)
+        self.open_cloud_btn.setToolTip("切换到中间区域的点云显示（不触发拍照）。")
+        self.open_cloud_btn.clicked.connect(self.openPointCloudViewRequested.emit)
+
+        self.camera_hint_label = QLabel(
+            "请先在「设备管理」连接全局相机（VSensor）。"
+        )
+        self.camera_hint_label.setObjectName("sectionSubTitle")
+        self.camera_hint_label.setWordWrap(True)
+
+        layout.addWidget(self.capture_btn)
+        layout.addWidget(self.open_cloud_btn)
+        layout.addWidget(self.camera_hint_label)
         return box
+
+    def set_camera_capture_busy(self, busy: bool) -> None:
+        self.capture_btn.setEnabled(not busy)
+        if busy:
+            self.capture_btn.setText("采集中…")
+        else:
+            self.capture_btn.setText("拍照并保存点云")
+
+    def set_camera_connected(self, connected: bool) -> None:
+        if connected:
+            self.camera_hint_label.setText("相机已连接，可拍照保存 PCD。")
+        else:
+            self.camera_hint_label.setText("请先在「设备管理」连接全局相机（VSensor）。")
 
     def _build_robot_loader(self) -> QGroupBox:
         box = QGroupBox("仿真模型")

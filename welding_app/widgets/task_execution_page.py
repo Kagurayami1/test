@@ -28,7 +28,8 @@ class TaskExecutionPage(QWidget):
 
         upper_workspace = QHBoxLayout()
         upper_workspace.setSpacing(6)
-        task_panel.setFixedWidth(330)
+        # 原 330px 下「焊缝编号」列（Stretch）被 0/2/3 列挤没；加宽并限制最大避免占满仿真区
+        task_panel.setFixedWidth(440)
         upper_workspace.addWidget(task_panel)
         upper_workspace.addWidget(simulation_panel, stretch=1)
         left_center_column.addLayout(upper_workspace, stretch=1)

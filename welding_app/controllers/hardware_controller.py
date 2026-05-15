@@ -1,25 +1,37 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime
+from pathlib import Path
 
 from PySide6.QtCore import QObject, QThreadPool, QTimer, Qt, Signal
 
 from welding_app.backend.hardware.app_runtime import (
+    disconnect_persistent_camera,
+    disconnect_persistent_robot,
     disconnect_persistent,
+    get_persistent_camera,
     get_persistent_robot,
     peek_persistent_status,
+    persistent_connect_camera,
+    persistent_connect_robot,
 )
 from welding_app.backend.hardware.probe_control import periodic_hardware_probe_paused
 from welding_app.backend.hardware.status_probe import HardwareProbeBundle
 from welding_app.backend.simulation.tcp_sync.site_ik import jaka_tcp_vendor_axes_fix_mm_rad
 from welding_app.controllers.real_robot_sync import TcpMirrorWarmup, WarmupResult
 from welding_app.config import (
+    CAPTURED_POINT_CLOUD_DIR,
     DEFAULT_HARDWARE_CAMERA_BACKEND,
     DEFAULT_HARDWARE_CAMERA_DEVICE_INDEX,
     DEFAULT_HARDWARE_ROBOT_BACKEND,
     DEFAULT_HARDWARE_ROBOT_IP,
 )
 from welding_app.view_models.system_status import SystemStatusItem, SystemStatusViewModel
+from welding_app.widgets.camera_capture_worker import (
+    CameraCaptureSignals,
+    CameraPointCloudCaptureRunnable,
+)
 from welding_app.widgets.hardware_probe_worker import (
     HardwareProbeSignals,
     PersistentHardwareConnectRunnable,
@@ -35,6 +47,8 @@ class HardwareController(QObject):
 
     tcp_mirror_warmup_cancelled = Signal()
     joint_mirror_state_changed = Signal(bool)
+    device_status_changed = Signal(object)
+    camera_capture_finished = Signal(bool, str, bool)
 
     def __init__(
         self,
@@ -88,6 +102,13 @@ class HardwareController(QObject):
         )
         self._tcp_poll_thread.pose_mm_rad.connect(
             self._on_real_robot_tcp_pose_mm_rad,
+            Qt.ConnectionType.QueuedConnection,
+        )
+
+        self._capture_busy = False
+        self._camera_capture_signals = CameraCaptureSignals(self)
+        self._camera_capture_signals.finished.connect(
+            self._dispatch_camera_capture_result,
             Qt.ConnectionType.QueuedConnection,
         )
 
@@ -286,6 +307,7 @@ class HardwareController(QObject):
 
     def _apply_hardware_bundle(self, bundle: HardwareProbeBundle) -> None:
         self._simulation_panel.apply_system_status(self._system_status_from_probe(bundle))
+        self._emit_device_status(bundle)
 
         target_ip = bundle.robot_ip or self._robot_ip
         robot_changed = (
@@ -348,6 +370,159 @@ class HardwareController(QObject):
         self._log_panel.append_log("机器人已连接，自动开启实机关节同步到仿真。", "INFO")
         self.set_joint_mirror_enabled(True)
 
+    def refresh_device_status(self) -> None:
+        self._emit_device_status(peek_persistent_status())
+
+    def connect_robot(self, ip: str) -> None:
+        ip = ip.strip() or self._robot_ip
+        outcome = persistent_connect_robot(robot_backend=self._robot_backend, robot_ip=ip)
+        self._robot_ip = ip
+        if outcome.ok:
+            self._log_panel.append_log(f"设备管理：机器人连接成功，IP：{ip}", "INFO")
+            self._auto_enable_joint_mirror_once()
+        else:
+            self._log_panel.append_log(f"设备管理：机器人连接失败：{outcome.detail}", "WARN")
+        self._apply_hardware_bundle(peek_persistent_status())
+
+    def disconnect_robot(self) -> None:
+        self.set_joint_mirror_enabled(False)
+        disconnect_persistent_robot()
+        self._log_panel.append_log("设备管理：机器人已断开。", "INFO")
+        self._apply_hardware_bundle(peek_persistent_status())
+
+    def connect_camera(self, device_index: int) -> None:
+        idx = max(0, int(device_index))
+        outcome = persistent_connect_camera(
+            camera_backend=self._camera_backend,
+            camera_device_index=idx,
+        )
+        self._camera_device_index = idx
+        if outcome.ok:
+            self._log_panel.append_log(f"设备管理：相机连接成功，{outcome.endpoint}", "INFO")
+        else:
+            self._log_panel.append_log(f"设备管理：相机连接失败：{outcome.detail}", "WARN")
+        self._apply_hardware_bundle(peek_persistent_status())
+
+    def disconnect_camera(self) -> None:
+        disconnect_persistent_camera()
+        self._log_panel.append_log("设备管理：相机已断开。", "INFO")
+        self._apply_hardware_bundle(peek_persistent_status())
+
+    def robot_power_on(self) -> None:
+        self._call_robot_action("power_on", "机器人上电")
+
+    def robot_power_off(self) -> None:
+        self._call_robot_action("power_off", "机器人下电")
+
+    def robot_enable(self) -> None:
+        self._call_robot_action("enable_robot", "机器人使能")
+
+    def robot_disable(self) -> None:
+        self._call_robot_action("disable_robot", "机器人下使能")
+
+    def apply_camera_parameters(self, values: object) -> None:
+        camera = get_persistent_camera()
+        if camera is None or not camera.is_connected():
+            self._log_panel.append_log("设备管理：相机未连接，无法设置参数。", "WARN")
+            self.refresh_device_status()
+            return
+        if not isinstance(values, dict):
+            self._log_panel.append_log("设备管理：相机参数格式异常。", "WARN")
+            return
+        try:
+            camera.set_parameter_values(values)
+            self._log_panel.append_log("设备管理：相机参数已下发。", "INFO")
+        except Exception as exc:  # noqa: BLE001
+            self._log_panel.append_log(f"设备管理：相机参数下发失败：{exc}", "WARN")
+        self.refresh_device_status()
+
+    def capture_busy(self) -> bool:
+        return self._capture_busy
+
+    def capture_point_cloud_to_default_dir(self, *, open_geometry_after: bool = True) -> bool:
+        """Enqueue one PCD capture under ``runtime/captured_point_clouds/``."""
+        if self._capture_busy:
+            self._log_panel.append_log("相机：正在采集中，请稍候。", "WARN")
+            return False
+        camera = get_persistent_camera()
+        if camera is None or not camera.is_connected():
+            self._log_panel.append_log(
+                "相机：未连接，无法拍照。请先在「设备管理」连接全局相机。",
+                "WARN",
+            )
+            return False
+        CAPTURED_POINT_CLOUD_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        out_path = CAPTURED_POINT_CLOUD_DIR / f"capture_{stamp}.pcd"
+        self._capture_busy = True
+        self._log_panel.append_log(f"相机：开始采集点云 → {out_path.name}", "INFO")
+        runnable = CameraPointCloudCaptureRunnable(
+            self._camera_capture_signals,
+            out_path,
+            open_geometry_after=open_geometry_after,
+        )
+        QThreadPool.globalInstance().start(runnable)
+        return True
+
+    def _dispatch_camera_capture_result(self, ok: bool, message: str, open_geometry_after: bool) -> None:
+        self._capture_busy = False
+        if ok:
+            self._log_panel.append_log(f"相机：点云已保存 {message}", "INFO")
+            self.camera_capture_finished.emit(True, message, open_geometry_after)
+        else:
+            self._log_panel.append_log(f"相机：采集失败 — {message}", "WARN")
+            self.camera_capture_finished.emit(False, message, open_geometry_after)
+
+    def _call_robot_action(self, method_name: str, label: str) -> None:
+        robot = get_persistent_robot()
+        if robot is None or not robot.is_connected():
+            self._log_panel.append_log(f"设备管理：机器人未连接，无法{label}。", "WARN")
+            self.refresh_device_status()
+            return
+        try:
+            getattr(robot, method_name)()
+            self._log_panel.append_log(f"设备管理：{label}完成。", "INFO")
+        except Exception as exc:  # noqa: BLE001
+            self._log_panel.append_log(f"设备管理：{label}失败：{exc}", "WARN")
+        self.refresh_device_status()
+
+    def _emit_device_status(self, bundle: HardwareProbeBundle) -> None:
+        robot = get_persistent_robot()
+        camera = get_persistent_camera()
+        robot_fields = {}
+        camera_fields = {}
+        camera_specs = ()
+        camera_values = {}
+        if robot is not None:
+            try:
+                robot_fields = dict(robot.status_fields())
+            except Exception as exc:  # noqa: BLE001
+                robot_fields = {"status_error": str(exc)}
+        if camera is not None:
+            try:
+                camera_fields = dict(camera.status_fields())
+            except Exception as exc:  # noqa: BLE001
+                camera_fields = {"status_error": str(exc)}
+            try:
+                camera_specs = tuple(camera.parameter_specs())
+                camera_values = dict(camera.get_parameter_values())
+            except Exception as exc:  # noqa: BLE001
+                camera_fields["parameter_error"] = str(exc)
+        self.device_status_changed.emit(
+            {
+                "robot": bundle.robot,
+                "camera": bundle.camera,
+                "robot_ip": bundle.robot_ip or self._robot_ip,
+                "camera_device_index": bundle.camera_device_index,
+                "robot_backend": bundle.robot_backend or self._robot_backend,
+                "camera_backend": bundle.camera_backend or self._camera_backend,
+                "robot_fields": robot_fields,
+                "camera_fields": camera_fields,
+                "camera_parameter_specs": camera_specs,
+                "camera_parameter_values": camera_values,
+            }
+        )
+
     @staticmethod
     def _system_status_from_probe(bundle: HardwareProbeBundle) -> SystemStatusViewModel:
         bus_ok = bundle.bus_ok
@@ -375,9 +550,9 @@ class HardwareController(QObject):
                     "ok" if camera_ok else "error",
                     bundle.camera.detail,
                 ),
-                SystemStatusItem("welder", "焊机", "未接入", "warn"),
-                SystemStatusItem("local_cam", "局部相机", "未接入", "warn"),
-                SystemStatusItem("torch_clean", "清枪装置", "未接入", "warn"),
-                SystemStatusItem("shutter", "气动保护盖", "—", "warn"),
+                SystemStatusItem("welder", "焊机", "未接入", "error"),
+                SystemStatusItem("local_cam", "局部相机", "未接入", "error"),
+                SystemStatusItem("torch_clean", "清枪装置", "未接入", "error"),
+                SystemStatusItem("shutter", "气动保护盖", "—", "muted"),
             )
         )

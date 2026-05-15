@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Literal, Mapping, Sequence
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +42,21 @@ class CameraConnectSpec:
 
     backend_key: str
     params: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class DeviceParameterSpec:
+    """Generic device parameter descriptor consumed by the device management UI."""
+
+    key: str
+    label: str
+    value_type: Literal["float", "int", "bool", "choice", "text"]
+    default: Any
+    minimum: float | None = None
+    maximum: float | None = None
+    step: float = 1.0
+    unit: str = ""
+    choices: tuple[tuple[Any, str], ...] = ()
 
 
 def joint_vector(values: Sequence[float]) -> tuple[float, ...]:

@@ -24,6 +24,7 @@ from welding_app.pages import (
 from welding_app.views.geometry_view import GeometryView
 from welding_app.views.simulation_view import SimulationView
 from welding_app.widgets.bottom_monitor_panel import BottomMonitorPanel
+from welding_app.widgets.device_management_page import DeviceManagementPage
 from welding_app.widgets.execution_control_panel import ExecutionControlPanel
 from welding_app.widgets.log_panel import LogPanel
 from welding_app.widgets.simulation_panel import SimulationPanel
@@ -54,6 +55,7 @@ class WeldingMainWindow(QMainWindow):
         self.geometry_view = GeometryView()
         self.workpiece_geometry_view = GeometryView()
         self.simulation_panel = SimulationPanel(self.sim_view, self.geometry_view)
+        self.device_page = DeviceManagementPage()
         self.execution_panel = ExecutionControlPanel()
         self.log_panel = LogPanel()
         self.status_monitor = StatusMonitor()
@@ -97,6 +99,7 @@ class WeldingMainWindow(QMainWindow):
                 self.bottom_monitor,
             ),
             "workpiece": WorkpieceManagerPage(self.workpiece_geometry_view),
+            "devices": self.device_page,
             "reports": ProductionReportPage(),
             "settings": ParameterSettingsPage(),
         }
@@ -141,6 +144,18 @@ class WeldingMainWindow(QMainWindow):
         self.execution_panel.simJointMoveDegRequested.connect(
             self.sim_view.apply_simulation_joint_targets_degrees
         )
+        self.execution_panel.cameraCaptureRequested.connect(
+            self._on_camera_capture_requested
+        )
+        self.execution_panel.openPointCloudViewRequested.connect(
+            self.simulation_panel.show_geometry
+        )
+        self.hardware_controller.camera_capture_finished.connect(
+            self._on_camera_capture_finished
+        )
+        self.hardware_controller.device_status_changed.connect(
+            self._on_device_status_for_execution_panel
+        )
 
         self.sim_view.logMessage.connect(self.log_panel.append_log)
         self.geometry_view.logMessage.connect(self.log_panel.append_log)
@@ -158,6 +173,21 @@ class WeldingMainWindow(QMainWindow):
         self.hardware_controller.joint_mirror_state_changed.connect(
             self._reflect_joint_mirror_state
         )
+        self.hardware_controller.device_status_changed.connect(
+            self.device_page.apply_device_status
+        )
+        self.device_page.robotConnectRequested.connect(self.hardware_controller.connect_robot)
+        self.device_page.robotDisconnectRequested.connect(self.hardware_controller.disconnect_robot)
+        self.device_page.cameraConnectRequested.connect(self.hardware_controller.connect_camera)
+        self.device_page.cameraDisconnectRequested.connect(self.hardware_controller.disconnect_camera)
+        self.device_page.robotPowerOnRequested.connect(self.hardware_controller.robot_power_on)
+        self.device_page.robotPowerOffRequested.connect(self.hardware_controller.robot_power_off)
+        self.device_page.robotEnableRequested.connect(self.hardware_controller.robot_enable)
+        self.device_page.robotDisableRequested.connect(self.hardware_controller.robot_disable)
+        self.device_page.cameraParametersApplyRequested.connect(
+            self.hardware_controller.apply_camera_parameters
+        )
+        self.device_page.refreshRequested.connect(self.hardware_controller.refresh_device_status)
         self.sim_view.simulationPauseStateChanged.connect(
             self.execution_panel.reflect_simulation_paused
         )
@@ -198,6 +228,7 @@ class WeldingMainWindow(QMainWindow):
         page_name = {
             "execution": "任务执行",
             "workpiece": "工件管理",
+            "devices": "设备管理",
             "reports": "生产报表",
             "settings": "参数设置",
         }.get(page_key, page_key)
@@ -262,6 +293,35 @@ class WeldingMainWindow(QMainWindow):
         self.log_panel.append_log(f"选中焊缝任务：{task_name}")
         self.simulation_panel.set_scene_status(f"{task_name} 待执行")
         self.execution_panel.set_status(f"已选择 {task_name}")
+
+    def _on_camera_capture_requested(self, open_geometry_after: bool) -> None:
+        if self.hardware_controller.capture_busy():
+            return
+        self.execution_panel.set_camera_capture_busy(True)
+        started = self.hardware_controller.capture_point_cloud_to_default_dir(
+            open_geometry_after=open_geometry_after,
+        )
+        if not started:
+            self.execution_panel.set_camera_capture_busy(False)
+
+    def _on_camera_capture_finished(self, ok: bool, message: str, open_geometry_after: bool) -> None:
+        self.execution_panel.set_camera_capture_busy(False)
+        if not ok:
+            QMessageBox.warning(self, "点云采集", message)
+            return
+        if open_geometry_after:
+            self.simulation_panel.show_geometry()
+            self.geometry_view.load_point_cloud(message)
+            self.simulation_panel.set_scene_status("点云已加载")
+            self.status_monitor.set_program("点云检查")
+        self.execution_panel.set_status("点云已保存")
+
+    def _on_device_status_for_execution_panel(self, payload: object) -> None:
+        if not isinstance(payload, dict):
+            return
+        camera = payload.get("camera")
+        connected = bool(getattr(camera, "ok", False))
+        self.execution_panel.set_camera_connected(connected)
 
     def _on_model_loaded(self, model_key: str) -> None:
         self.execution_panel.set_status("仿真就绪")

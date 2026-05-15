@@ -1,11 +1,15 @@
 """Hardware abstraction: robots, cameras, factory registration, session helpers."""
 
 from .app_runtime import (
+    disconnect_persistent_camera,
+    disconnect_persistent_robot,
     disconnect_persistent,
     get_persistent_camera,
     get_persistent_robot,
     peek_persistent_status,
     persistent_connect,
+    persistent_connect_camera,
+    persistent_connect_robot,
 )
 from .backends import register_builtin_backends
 from .exceptions import (
@@ -30,13 +34,17 @@ from .probe_control import (
     suppress_periodic_hardware_probe,
 )
 from .service import HardwareSession
-from .types import CameraConnectSpec, Pose6, RobotConnectSpec
+from .types import CameraConnectSpec, DeviceParameterSpec, Pose6, RobotConnectSpec
 
 register_builtin_backends()
 
 __all__ = [
     "persistent_connect",
+    "persistent_connect_robot",
+    "persistent_connect_camera",
     "disconnect_persistent",
+    "disconnect_persistent_robot",
+    "disconnect_persistent_camera",
     "get_persistent_robot",
     "get_persistent_camera",
     "peek_persistent_status",
@@ -47,6 +55,7 @@ __all__ = [
     "RobotConnectSpec",
     "CameraConnectSpec",
     "Pose6",
+    "DeviceParameterSpec",
     "create_robot",
     "create_camera",
     "register_robot_backend",

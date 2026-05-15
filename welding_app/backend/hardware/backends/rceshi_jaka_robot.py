@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 import numpy as np
 
@@ -178,6 +178,26 @@ class RceshiJakaRobotBackend(RobotBackend):
     def is_connected(self) -> bool:
         return self._robot is not None
 
+    def status_fields(self) -> Mapping[str, Any]:
+        fields: dict[str, Any] = {"connected": self.is_connected(), "ip": self._ip}
+        if self._robot is None:
+            return fields
+        fn = getattr(self._robot, "get_robot_status", None)
+        if not callable(fn):
+            return fields
+        try:
+            ret = fn()
+        except Exception as exc:  # noqa: BLE001
+            fields["status_error"] = str(exc)
+            return fields
+        if isinstance(ret, (list, tuple)) and len(ret) >= 2 and ret[0] == 0:
+            body = ret[1]
+            if isinstance(body, (list, tuple)) and len(body) >= 4:
+                fields["in_position"] = bool(body[1])
+                fields["powered"] = bool(body[2])
+                fields["enabled"] = bool(body[3])
+        return fields
+
     def get_tcp_pose(self) -> Pose6:
         """TCP from ``get_actual_tcp_position()``：位置 mm；姿态 Rx,Ry,Rz 与 SDK 一致（多为弧度，过大时按度解析）。"""
         if self._robot is None:
@@ -280,3 +300,27 @@ class RceshiJakaRobotBackend(RobotBackend):
         ret = self._robot.joint_move(joint_list, 0, False, self._joint_speed_rad_s)
         if not isinstance(ret, (list, tuple)) or len(ret) == 0 or ret[0] != 0:
             raise HardwareError(f"关节运动失败: {ret}")
+
+    def power_on(self) -> None:
+        self._call_robot_zero_ret(("power_on",), "机器人上电")
+
+    def power_off(self) -> None:
+        self._call_robot_zero_ret(("power_off",), "机器人下电")
+
+    def enable_robot(self) -> None:
+        self._call_robot_zero_ret(("enable_robot",), "机器人使能")
+
+    def disable_robot(self) -> None:
+        self._call_robot_zero_ret(("disable_robot",), "机器人下使能")
+
+    def _call_robot_zero_ret(self, names: Sequence[str], label: str) -> None:
+        if self._robot is None:
+            raise NotConnectedError("rceshi_jaka 未连接")
+        for name in names:
+            fn = getattr(self._robot, name, None)
+            if callable(fn):
+                ret = fn()
+                if not isinstance(ret, (list, tuple)) or len(ret) == 0 or ret[0] != 0:
+                    raise HardwareError(f"{label}失败: {ret}")
+                return
+        raise HardwareError(f"当前 jkrc SDK 未提供 {label} 接口: {', '.join(names)}")

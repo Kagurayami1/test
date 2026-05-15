@@ -98,6 +98,7 @@ main.py
 - 主页面显示切换：任务执行页中间区域提供“仿真 / 点云”切换，点云页复用 `GeometryView` 显示 PCD、STL 和 TCP 轨迹。
 - 浮层状态：系统状态浮层、TCP/电流/电压遥测浮层。
 - 工件管理：支持 PCD 点云导入、STL 模型导入、TCP 轨迹预览和清空场景。
+- 设备管理：基于硬件抽象接口显示机器人 IP、相机设备地址/IP，支持连接/断开、机器人上下电/上下使能、相机 SDK 参数下发。
 - 底部监控：运行日志、报警信息、IO 状态明细、IO 状态灯。
 - 用户信息：通过右上角“当前用户”弹窗展示和编辑基础用户信息。
 - 自定义机器人：当前已接入 JAKA A5 模型，可在仿真模型下拉框中加载。
@@ -175,6 +176,7 @@ main.py
 | `widgets/__init__.py` | Python 包标识。 | 让 widgets 可被导入。 |
 | `top_navigation_bar.py` | 顶部自定义标题栏和导航栏。负责页面切换信号、当前用户入口、窗口控制信号、时间刷新、窗口拖动。 | 无边框窗口的核心交互组件。 |
 | `task_execution_page.py` | 任务执行页布局容器，组合左侧焊缝列表、中间仿真、右侧控制、底部监控。 | 页面级布局，不包含具体业务逻辑。 |
+| `device_management_page.py` | 设备管理页。通过通用信号管理机器人连接/断开、上电/下电、使能/下使能，以及相机连接/断开和参数下发。 | 页面只依赖抽象接口，便于后续替换机器人或相机 SDK。 |
 | `weld_task_panel.py` | 焊缝任务列表。支持焊缝勾选、工艺号下拉、全选、任务选择信号。 | 焊缝选择和工艺绑定入口。 |
 | `simulation_panel.py` | 仿真区域容器。组合 `SimulationView`、`GeometryView`、系统状态浮层、TCP 遥测浮层和“仿真/点云”显示切换。 | 主页面中间显示区的统一外壳，负责在机器人仿真和点云几何视图之间切换。 |
 | `execution_control_panel.py` | 右侧执行控制。包含开始、暂停、继续、停止、仿真运行、工艺参数、模型加载和复位。 | 操作员执行动作入口。 |
@@ -308,6 +310,7 @@ pytest
 | 改软件名、版本号、默认用户 | `welding_app/config.py` |
 | 改顶部导航、窗口控制按钮、时间显示 | `widgets/top_navigation_bar.py` |
 | 改主窗口页面结构和信号连接 | `welding_app/main_window.py` |
+| 改设备管理、相机参数、机器人上下电/使能入口 | `widgets/device_management_page.py`、`controllers/hardware_controller.py`、`backend/hardware/base.py` |
 | 改焊缝列表、勾选、工艺下拉 | `widgets/weld_task_panel.py` |
 | 改执行控制按钮/工艺参数 | `widgets/execution_control_panel.py` |
 | 改仿真视口浮层 | `widgets/simulation_panel.py` |

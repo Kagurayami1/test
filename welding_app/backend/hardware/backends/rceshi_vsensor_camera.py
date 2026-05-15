@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 from welding_app.config import SDK_ROOT
 
 from ..base import CameraBackend
 from ..exceptions import HardwareError, NotConnectedError
 from ..native_env import prepend_bundle_search_path
+from ..types import DeviceParameterSpec
 
 
 def vsensor_bundle_dir() -> Path:
@@ -36,6 +37,49 @@ class RceshiVsensorCameraBackend(CameraBackend):
         self._vs: Any = None
         self._connected = False
         self._last_connected_label = ""
+        self._params: dict[str, Any] = {
+            "exposure_ms": float(default_exposure_ms) if default_exposure_ms is not None else 12.0,
+            "gain": 1,
+            "project_light": 80,
+            "z_min": 0.0,
+            "z_max": 1200.0,
+            "hdr_enabled": False,
+            "hdr_exposure_1": 8.0,
+            "hdr_exposure_2": 24.0,
+            "user_setting_mode": 0,
+            "downsampling_enabled": False,
+            "scan_interval": 0,
+            "laser_hover_position": 0,
+            "algo_mode": 0,
+            "hole_filling_enabled": False,
+            "hole_filling_model": 0,
+            "outlier_enabled": False,
+            "outlier_window": 3,
+            "outlier_threshold": 1.0,
+            "filter1_enabled": False,
+            "filter1_window": 3,
+            "filter1_threshold": 1.0,
+            "filter2_enabled": False,
+            "filter2_threshold": 1.0,
+            "filter3_enabled": False,
+            "filter3_threshold": 1.0,
+            "filter4_enabled": False,
+            "filter4_cut_level": 1,
+            "filter5_enabled": False,
+            "filter5_threshold": 1.0,
+            "roi_enabled": False,
+            "roi_offset_x": 0,
+            "roi_offset_y": 0,
+            "roi_width": 640,
+            "roi_height": 480,
+            "light_model": 0,
+            "capture_mode": 0,
+            "reconstruction_mode": 0,
+            "external_trigger_enabled": False,
+            "external_trigger_delay": 0.0,
+            "external_trigger_type": 0,
+            "cloud_buffer_num": 4,
+        }
 
     @property
     def last_connected_endpoint(self) -> str:
@@ -171,3 +215,188 @@ class RceshiVsensorCameraBackend(CameraBackend):
         if save_ret != 0:
             raise HardwareError(f"保存 PCD 失败: {save_ret}")
         return output_path.resolve()
+
+    def parameter_specs(self) -> Sequence[DeviceParameterSpec]:
+        return (
+            DeviceParameterSpec("exposure_ms", "曝光时间", "float", 12.0, 0.1, 200.0, 0.1, "ms"),
+            DeviceParameterSpec("gain", "模拟增益", "int", 1, 0, 24, 1),
+            DeviceParameterSpec("project_light", "投影亮度", "int", 80, 0, 255, 1),
+            DeviceParameterSpec("z_min", "Z最小值", "float", 0.0, -5000.0, 5000.0, 1.0, "mm"),
+            DeviceParameterSpec("z_max", "Z最大值", "float", 1200.0, -5000.0, 5000.0, 1.0, "mm"),
+            DeviceParameterSpec("hdr_enabled", "HDR", "bool", False),
+            DeviceParameterSpec("hdr_exposure_1", "HDR曝光1", "float", 8.0, 0.1, 200.0, 0.1, "ms"),
+            DeviceParameterSpec("hdr_exposure_2", "HDR曝光2", "float", 24.0, 0.1, 200.0, 0.1, "ms"),
+            DeviceParameterSpec("user_setting_mode", "参数组", "int", 0, 0, 8, 1),
+            DeviceParameterSpec("downsampling_enabled", "降采样", "bool", False),
+            DeviceParameterSpec("scan_interval", "扫描间隔", "int", 0, 0, 10, 1),
+            DeviceParameterSpec("laser_hover_position", "激光悬停", "int", 0, 0, 10000, 1),
+            DeviceParameterSpec("algo_mode", "算法模式", "choice", 0, choices=((0, "模式0"), (1, "模式1"), (2, "模式2"))),
+            DeviceParameterSpec("hole_filling_enabled", "孔洞填充", "bool", False),
+            DeviceParameterSpec("hole_filling_model", "孔洞模型", "int", 0, 0, 8, 1),
+            DeviceParameterSpec("outlier_enabled", "离群点检测", "bool", False),
+            DeviceParameterSpec("outlier_window", "离群窗口", "int", 3, 1, 99, 1),
+            DeviceParameterSpec("outlier_threshold", "离群阈值", "float", 1.0, 0.0, 9999.0, 0.1),
+            DeviceParameterSpec("filter1_enabled", "滤波1", "bool", False),
+            DeviceParameterSpec("filter1_window", "滤波1窗口", "int", 3, 1, 99, 1),
+            DeviceParameterSpec("filter1_threshold", "滤波1参数", "float", 1.0, 0.0, 9999.0, 0.1),
+            DeviceParameterSpec("filter2_enabled", "滤波2", "bool", False),
+            DeviceParameterSpec("filter2_threshold", "滤波2参数", "float", 1.0, 0.0, 9999.0, 0.1),
+            DeviceParameterSpec("filter3_enabled", "滤波3", "bool", False),
+            DeviceParameterSpec("filter3_threshold", "滤波3参数", "float", 1.0, 0.0, 9999.0, 0.1),
+            DeviceParameterSpec("filter4_enabled", "滤波4", "bool", False),
+            DeviceParameterSpec("filter4_cut_level", "滤波4等级", "int", 1, 0, 16, 1),
+            DeviceParameterSpec("filter5_enabled", "滤波5", "bool", False),
+            DeviceParameterSpec("filter5_threshold", "滤波5参数", "float", 1.0, 0.0, 9999.0, 0.1),
+            DeviceParameterSpec("roi_enabled", "ROI", "bool", False),
+            DeviceParameterSpec("roi_offset_x", "ROI X", "int", 0, 0, 20000, 1),
+            DeviceParameterSpec("roi_offset_y", "ROI Y", "int", 0, 0, 20000, 1),
+            DeviceParameterSpec("roi_width", "ROI 宽", "int", 640, 1, 20000, 1),
+            DeviceParameterSpec("roi_height", "ROI 高", "int", 480, 1, 20000, 1),
+            DeviceParameterSpec("light_model", "光源模式", "choice", 0, choices=((0, "模式0"), (1, "模式1"), (2, "模式2"))),
+            DeviceParameterSpec("capture_mode", "采集模式", "choice", 0, choices=((0, "模式0"), (1, "模式1"))),
+            DeviceParameterSpec("reconstruction_mode", "重建模式", "choice", 0, choices=((0, "模式0"), (1, "模式1"))),
+            DeviceParameterSpec("external_trigger_enabled", "外触发", "bool", False),
+            DeviceParameterSpec("external_trigger_delay", "触发延迟", "float", 0.0, 0.0, 60000.0, 0.1, "ms"),
+            DeviceParameterSpec("external_trigger_type", "触发类型", "choice", 0, choices=((0, "类型0"), (1, "类型1"), (2, "类型2"))),
+            DeviceParameterSpec("cloud_buffer_num", "点云缓存", "int", 4, 1, 128, 1),
+        )
+
+    def get_parameter_values(self) -> Mapping[str, Any]:
+        values = dict(self._params)
+        if not self._connected or self._vs is None:
+            return values
+        sdk = self._vs
+        try:
+            values["exposure_ms"] = float(sdk.GetExposureTime())
+            err = sdk.GetLastError()
+            if err != 0:
+                values["exposure_ms"] = self._params["exposure_ms"]
+        except Exception:
+            pass
+        try:
+            values["gain"] = int(sdk.GetAnalogGain2())
+            err = sdk.GetLastError()
+            if err != 0:
+                values["gain"] = self._params["gain"]
+        except Exception:
+            pass
+        try:
+            zmin, zmax = sdk.GetZaxisRange()
+            err = sdk.GetLastError()
+            if err == 0:
+                values["z_min"] = float(zmin)
+                values["z_max"] = float(zmax)
+        except Exception:
+            pass
+        try:
+            values["user_setting_mode"] = int(sdk.GetUserSettingMode())
+            err = sdk.GetLastError()
+            if err != 0:
+                values["user_setting_mode"] = self._params["user_setting_mode"]
+        except Exception:
+            pass
+        try:
+            h1, h2 = sdk.GetHDR()
+            err = sdk.GetLastError()
+            if err == 0:
+                values["hdr_exposure_1"] = float(h1)
+                values["hdr_exposure_2"] = float(h2)
+        except Exception:
+            pass
+        return values
+
+    def set_parameter_values(self, values: Mapping[str, Any]) -> None:
+        if not self._connected or self._vs is None:
+            raise NotConnectedError("rceshi_vsensor 未连接")
+        sdk = self._vs
+        merged = dict(self._params)
+        merged.update(values)
+
+        def _check(ret: object, label: str) -> None:
+            if isinstance(ret, int) and ret != 0:
+                raise HardwareError(f"{label}失败: {ret}")
+
+        if "exposure_ms" in values:
+            _check(sdk.SetExposureTime(float(merged["exposure_ms"])), "设置曝光")
+        if "gain" in values:
+            _check(sdk.SetAnalogGain2(int(merged["gain"])), "设置模拟增益")
+        if "project_light" in values:
+            _check(sdk.SetProjectLight(int(merged["project_light"])), "设置投影亮度")
+        if "z_min" in values or "z_max" in values:
+            _check(sdk.SetZaxisRange(float(merged["z_min"]), float(merged["z_max"])), "设置 Z 范围")
+        if {"hdr_enabled", "hdr_exposure_1", "hdr_exposure_2"} & set(values):
+            _check(
+                sdk.SetHDR(
+                    float(merged["hdr_exposure_1"]),
+                    float(merged["hdr_exposure_2"]),
+                    bool(merged["hdr_enabled"]),
+                ),
+                "设置 HDR",
+            )
+        if "user_setting_mode" in values:
+            _check(sdk.SetUserSettingMode(int(merged["user_setting_mode"])), "设置参数组")
+        if "downsampling_enabled" in values:
+            _check(sdk.SetDownsampling(bool(merged["downsampling_enabled"])), "设置降采样")
+        if "scan_interval" in values:
+            _check(sdk.SetScanTimeInterval(int(merged["scan_interval"])), "设置扫描间隔")
+        if "laser_hover_position" in values:
+            _check(sdk.SetLaserHoverPosition(int(merged["laser_hover_position"])), "设置激光悬停")
+        if "algo_mode" in values:
+            _check(sdk.SetAlgoMode(int(merged["algo_mode"])), "设置算法模式")
+        if {"hole_filling_enabled", "hole_filling_model"} & set(values):
+            _check(
+                sdk.SetHoleFilling(int(merged["hole_filling_model"]), bool(merged["hole_filling_enabled"])),
+                "设置孔洞填充",
+            )
+        if {"outlier_enabled", "outlier_window", "outlier_threshold"} & set(values):
+            _check(
+                sdk.SetOutlierDetect(
+                    int(merged["outlier_window"]),
+                    float(merged["outlier_threshold"]),
+                    bool(merged["outlier_enabled"]),
+                ),
+                "设置离群点检测",
+            )
+        if {"filter1_enabled", "filter1_window", "filter1_threshold"} & set(values):
+            _check(
+                sdk.SetFilter1(
+                    int(merged["filter1_window"]),
+                    float(merged["filter1_threshold"]),
+                    bool(merged["filter1_enabled"]),
+                ),
+                "设置滤波1",
+            )
+        if {"filter2_enabled", "filter2_threshold"} & set(values):
+            _check(sdk.SetFilter2(float(merged["filter2_threshold"]), bool(merged["filter2_enabled"])), "设置滤波2")
+        if {"filter3_enabled", "filter3_threshold"} & set(values):
+            _check(sdk.SetFilter3(float(merged["filter3_threshold"]), bool(merged["filter3_enabled"])), "设置滤波3")
+        if {"filter4_enabled", "filter4_cut_level"} & set(values):
+            _check(sdk.SetFilter4(int(merged["filter4_cut_level"]), bool(merged["filter4_enabled"])), "设置滤波4")
+        if {"filter5_enabled", "filter5_threshold"} & set(values):
+            _check(sdk.SetFilter5(float(merged["filter5_threshold"]), bool(merged["filter5_enabled"])), "设置滤波5")
+        if {"roi_enabled", "roi_offset_x", "roi_offset_y", "roi_width", "roi_height"} & set(values):
+            _check(
+                sdk.SetROI(
+                    int(merged["roi_offset_x"]),
+                    int(merged["roi_offset_y"]),
+                    int(merged["roi_width"]),
+                    int(merged["roi_height"]),
+                    bool(merged["roi_enabled"]),
+                ),
+                "设置 ROI",
+            )
+        if "light_model" in values:
+            _check(sdk.SetLight(int(merged["light_model"])), "设置光源模式")
+        if "capture_mode" in values:
+            _check(sdk.SetCaptureMode(int(merged["capture_mode"])), "设置采集模式")
+        if "reconstruction_mode" in values:
+            _check(sdk.SetRestructionMode(int(merged["reconstruction_mode"])), "设置重建模式")
+        if "external_trigger_enabled" in values:
+            _check(sdk.SetExternalTriggerMode(bool(merged["external_trigger_enabled"])), "设置外触发")
+        if "external_trigger_delay" in values:
+            _check(sdk.SetExternalTriggerDelay(float(merged["external_trigger_delay"])), "设置触发延迟")
+        if "external_trigger_type" in values:
+            _check(sdk.SetExternalTriggerType(int(merged["external_trigger_type"])), "设置触发类型")
+        if "cloud_buffer_num" in values:
+            _check(sdk.SetCloudBufferNum(int(merged["cloud_buffer_num"])), "设置点云缓存")
+        self._params.update(merged)

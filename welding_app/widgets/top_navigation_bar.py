@@ -22,6 +22,7 @@ class TopNavigationBar(QWidget):
     PAGES = [
         ("execution", "任务执行"),
         ("workpiece", "工件管理"),
+        ("devices", "设备管理"),
         ("reports", "生产报表"),
         ("settings", "参数设置"),
     ]

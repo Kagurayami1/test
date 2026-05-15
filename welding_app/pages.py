@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 import numpy as np
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -15,7 +17,10 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
+    QButtonGroup,
     QPushButton,
+    QSizePolicy,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -190,50 +195,463 @@ class WorkpieceManagerPage(QWidget):
         self.geometry_view.show_tcp_trajectory(points)
 
 
+class ProductionReportBarChart(QFrame):
+    """静态双柱图：平焊缝 / 立焊缝，Y 轴 0–100（与参考界面一致）。"""
+
+    def __init__(
+        self,
+        *,
+        title: str,
+        legend: str,
+        values: tuple[float, float],
+        y_max: float = 100.0,
+        decimals: int = 2,
+    ) -> None:
+        super().__init__()
+        self.setObjectName("productionReportChart")
+        self._title = title
+        self._legend = legend
+        self._values = values
+        self._y_max = y_max
+        self._decimals = decimals
+        self.setMinimumHeight(200)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+
+        bg = QColor("#0d141c")
+        grid = QColor("#2a3f52")
+        axis_text = QColor("#c5d5e0")
+        title_color = QColor("#e8f4fc")
+        bar_color = QColor("#2dd4bf")
+
+        painter.fillRect(self.rect(), bg)
+
+        margin_l, margin_r, margin_t, margin_b = 50, 14, 52, 32
+        chart = QRectF(
+            float(margin_l),
+            float(margin_t),
+            float(self.width() - margin_l - margin_r),
+            float(self.height() - margin_t - margin_b),
+        )
+
+        font_title = QFont(self.font())
+        font_title.setPointSize(max(10, self.font().pointSize()))
+        font_title.setBold(True)
+        painter.setFont(font_title)
+        painter.setPen(title_color)
+        painter.drawText(
+            QRectF(8, 4, float(self.width() - 16), 22),
+            int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter),
+            self._title,
+        )
+
+        painter.setFont(self.font())
+        legend_x = 12.0
+        legend_y = 28.0
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(bar_color)
+        painter.drawRoundedRect(QRectF(legend_x, legend_y, 10, 10), 2, 2)
+        painter.setPen(axis_text)
+        painter.drawText(
+            QRectF(legend_x + 16, legend_y - 2, float(self.width() - margin_l - 24), 16),
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            self._legend,
+        )
+
+        y0 = chart.bottom()
+        painter.setPen(QPen(grid, 1))
+        for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
+            y = chart.top() + chart.height() * frac
+            painter.drawLine(QPointF(chart.left(), y), QPointF(chart.right(), y))
+        painter.drawLine(QPointF(chart.left(), y0), QPointF(chart.right(), y0))
+
+        painter.setPen(axis_text)
+        for i, frac in enumerate((1.0, 0.75, 0.5, 0.25, 0.0)):
+            y = chart.top() + chart.height() * (i * 0.25)
+            val = self._y_max * (1.0 - i * 0.25)
+            label = f"{val:.1f}" if self._y_max >= 10 else f"{val:g}"
+            painter.drawText(
+                QRectF(2, y - 8, float(margin_l - 10), 16),
+                int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+                label,
+            )
+
+        cats = ("平焊缝", "立焊缝")
+        slot_w = chart.width() / len(cats)
+        bar_w = min(56.0, slot_w * 0.45)
+        fmt = f"{{:.{self._decimals}f}}"
+
+        for i, (cat, v) in enumerate(zip(cats, self._values, strict=True)):
+            cx = chart.left() + slot_w * (i + 0.5)
+            x = cx - bar_w / 2
+            h = max(0.0, min(1.0, v / self._y_max)) * chart.height()
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(bar_color)
+            painter.drawRoundedRect(QRectF(x, y0 - h, bar_w, h), 3, 3)
+
+            painter.setPen(axis_text)
+            painter.drawText(
+                QRectF(chart.left() + slot_w * i, y0 + 4, slot_w, 20),
+                int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop),
+                cat,
+            )
+            painter.setPen(QColor("#e8f4fc"))
+            painter.drawText(
+                QRectF(x - 10, y0 - h - 18, bar_w + 20, 16),
+                int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom),
+                fmt.format(v),
+            )
+
+
+class ProductionReportDonutChart(QFrame):
+    """静态双段环形图（平焊缝 / 立焊缝）。"""
+
+    def __init__(
+        self,
+        *,
+        title: str,
+        segments: tuple[tuple[float, str, QColor], tuple[float, str, QColor]],
+    ) -> None:
+        super().__init__()
+        self.setObjectName("productionReportChart")
+        self._title = title
+        self._segments = segments
+        self.setMinimumHeight(200)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+
+        bg = QColor("#0d141c")
+        title_color = QColor("#e8f4fc")
+        legend_text = QColor("#c5d5e0")
+
+        painter.fillRect(self.rect(), bg)
+
+        font_title = QFont(self.font())
+        font_title.setPointSize(max(10, self.font().pointSize()))
+        font_title.setBold(True)
+        painter.setFont(font_title)
+        painter.setPen(title_color)
+        painter.drawText(
+            QRectF(8, 4, float(self.width() - 16), 22),
+            int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter),
+            self._title,
+        )
+
+        total = sum(s[0] for s in self._segments)
+        if total <= 0:
+            total = 1.0
+
+        side = min(self.width() - 24, self.height() - 72)
+        cx = self.width() / 2
+        cy = (self.height() + 28) / 2 - 6
+        outer = side * 0.42
+        inner = outer * 0.58
+
+        outer_rect = QRectF(cx - outer, cy - outer, 2 * outer, 2 * outer)
+        start = 90.0 * 16
+        for value, _name, color in self._segments:
+            span = (value / total) * 360.0 * 16
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            painter.drawPie(outer_rect, int(start), int(span))
+            start += span
+
+        painter.setBrush(bg)
+        painter.drawEllipse(QRectF(cx - inner, cy - inner, 2 * inner, 2 * inner))
+
+        legend_y = float(self.height() - 22)
+        x = 14.0
+        for value, name, color in self._segments:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            painter.drawRoundedRect(QRectF(x, legend_y, 10, 10), 2, 2)
+            painter.setPen(legend_text)
+            pct = 100.0 * value / total
+            painter.drawText(
+                QRectF(x + 16, legend_y - 2, 160, 16),
+                f"{name}  {pct:.1f}%",
+            )
+            x += min(200.0, self.width() / 2 - 20)
+
+
 class ProductionReportPage(QWidget):
+    """生产日报 / 月报静态界面（数据写死，与参考图一致）。"""
+
     def __init__(self) -> None:
         super().__init__()
         self.setObjectName("pageShell")
+
         root = QVBoxLayout(self)
-        root.setContentsMargins(14, 14, 14, 14)
-        root.setSpacing(12)
+        root.setContentsMargins(12, 10, 12, 12)
+        root.setSpacing(0)
 
-        cards = QHBoxLayout()
-        for title, value, accent in [
-            ("焊接总数", "152 件", "#3bc7ff"),
-            ("合格率", "98.5%", "#37d99e"),
-            ("焊接时间", "16.3 h", "#3bc7ff"),
-            ("在线时间", "21.5 h", "#3bc7ff"),
-            ("报警次数", "3 次", "#ff6b78"),
-        ]:
-            card = QFrame()
-            card.setObjectName("statCard")
-            layout = QVBoxLayout(card)
-            label = QLabel(title)
-            label.setObjectName("statusCardTitle")
-            value_label = QLabel(value)
-            value_label.setObjectName("statusCardValue")
-            value_label.setStyleSheet(f"color:{accent};")
-            layout.addWidget(label)
-            layout.addWidget(value_label)
-            cards.addWidget(card)
-        root.addLayout(cards)
+        header = QFrame()
+        header.setObjectName("productionReportHeader")
+        header.setStyleSheet(
+            "#productionReportHeader { background: #0a1018; border: 1px solid #2a3f52; border-radius: 0; }"
+        )
+        header_root = QVBoxLayout(header)
+        header_root.setContentsMargins(10, 8, 10, 8)
+        header_root.setSpacing(6)
 
-        charts = QGridLayout()
-        for idx, (title, chart_type) in enumerate([
-            ("焊接数量统计", "bar"),
-            ("报警分类统计", "donut"),
-            ("焊接时间趋势", "line"),
-        ]):
-            panel = QFrame()
-            panel.setObjectName("industrialPanel")
-            layout = QVBoxLayout(panel)
-            label = QLabel(title)
-            label.setObjectName("sectionTitle")
-            layout.addWidget(label)
-            layout.addWidget(ChartCanvas(chart_type), stretch=1)
-            charts.addWidget(panel, 0, idx)
-        root.addLayout(charts, stretch=1)
+        row1 = QHBoxLayout()
+        self._tab_daily = QPushButton("生产日报")
+        self._tab_daily.setCheckable(True)
+        self._tab_daily.setObjectName("reportTabButton")
+        self._tab_monthly = QPushButton("生产月报")
+        self._tab_monthly.setCheckable(True)
+        self._tab_monthly.setObjectName("reportTabButton")
+        self._tab_group = QButtonGroup(self)
+        self._tab_group.setExclusive(True)
+        self._tab_group.addButton(self._tab_daily)
+        self._tab_group.addButton(self._tab_monthly)
+        self._tab_daily.setChecked(True)
+
+        self._title_label = QLabel("生产日报报表")
+        self._title_label.setObjectName("productionReportMainTitle")
+        self._title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self._btn_clear = QPushButton("清空")
+        self._btn_print = QPushButton("打印")
+        for b in (self._btn_clear, self._btn_print):
+            b.setObjectName("reportOutlineButton")
+
+        row1.addWidget(self._tab_daily)
+        row1.addWidget(self._tab_monthly)
+        row1.addStretch(1)
+        row1.addWidget(self._title_label, stretch=2)
+        row1.addStretch(1)
+        row1.addWidget(self._btn_clear)
+        row1.addWidget(self._btn_print)
+
+        row2 = QHBoxLayout()
+        self._time_label = QLabel()
+        self._time_label.setObjectName("productionReportSubLabel")
+        self._time_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        row2.addStretch(1)
+        row2.addWidget(self._time_label)
+        row2.addStretch(1)
+
+        header_root.addLayout(row1)
+        header_root.addLayout(row2)
+        root.addWidget(header)
+
+        body = QHBoxLayout()
+        body.setSpacing(10)
+        body.setContentsMargins(0, 10, 0, 0)
+
+        left_col = QVBoxLayout()
+        left_col.setSpacing(10)
+        panel_bar1 = QFrame()
+        panel_bar1.setObjectName("industrialPanel")
+        lay_b1 = QVBoxLayout(panel_bar1)
+        lay_b1.setContentsMargins(8, 6, 8, 8)
+        lay_b1.addWidget(
+            ProductionReportBarChart(
+                title="焊接长度统计表",
+                legend="累计焊接长度/m",
+                values=(14.16, 3.23),
+                decimals=2,
+            ),
+            stretch=1,
+        )
+        panel_bar2 = QFrame()
+        panel_bar2.setObjectName("industrialPanel")
+        lay_b2 = QVBoxLayout(panel_bar2)
+        lay_b2.setContentsMargins(8, 6, 8, 8)
+        lay_b2.addWidget(
+            ProductionReportBarChart(
+                title="焊接数量统计表",
+                legend="累计焊缝数量/条",
+                values=(21.0, 9.0),
+                y_max=100.0,
+                decimals=0,
+            ),
+            stretch=1,
+        )
+        left_col.addWidget(panel_bar1, stretch=1)
+        left_col.addWidget(panel_bar2, stretch=1)
+
+        mid = QFrame()
+        mid.setObjectName("industrialPanel")
+        mid.setMinimumWidth(280)
+        mid_layout = QVBoxLayout(mid)
+        mid_layout.setContentsMargins(0, 8, 0, 8)
+        mid_layout.setSpacing(0)
+
+        rows = [
+            ("开机时长 (min)", "108.1"),
+            ("工作时长 (min)", "78.3"),
+            ("总工件数 (个)", "102"),
+            ("总焊缝数 (个)", "30"),
+            ("平焊缝个数 (个)", "21"),
+            ("立焊缝个数 (个)", "9"),
+            ("单层单道焊缝 (个)", "30"),
+            ("多层多道焊缝 (个)", "0"),
+            ("累计焊接长度 (米)", "17.4"),
+            ("起弧焊接时长 (min)", "53.9"),
+            ("燃弧率 (%)", "68.8"),
+        ]
+        for name, val in rows:
+            row = QFrame()
+            row.setObjectName("productionReportKpiRow")
+            hl = QHBoxLayout(row)
+            hl.setContentsMargins(14, 8, 14, 8)
+            ln = QLabel(name)
+            ln.setObjectName("productionReportKpiName")
+            lv = QLabel(val)
+            lv.setObjectName("productionReportKpiValue")
+            hl.addWidget(ln, stretch=1)
+            hl.addWidget(lv)
+            mid_layout.addWidget(row)
+
+        mid_layout.addStretch(1)
+
+        flat_color = QColor("#6ec8f0")
+        vert_color = QColor("#1e5a8c")
+
+        right_col = QVBoxLayout()
+        right_col.setSpacing(10)
+        panel_d1 = QFrame()
+        panel_d1.setObjectName("industrialPanel")
+        ld1 = QVBoxLayout(panel_d1)
+        ld1.setContentsMargins(8, 6, 8, 8)
+        ld1.addWidget(
+            ProductionReportDonutChart(
+                title="焊接长度统计图",
+                segments=(
+                    (14.16, "平焊缝", flat_color),
+                    (3.23, "立焊缝", vert_color),
+                ),
+            ),
+            stretch=1,
+        )
+        panel_d2 = QFrame()
+        panel_d2.setObjectName("industrialPanel")
+        ld2 = QVBoxLayout(panel_d2)
+        ld2.setContentsMargins(8, 6, 8, 8)
+        ld2.addWidget(
+            ProductionReportDonutChart(
+                title="焊接数量统计图",
+                segments=(
+                    (21.0, "平焊缝", flat_color),
+                    (9.0, "立焊缝", vert_color),
+                ),
+            ),
+            stretch=1,
+        )
+        right_col.addWidget(panel_d1, stretch=1)
+        right_col.addWidget(panel_d2, stretch=1)
+
+        body.addLayout(left_col, stretch=38)
+        body.addWidget(mid, stretch=28)
+        body.addLayout(right_col, stretch=34)
+        root.addLayout(body, stretch=1)
+
+        self._apply_report_styles()
+        self._clock_timer = QTimer(self)
+        self._clock_timer.timeout.connect(self._tick_clock)
+        self._clock_timer.start(1000)
+        self._tick_clock()
+
+        self._tab_daily.clicked.connect(self._sync_report_header)
+        self._tab_monthly.clicked.connect(self._sync_report_header)
+        self._btn_clear.clicked.connect(self._on_clear)
+        self._btn_print.clicked.connect(self._on_print)
+
+    def _tick_clock(self) -> None:
+        self._time_label.setText(f"当前时间: {datetime.now().strftime('%H:%M:%S')}")
+
+    def _sync_report_header(self) -> None:
+        if self._tab_monthly.isChecked():
+            self._title_label.setText("生产月报报表")
+        else:
+            self._title_label.setText("生产日报报表")
+
+    def _on_clear(self) -> None:
+        QMessageBox.information(
+            self,
+            "清空",
+            "当前为静态演示界面，报表数据未接入业务；清空功能将在对接数据源后启用。",
+        )
+
+    def _on_print(self) -> None:
+        QMessageBox.information(
+            self,
+            "打印",
+            "当前为静态演示界面；打印功能将在对接报表服务后启用。",
+        )
+
+    def _apply_report_styles(self) -> None:
+        self.setStyleSheet(
+            """
+            QLabel#productionReportMainTitle {
+                color: #f0f8ff;
+                font-size: 18px;
+                font-weight: 700;
+            }
+            QLabel#productionReportSubLabel {
+                color: #b8ccdd;
+                font-size: 12px;
+            }
+            QPushButton#reportTabButton {
+                background: #132433;
+                color: #9db4c8;
+                border: 1px solid #2a4a62;
+                border-radius: 2px;
+                padding: 6px 18px;
+                font-weight: 600;
+            }
+            QPushButton#reportTabButton:checked {
+                background: #1a3c52;
+                color: #e8f4fc;
+                border-color: #3bc7ff;
+            }
+            QPushButton#reportTabButton:hover:!checked {
+                background: #1a3042;
+                color: #d7e8f4;
+            }
+            QPushButton#reportOutlineButton {
+                background: transparent;
+                color: #d7e8f4;
+                border: 1px solid #4a6d88;
+                border-radius: 2px;
+                padding: 5px 16px;
+                min-width: 52px;
+            }
+            QPushButton#reportOutlineButton:hover {
+                background: #152a3d;
+                border-color: #5eb8e8;
+            }
+            QFrame#productionReportKpiRow {
+                background: transparent;
+                border-bottom: 1px solid #1e3245;
+            }
+            QLabel#productionReportKpiName {
+                color: #c5d5e0;
+                font-size: 12px;
+            }
+            QLabel#productionReportKpiValue {
+                color: #f0f8ff;
+                font-size: 13px;
+                font-weight: 600;
+            }
+            """
+        )
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._tick_clock()
 
 
 class ParameterSettingsPage(QWidget):

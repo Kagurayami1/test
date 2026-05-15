@@ -64,6 +64,51 @@ def persistent_connect(
     )
 
 
+def persistent_connect_robot(*, robot_backend: str, robot_ip: str) -> ProbeOutcome:
+    """Connect or replace only the process-wide robot session."""
+    global _robot, _robot_backend, _robot_ip
+    with _lock:
+        old = _robot
+        _robot = None
+    if old is not None:
+        try:
+            old.disconnect()
+        except Exception:
+            pass
+    r, robot_out = _connect_backend(
+        lambda: create_robot(robot_backend, ip=robot_ip),
+        endpoint=lambda device: robot_ip,
+    )
+    with _lock:
+        _robot = r
+        _robot_backend = robot_backend
+        _robot_ip = robot_ip
+    return robot_out
+
+
+def persistent_connect_camera(*, camera_backend: str, camera_device_index: int = 0) -> ProbeOutcome:
+    """Connect or replace only the process-wide camera session."""
+    global _camera, _camera_backend, _camera_device_index
+    with _lock:
+        old = _camera
+        _camera = None
+    if old is not None:
+        try:
+            old.disconnect()
+        except Exception:
+            pass
+    c, camera_out = _connect_backend(
+        lambda: create_camera(camera_backend, device_index=camera_device_index),
+        endpoint=lambda device: str(getattr(device, "last_connected_endpoint", "") or "").strip()
+        or f"设备索引 {camera_device_index}",
+    )
+    with _lock:
+        _camera = c
+        _camera_backend = camera_backend
+        _camera_device_index = camera_device_index
+    return camera_out
+
+
 def _connect_backend(
     factory: Callable[[], TBackend],
     *,
@@ -95,6 +140,30 @@ def disconnect_persistent() -> None:
     if r is not None:
         try:
             r.disconnect()
+        except Exception:
+            pass
+
+
+def disconnect_persistent_robot() -> None:
+    global _robot
+    with _lock:
+        r = _robot
+        _robot = None
+    if r is not None:
+        try:
+            r.disconnect()
+        except Exception:
+            pass
+
+
+def disconnect_persistent_camera() -> None:
+    global _camera
+    with _lock:
+        c = _camera
+        _camera = None
+    if c is not None:
+        try:
+            c.disconnect()
         except Exception:
             pass
 

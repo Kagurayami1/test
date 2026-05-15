@@ -178,6 +178,16 @@ QTableWidget, QPlainTextEdit, QTextEdit, QListWidget {
     gridline-color: rgba(131, 157, 182, 0.10);
 }
 
+QTableWidget#weldTaskTable {
+    selection-background-color: transparent;
+}
+
+QTableWidget#weldTaskTable::item:selected,
+QTableWidget#weldTaskTable::item:selected:active {
+    background: #081522;
+    color: #d8e3ee;
+}
+
 QHeaderView::section {
     background: #0d2033;
     color: #b9c7d5;
@@ -185,6 +195,13 @@ QHeaderView::section {
     border-right: 1px solid rgba(131, 157, 182, 0.12);
     padding: 5px 6px;
     font-weight: 650;
+}
+
+QLabel#taskHeaderSelectLabel {
+    background: transparent;
+    color: #b9c7d5;
+    font-weight: 650;
+    font-size: 12px;
 }
 
 QTableWidget::item {
@@ -341,6 +358,45 @@ QPushButton#viewSwitchButton:checked {
     border-color: #3aa3e6;
 }
 
+QPushButton#deviceActionButton {
+    background: #0d1c2b;
+    color: #c9d8e6;
+    border: 1px solid rgba(98, 132, 160, 0.30);
+    border-radius: 4px;
+    min-height: 31px;
+    padding: 4px 12px;
+    font-weight: 650;
+}
+
+QPushButton#deviceActionButton:hover {
+    background: #14283a;
+    border-color: rgba(87, 157, 213, 0.44);
+    color: #eef7ff;
+}
+
+QPushButton#deviceActionButton:pressed {
+    background: #0a1622;
+}
+
+QPushButton#devicePrimaryButton {
+    background: #12324b;
+    color: #eef8ff;
+    border: 1px solid rgba(57, 156, 226, 0.62);
+    border-radius: 4px;
+    min-height: 31px;
+    padding: 4px 12px;
+    font-weight: 700;
+}
+
+QPushButton#devicePrimaryButton:hover {
+    background: #174160;
+    border-color: rgba(79, 184, 255, 0.76);
+}
+
+QPushButton#devicePrimaryButton:pressed {
+    background: #0c2335;
+}
+
 QComboBox, QLineEdit, QSpinBox, QDoubleSpinBox {
     background: #0a1117;
     border: 1px solid rgba(141, 167, 192, 0.22);
@@ -350,12 +406,14 @@ QComboBox, QLineEdit, QSpinBox, QDoubleSpinBox {
     padding: 2px 8px;
 }
 
-QCheckBox#taskSelectCheck {
+QCheckBox#taskSelectCheck,
+QCheckBox#taskSelectAllCheck {
     background: transparent;
     spacing: 0;
 }
 
-QCheckBox#taskSelectCheck::indicator {
+QCheckBox#taskSelectCheck::indicator,
+QCheckBox#taskSelectAllCheck::indicator {
     width: 14px;
     height: 14px;
     background: #07111a;
@@ -363,12 +421,14 @@ QCheckBox#taskSelectCheck::indicator {
     border-radius: 2px;
 }
 
-QCheckBox#taskSelectCheck::indicator:hover {
+QCheckBox#taskSelectCheck::indicator:hover,
+QCheckBox#taskSelectAllCheck::indicator:hover {
     border-color: #3aa3e6;
     background: #0a1a28;
 }
 
-QCheckBox#taskSelectCheck::indicator:checked {
+QCheckBox#taskSelectCheck::indicator:checked,
+QCheckBox#taskSelectAllCheck::indicator:checked {
     background: #188de0;
     border-color: #4db8ff;
 }
@@ -378,9 +438,10 @@ QComboBox#taskProcessCombo {
     border: 1px solid rgba(82, 151, 210, 0.22);
     border-radius: 3px;
     color: #d9edf8;
+    min-width: 92px;
     min-height: 22px;
-    max-height: 24px;
-    padding: 0 12px 0 5px;
+    max-height: 26px;
+    padding: 0 18px 0 6px;
     font-size: 11px;
 }
 
@@ -390,7 +451,7 @@ QComboBox#taskProcessCombo:hover {
 }
 
 QComboBox#taskProcessCombo::drop-down {
-    width: 12px;
+    width: 16px;
     border: 0;
 }
 
@@ -657,6 +718,11 @@ QLabel#stateValueWarn {
 QLabel#stateValueError {
     color: #ff6b78;
     font-weight: 800;
+}
+
+QLabel#stateValueMuted {
+    color: #8ea5b8;
+    font-weight: 700;
 }
 
 QScrollArea {
