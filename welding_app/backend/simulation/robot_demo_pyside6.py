@@ -49,6 +49,10 @@ from .tcp_sync.site_ik import (
     solve_site_pose_ik,
     solve_site_position_ik,
 )
+from welding_app.config import (
+    SIMULATION_POINT_CLOUD_MAX_POINTS,
+    SIMULATION_POINT_CLOUD_RADIUS_M,
+)
 
 # 「帮助 → 操作说明」对话框正文（与侧栏原说明一致并略作补充）
 _OPERATION_HELP_TEXT = (
@@ -230,6 +234,11 @@ class MuJoCoGLWidget(QOpenGLWidget):
         
         # 路径可视化标记 (末端执行器 3D 位置列表)
         self.path_markers: list = []
+        self.camera_point_cloud_points: np.ndarray | None = None
+        self.camera_point_cloud_colors: np.ndarray | None = None
+        self._last_point_cloud_drawn = 0
+        self._last_point_cloud_total = 0
+        self._floor_reflection_enabled = True
 
         # 幽灵机器人 (Ghost) — 起点/终点半透明显示
         self.start_ghost_config: np.ndarray | None = None
@@ -300,6 +309,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         
         self.opt = mujoco.MjvOption()
         mujoco.mjv_defaultOption(self.opt)
+        self._enable_ground_reflection()
         self.core.mirror_real_robot = self._mirror_real_robot_enabled
         # 勿将 geomgroup 全开：group 3 为碰撞近似（胶囊等），与 group 2 网格同时显示会
         # 叠在一起，KUKA/UR 等 Menagerie 模型会变色、变形。默认 [1,1,1,0,0,0] 即可；
@@ -311,6 +321,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self.core = ArmSimulationCore(model_path, model_config)
         self.core.mirror_real_robot = self._mirror_real_robot_enabled
         self.scene = mujoco.MjvScene(self.core.model, maxgeom=10000)
+        self._enable_ground_reflection()
         # 重新创建渲染上下文（model 变更后必须新建）
         self.context = mujoco.MjrContext(self.core.model, mujoco.mjtFontScale.mjFONTSCALE_150)
         self._last_viewport_size = (0, 0)
@@ -325,8 +336,50 @@ class MuJoCoGLWidget(QOpenGLWidget):
             self.camera.distance = 2.2
             self.camera.azimuth = 145
             self.camera.elevation = -20
+        self._enable_ground_reflection()
         self._ghost_data = None
         self._goal_drag_data = None
+
+    def _reflection_flag_index(self) -> int:
+        try:
+            return int(mujoco.mjtRndFlag.mjRND_REFLECTION)
+        except AttributeError:
+            return 2
+
+    def _enable_ground_reflection(self) -> None:
+        """开启 MuJoCo 地面反射（需配合 floor material 的 reflectance）。"""
+        self._floor_reflection_enabled = True
+        self._apply_floor_reflection_policy()
+
+    def _apply_floor_reflection_policy(self) -> None:
+        """有相机点云叠加时关闭地面反射，避免 Z>0 的点云在地面下出现镜像副本。"""
+        if self.scene is None:
+            return
+        show_reflection = self._floor_reflection_enabled and self.camera_point_cloud_points is None
+        self.scene.flags[self._reflection_flag_index()] = 1 if show_reflection else 0
+
+    def _fit_camera_to_points(self, points_m: np.ndarray) -> None:
+        """点云叠加后把自由相机对准点云与机器人基座，并保持足够视距避免穿入点云。"""
+        if self.camera is None:
+            return
+        pts = np.asarray(points_m, dtype=np.float64)
+        if pts.ndim != 2 or pts.shape[1] != 3 or len(pts) == 0:
+            return
+        finite = np.isfinite(pts).all(axis=1)
+        pts = pts[finite]
+        if len(pts) == 0:
+            return
+        anchors = np.vstack([pts, np.zeros((1, 3), dtype=np.float64)])
+        lo = anchors.min(axis=0)
+        hi = anchors.max(axis=0)
+        center = 0.5 * (lo + hi)
+        radius = 0.5 * float(np.linalg.norm(hi - lo))
+        if not np.isfinite(radius) or radius < 1e-4:
+            radius = 0.35
+        self.camera.lookat[:] = center
+        # 视距过小会把相机放进点云内部，导致整团点被近裁剪面裁掉。
+        self.camera.distance = float(np.clip(max(radius * 4.5, 1.8), 1.8, 8.0))
+        self.camera.elevation = -22.0
 
     def step_simulation(self):
         """步进仿真"""
@@ -364,6 +417,50 @@ class MuJoCoGLWidget(QOpenGLWidget):
         if self.core is None or not self.core.mirror_real_robot:
             return
         self.core.apply_mirror_joint_pose_direct(radians)
+
+    def set_camera_point_cloud_overlay(
+        self,
+        points_m: np.ndarray,
+        colors: np.ndarray | None = None,
+        *,
+        max_points: int = SIMULATION_POINT_CLOUD_MAX_POINTS,
+    ) -> None:
+        points = np.asarray(points_m, dtype=np.float64)
+        if points.ndim != 2 or points.shape[1] != 3:
+            raise ValueError("Simulation point cloud overlay expects Nx3 points in meters.")
+
+        finite = np.isfinite(points).all(axis=1)
+        n_before = int(len(points))
+        points = points[finite]
+        color_values = None
+        if colors is not None:
+            color_arr = np.asarray(colors)
+            if len(color_arr) == n_before:
+                color_arr = color_arr[finite]
+            if len(color_arr) == len(points):
+                if color_arr.dtype.kind in {"u", "i"}:
+                    color_arr = color_arr.astype(np.float32) / 255.0
+                color_values = np.clip(color_arr.astype(np.float32), 0.0, 1.0)
+
+        if len(points) > max_points:
+            step = int(np.ceil(len(points) / max_points))
+            points = points[::step]
+            if color_values is not None:
+                color_values = color_values[::step]
+
+        self.camera_point_cloud_points = points
+        self.camera_point_cloud_colors = color_values
+        self._last_point_cloud_total = int(len(points))
+        self._last_point_cloud_drawn = 0
+        self._fit_camera_to_points(points)
+        self._apply_floor_reflection_policy()
+        self.update()
+
+    def clear_camera_point_cloud_overlay(self) -> None:
+        self.camera_point_cloud_points = None
+        self.camera_point_cloud_colors = None
+        self._apply_floor_reflection_policy()
+        self.update()
 
     def apply_real_tcp_pose_mm_rad(
         self,
@@ -454,6 +551,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self._draw_path_markers()
         self._draw_gizmo()
         self._draw_drag_highlight()
+        self._draw_camera_point_cloud()
+        self._apply_floor_reflection_policy()
         viewport = mujoco.MjrRect(0, 0, width, height)
         mujoco.mjr_render(viewport, self.scene, self.context)
         self._draw_overlays(width, height)
@@ -572,6 +671,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
 
     def _draw_floor_grid(self) -> None:
         if self.scene is None or self.core is None:
+            return
+        if self.camera_point_cloud_points is not None:
             return
         extent = 1.5
         step = 0.25
@@ -736,6 +837,40 @@ class MuJoCoGLWidget(QOpenGLWidget):
                     draw_pos)
                 sg.rgba[:] = [0.1, 0.7 * (1 - t), 0.3 + 0.6 * t, 0.55]
                 self.scene.ngeom += 1
+
+    def _draw_camera_point_cloud(self) -> None:
+        if self.camera_point_cloud_points is None or self.scene is None:
+            self._last_point_cloud_drawn = 0
+            return
+        identity = np.eye(3, dtype=np.float64).flatten()
+        default_color = np.array([0.15, 0.88, 1.0, 1.0], dtype=np.float32)
+        radius = float(SIMULATION_POINT_CLOUD_RADIUS_M)
+        size = np.array([radius, radius, radius], dtype=np.float64)
+        drawn = 0
+        for i, point in enumerate(self.camera_point_cloud_points):
+            if self.scene.ngeom >= self.scene.maxgeom:
+                break
+            draw_pos = np.asarray(point, dtype=np.float64).ravel()[:3]
+            if not np.isfinite(draw_pos).all():
+                continue
+            color = default_color
+            if self.camera_point_cloud_colors is not None and i < len(self.camera_point_cloud_colors):
+                rgb = self.camera_point_cloud_colors[i]
+                color = np.array(
+                    [float(rgb[0]), float(rgb[1]), float(rgb[2]), 1.0],
+                    dtype=np.float32,
+                )
+            mujoco.mjv_initGeom(
+                self.scene.geoms[self.scene.ngeom],
+                mujoco.mjtGeom.mjGEOM_SPHERE,
+                size,
+                draw_pos,
+                identity,
+                color,
+            )
+            self.scene.ngeom += 1
+            drawn += 1
+        self._last_point_cloud_drawn = drawn
 
     # ==================================================================
     #  Interactive Marker (MoveIt-style Gizmo)

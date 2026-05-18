@@ -10,8 +10,15 @@ SDK_ROOT = PROJECT_ROOT / "sdk"
 RUNTIME_ROOT = PROJECT_ROOT / "runtime"
 PATCHED_MODEL_DIR = RUNTIME_ROOT / "patched_models"
 LOG_DIR = RUNTIME_ROOT / "logs"
-# 任务执行页「拍照保存点云」默认输出目录（与仿真/补丁同位于 runtime，便于归档）
+# 手眼 T_E_C；与 3d_reconstruction/rceshi/EHMatrix.txt 格式兼容
+DEFAULT_HANDEYE_MATRIX_PATH = ASSET_ROOT / "calibration" / "EHMatrix.txt"
+# 仿真点云叠加微调（camera_flip / flip / offset_m）；见 docs/点云仿真叠加说明.md
+POINT_CLOUD_OVERLAY_CONFIG_PATH = ASSET_ROOT / "calibration" / "point_cloud_overlay.json"
+# 任务执行页「拍照保存点云」：固定单文件，每次采集覆盖
 CAPTURED_POINT_CLOUD_DIR = RUNTIME_ROOT / "captured_point_clouds"
+GLOBAL_CAMERA_CAPTURE_PCD = CAPTURED_POINT_CLOUD_DIR / "global_camera_capture.pcd"
+SIMULATION_POINT_CLOUD_MAX_POINTS = int(os.environ.get("QIYU_SIM_POINT_CLOUD_MAX_POINTS", "600"))
+SIMULATION_POINT_CLOUD_RADIUS_M = float(os.environ.get("QIYU_SIM_POINT_CLOUD_RADIUS_M", "0.012"))
 
 APP_NAME = "邦普工业自动化焊接执行软件"
 APP_VERSION = "V1.0.0"

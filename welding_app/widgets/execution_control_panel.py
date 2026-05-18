@@ -27,6 +27,7 @@ class ExecutionControlPanel(QWidget):
     simJointMoveDegRequested = Signal(object)
     cameraCaptureRequested = Signal(bool)
     openPointCloudViewRequested = Signal()
+    clearSimulationPointCloudRequested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -106,7 +107,7 @@ class ExecutionControlPanel(QWidget):
 
     def _build_camera_controls(self) -> QGroupBox:
         box = QGroupBox("相机控制")
-        box.setMinimumHeight(158)
+        box.setMinimumHeight(218)
         layout = QVBoxLayout(box)
         layout.setContentsMargins(10, 14, 10, 10)
         layout.setSpacing(10)
@@ -115,16 +116,30 @@ class ExecutionControlPanel(QWidget):
         self.capture_btn.setObjectName("primaryButton")
         self.capture_btn.setMinimumHeight(38)
         self.capture_btn.setToolTip(
-            "调用已连接的全局相机采集一帧点云，保存到 runtime/captured_point_clouds/，"
-            "并自动切换到中间「点云」视图显示。"
+            "调用已连接的全局相机采集一帧点云，覆盖保存为 "
+            "runtime/captured_point_clouds/global_camera_capture.pcd；"
+            "不切换中间视图（勾选叠加时更新仿真显示）。"
         )
-        self.capture_btn.clicked.connect(lambda: self.cameraCaptureRequested.emit(True))
+        self.capture_btn.clicked.connect(lambda: self.cameraCaptureRequested.emit(False))
 
         self.open_cloud_btn = QPushButton("打开点云视图")
         self.open_cloud_btn.setObjectName("ghostButton")
         self.open_cloud_btn.setMinimumHeight(34)
-        self.open_cloud_btn.setToolTip("切换到中间区域的点云显示（不触发拍照）。")
+        self.open_cloud_btn.setToolTip(
+            "切换到中间区域的点云视图，并加载最近一次保存的 global_camera_capture.pcd。"
+        )
         self.open_cloud_btn.clicked.connect(self.openPointCloudViewRequested.emit)
+
+        self.overlay_cloud_check = QCheckBox("叠加到仿真坐标系")
+        self.overlay_cloud_check.setChecked(True)
+        self.overlay_cloud_check.setToolTip(
+            "拍照后使用手眼矩阵和当前机器人 TCP 位姿，将相机点云转换到 MuJoCo 仿真坐标系。"
+        )
+
+        self.clear_overlay_btn = QPushButton("清除仿真点云")
+        self.clear_overlay_btn.setObjectName("ghostButton")
+        self.clear_overlay_btn.setMinimumHeight(30)
+        self.clear_overlay_btn.clicked.connect(self.clearSimulationPointCloudRequested.emit)
 
         self.camera_hint_label = QLabel(
             "请先在「设备管理」连接全局相机（VSensor）。"
@@ -134,8 +149,13 @@ class ExecutionControlPanel(QWidget):
 
         layout.addWidget(self.capture_btn)
         layout.addWidget(self.open_cloud_btn)
+        layout.addWidget(self.overlay_cloud_check)
+        layout.addWidget(self.clear_overlay_btn)
         layout.addWidget(self.camera_hint_label)
         return box
+
+    def simulation_point_cloud_overlay_enabled(self) -> bool:
+        return self.overlay_cloud_check.isChecked()
 
     def set_camera_capture_busy(self, busy: bool) -> None:
         self.capture_btn.setEnabled(not busy)

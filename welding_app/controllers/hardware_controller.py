@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThreadPool, QTimer, Qt, Signal
@@ -22,6 +21,7 @@ from welding_app.backend.simulation.tcp_sync.site_ik import jaka_tcp_vendor_axes
 from welding_app.controllers.real_robot_sync import TcpMirrorWarmup, WarmupResult
 from welding_app.config import (
     CAPTURED_POINT_CLOUD_DIR,
+    GLOBAL_CAMERA_CAPTURE_PCD,
     DEFAULT_HARDWARE_CAMERA_BACKEND,
     DEFAULT_HARDWARE_CAMERA_DEVICE_INDEX,
     DEFAULT_HARDWARE_ROBOT_BACKEND,
@@ -80,6 +80,9 @@ class HardwareController(QObject):
         self._tcp_warmup = TcpMirrorWarmup()
         self._tcp_warmup_timer: QTimer | None = None
         self._last_joint_rad: tuple[float, ...] | None = None
+        self._last_raw_tcp_pose_mm_deg: tuple[float, float, float, float, float, float] | None = None
+        self._capture_tcp_pose_mm_deg: tuple[float, float, float, float, float, float] | None = None
+        self._last_aligned_tcp_pose_mm_deg: tuple[float, float, float, float, float, float] | None = None
 
         self._probe_signals = HardwareProbeSignals(self)
         self._probe_signals.finished.connect(
@@ -176,6 +179,14 @@ class HardwareController(QObject):
         ry_deg: float,
         rz_deg: float,
     ) -> None:
+        self._last_raw_tcp_pose_mm_deg = (
+            float(x_mm),
+            float(y_mm),
+            float(z_mm),
+            float(rx_deg),
+            float(ry_deg),
+            float(rz_deg),
+        )
         # 与 TCP→IK 路径一致：先轴对齐再显示，避免与「关节驱动的仿真 FK」心理预期不一致
         ax, ay, az, arx, ary, arz = jaka_tcp_vendor_axes_fix_mm_rad(
             x_mm,
@@ -185,7 +196,7 @@ class HardwareController(QObject):
             ry_deg * 0.017453292519943295,
             rz_deg * 0.017453292519943295,
         )
-        self._simulation_panel.tcp_telemetry_overlay.set_real_tcp_mm_deg(
+        self._last_aligned_tcp_pose_mm_deg = (
             ax,
             ay,
             az,
@@ -193,7 +204,25 @@ class HardwareController(QObject):
             ary * 57.29577951308232,
             arz * 57.29577951308232,
         )
+        self._simulation_panel.tcp_telemetry_overlay.set_real_tcp_mm_deg(
+            ax,
+            ay,
+            az,
+            self._last_aligned_tcp_pose_mm_deg[3],
+            self._last_aligned_tcp_pose_mm_deg[4],
+            self._last_aligned_tcp_pose_mm_deg[5],
+        )
         self._status_monitor.set_tcp_text(f"{ax:.3f}, {ay:.3f}, {az:.3f}")
+
+    def last_aligned_tcp_pose_mm_deg(self) -> tuple[float, float, float, float, float, float] | None:
+        return self._last_aligned_tcp_pose_mm_deg
+
+    def last_raw_tcp_pose_mm_deg(self) -> tuple[float, float, float, float, float, float] | None:
+        return self._last_raw_tcp_pose_mm_deg
+
+    def capture_tcp_pose_mm_deg(self) -> tuple[float, float, float, float, float, float] | None:
+        """TCP at the start of the last point-cloud capture (for hand-eye overlay)."""
+        return self._capture_tcp_pose_mm_deg
 
     def _on_real_robot_tcp_pose_mm_rad(
         self,
@@ -439,8 +468,8 @@ class HardwareController(QObject):
     def capture_busy(self) -> bool:
         return self._capture_busy
 
-    def capture_point_cloud_to_default_dir(self, *, open_geometry_after: bool = True) -> bool:
-        """Enqueue one PCD capture under ``runtime/captured_point_clouds/``."""
+    def capture_point_cloud_to_default_dir(self, *, open_geometry_after: bool = False) -> bool:
+        """Capture to ``runtime/captured_point_clouds/global_camera_capture.pcd`` (overwrite)."""
         if self._capture_busy:
             self._log_panel.append_log("相机：正在采集中，请稍候。", "WARN")
             return False
@@ -452,10 +481,10 @@ class HardwareController(QObject):
             )
             return False
         CAPTURED_POINT_CLOUD_DIR.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        out_path = CAPTURED_POINT_CLOUD_DIR / f"capture_{stamp}.pcd"
+        out_path = GLOBAL_CAMERA_CAPTURE_PCD
+        self._capture_tcp_pose_mm_deg = self._last_raw_tcp_pose_mm_deg
         self._capture_busy = True
-        self._log_panel.append_log(f"相机：开始采集点云 → {out_path.name}", "INFO")
+        self._log_panel.append_log(f"相机：开始采集点云（覆盖 {out_path.name}）", "INFO")
         runnable = CameraPointCloudCaptureRunnable(
             self._camera_capture_signals,
             out_path,

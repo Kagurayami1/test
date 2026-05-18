@@ -4,24 +4,15 @@
 
 这份 README 面向新接手开发者，目标是让你快速知道：项目怎么启动、主流程怎么跑、每个目录和文件负责什么、常见修改应该从哪里入手。
 
-## 2026-05-14 更新摘要
+## 2026-05 更新摘要
 
-近期主要改动集中在“自定义机器人模型接入”“真实硬件接入框架”和“实机同步仿真”三条线：
+近期主要能力：
 
-- 新增 JAKA A5 机器人仿真资源，包含 `assets/jaka_A5/jaka_a5.xml`、`scene.xml`、`robot.urdf`、六轴 STL 网格和模型说明文档。
-- 将 JAKA A5 注册到仿真模型列表，执行控制面板的机器人下拉框改为自动读取 `AVAILABLE_MODELS`。
-- 优化 JAKA A5 的 MuJoCo 显示材质，当前每个 link/轴都可以在 `jaka_a5.xml` 中独立指定颜色。
-- 新增 `sdk/` 目录，用于收纳真实机器人、相机等厂家 SDK 文件和说明，目前包含 JAKA 机器人 SDK 与 VSensor 相机 SDK。
-- 新增 `welding_app/backend/hardware/` 硬件抽象层，提供机器人、相机、状态探测、工厂创建、运行时服务和异常类型。
-- 新增硬件探测与 TCP 轮询相关 Qt Worker，避免把真实设备状态读取逻辑塞进主窗口和 UI 控件。
-- 硬件后端类型改为配置驱动，默认机器人/相机后端通过 `QIYU_ROBOT_BACKEND`、`QIYU_CAMERA_BACKEND` 等环境变量覆盖。
-- 系统状态浮层改为消费 `SystemStatusViewModel`，UI 不再直接依赖硬件探测结果结构或具体 SDK 命名。
-- 新增硬件工厂、状态探测、探测控制、应用运行时等测试，保证新抽象层能独立验证。
-- 新增 `welding_app/backend/simulation/tcp_sync/`，集中放置 JAKA/TCP 坐标轴修正、TCP 标定矩阵读取、site IK 求解等逻辑。
-- 实机关节同步改为直接写 MuJoCo `qpos` 并 `mj_forward`，用于实时展示实机姿态，减少通过 actuator/PD 跟随造成的视觉延迟。
-- 软件启动并且机器人常驻连接成功后，会自动开启“实机关节同步到仿真”，右侧勾选框同步勾选；用户仍可手动取消或重新开启。
-- TCP 同步链路修复为直接启用 TCP 位姿流驱动仿真，避免预同步状态挡住真实 TCP 数据。
-- 新增 `controllers/real_robot_sync.py`，将 TCP 预同步状态机从硬件控制器中拆出，降低 `HardwareController` 复杂度。
+- **JAKA A5 仿真**：`assets/jaka_A5/`，已注册到 `AVAILABLE_MODELS`，支持按 link 配色。
+- **硬件抽象层**：`welding_app/backend/hardware/`，机器人/相机工厂、常驻连接、状态探测；后端由 `QIYU_ROBOT_BACKEND`、`QIYU_CAMERA_BACKEND` 等环境变量配置。
+- **实机同步仿真**：关节镜像写 `qpos`；TCP 同步走 `tcp_sync/`（vendor 轴修正 + `tcp_calib.json` + site IK）。
+- **相机点云仿真叠加**：与 `3d_reconstruction` 相同手眼链 `P_B = T_B_E · T_E_C · P_C`，详见 [`docs/点云仿真叠加说明.md`](docs/点云仿真叠加说明.md)。
+- **标定资源**：`assets/calibration/EHMatrix.txt`（手眼）、`point_cloud_overlay.json`（叠加微调，可选）。
 
 ## 快速启动
 
@@ -96,6 +87,7 @@ main.py
 - 任务执行页：焊缝任务列表、焊缝勾选、工艺号下拉选择、仿真视口、执行控制、底部监控。
 - 仿真视口：默认 JAKA A5，支持 UR5e、panda、kuka、go2、spot 等 MuJoCo 模型加载能力。
 - 主页面显示切换：任务执行页中间区域提供“仿真 / 点云”切换，点云页复用 `GeometryView` 显示 PCD、STL 和 TCP 轨迹。
+- 相机点云叠加：拍照保存 PCD 后勾选「叠加到仿真坐标系」，按采集时刻 TCP + 手眼矩阵转到 MuJoCo 基座系（m）并与机械臂同屏显示；几何页仍显示相机系原始点云。
 - 浮层状态：系统状态浮层、TCP/电流/电压遥测浮层。
 - 工件管理：支持 PCD 点云导入、STL 模型导入、TCP 轨迹预览和清空场景。
 - 设备管理：基于硬件抽象接口显示机器人 IP、相机设备地址/IP，支持连接/断开、机器人上下电/上下使能、相机 SDK 参数下发。
@@ -120,6 +112,7 @@ main.py
 |-- moveit_gui/                     独立路径规划工作台。
 |-- sdk/                            厂家 SDK、硬件库文件和接入说明。
 |-- assets/                         MuJoCo 机器人模型资源。
+|   `-- calibration/                手眼矩阵、点云叠加微调（见 calibration/README.md）。
 |-- docs/                           额外说明文档。
 |-- runtime/                        运行时生成文件、补丁模型、日志。
 `-- tests/                          测试和演示验证脚本。
@@ -180,6 +173,7 @@ main.py
 | `weld_task_panel.py` | 焊缝任务列表。支持焊缝勾选、工艺号下拉、全选、任务选择信号。 | 焊缝选择和工艺绑定入口。 |
 | `simulation_panel.py` | 仿真区域容器。组合 `SimulationView`、`GeometryView`、系统状态浮层、TCP 遥测浮层和“仿真/点云”显示切换。 | 主页面中间显示区的统一外壳，负责在机器人仿真和点云几何视图之间切换。 |
 | `execution_control_panel.py` | 右侧执行控制。包含开始、暂停、继续、停止、仿真运行、工艺参数、模型加载和复位。 | 操作员执行动作入口。 |
+| `camera_capture_worker.py` | 后台相机点云采集 Worker。调用全局相机后端保存 PCD，避免阻塞 UI。 | 相机采集和界面响应解耦。 |
 | `bottom_monitor_panel.py` | 底部监控区域。包含运行日志、报警信息、IO 状态明细和 IO 状态灯。 | 运行过程反馈和设备状态观察入口。 |
 | `log_panel.py` | 日志文本控件，按时间和级别追加日志。 | 所有模块输出运行信息的统一 UI 控件。 |
 | `user_info_dialog.py` | 当前用户信息弹窗，无原生标题栏，包含用户字段和操作按钮。 | 用户信息从主窗口解耦后的独立组件。 |
@@ -192,8 +186,33 @@ main.py
 | 文件 | 作用 | 意义 |
 | --- | --- | --- |
 | `views/__init__.py` | Python 包标识。 | 让 views 可被导入。 |
-| `views/simulation_view.py` | MuJoCo 仿真视图包装。懒加载 `MuJoCoGLWidget`，加载机器人模型，复位/暂停/运行轨迹预览，提供 TCP 轨迹点。 | UI 与 MuJoCo 仿真核心之间的适配层。 |
+| `views/simulation_view.py` | MuJoCo 仿真视图包装。懒加载 `MuJoCoGLWidget`，加载机器人模型，复位/暂停/运行轨迹预览，提供 TCP 轨迹点，并暴露相机点云叠加/清除接口。 | UI 与 MuJoCo 仿真核心之间的适配层。 |
 | `views/geometry_view.py` | PyVista 几何视图。支持 PCD 点云、STL 模型、TCP 轨迹显示、清空场景。 | 工件/轨迹几何可视化入口。 |
+
+## `welding_app/backend/vision/` 视觉与点云叠加
+
+与 Qt、相机 SDK 解耦，数学链与 `3d_reconstruction` 一致。详细说明见 [`docs/点云仿真叠加说明.md`](docs/点云仿真叠加说明.md)。
+
+| 文件 | 作用 |
+| --- | --- |
+| `math_utils.py` | 齐次矩阵、外旋 XYZ 欧拉角、点集变换 |
+| `handeye.py` | 读取 `EHMatrix.txt`（16 数）或 `HANDEYE` 配置块 |
+| `point_cloud_alignment.py` | `camera_points_to_robot_base`、`camera_points_to_mujoco_sim` |
+| `overlay_config.py` | `assets/calibration/point_cloud_overlay.json` 读写 |
+| `point_cloud_overlay.py` | **`transform_capture_to_mujoco_sim`**：UI 一站式入口 |
+| `__init__.py` | 对外导出上述 API |
+
+**坐标链（点云叠加）**
+
+```text
+P_C  →[可选 camera_flip]→  P_C'
+P_B  = T_B_E(raw TCP, deg) @ T_E_C @ P_C'     # SDK 基座, mm
+P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m)
+```
+
+**不要用于点云的量**：`tcp_calib.json`、`jaka_tcp_vendor_axes_fix`（仅 TCP→`attachment_site` 同步）。
+
+**仿真显示**（`robot_demo_pyside6.py`）：装饰球绘制；有叠加时关闭地面反射；自动对准点云视距（≥1.8 m）。
 
 ## `welding_app/io/` 数据读写
 
@@ -277,12 +296,15 @@ main.py
 | `docs/自动演示功能说明.md` | 自动演示流程说明。 |
 | `docs/自定义机械臂模型配置指南.md` | 自定义机械臂模型配置说明。 |
 | `docs/仿真模型导入指南.md` | 说明 STEP/STL/PCD 工件导入，以及自定义 MuJoCo 机器人模型接入流程。 |
+| `docs/点云仿真叠加说明.md` | 相机点云叠加坐标链、配置文件、与 `3d_reconstruction` 对照、常见问题。 |
 
 ## `tests/` 测试和验证
 
 | 文件 | 作用 | 意义 |
 | --- | --- | --- |
 | `tests/test_demo_logic.py` | 用 mock 对象验证 demo controller 和仿真流程逻辑。 | 避免部分演示逻辑改动后断裂。 |
+| `tests/test_point_cloud_alignment.py` | 手眼读取、基座/仿真变换、overlay 配置、采集管线。 | 点云坐标链回归。 |
+| `tests/test_hardware_factory.py` 等 | 硬件工厂、状态探测、运行时。 | 硬件抽象层回归。 |
 | `tests/test_button.py` | 简单按钮/信号测试窗口。 | UI 信号机制的小型验证脚本。 |
 
 运行测试：
@@ -318,7 +340,12 @@ pytest
 | 改底部日志/报警/IO 状态 | `widgets/bottom_monitor_panel.py`、`widgets/log_panel.py` |
 | 改全局视觉样式 | `resources/styles/dark_industrial.qss` |
 | 改点云读取 | `welding_app/io/pcd.py` |
+| 改手眼/点云坐标数学 | `backend/vision/point_cloud_alignment.py`、`point_cloud_overlay.py` |
+| 改叠加微调 JSON | `assets/calibration/point_cloud_overlay.json` |
+| 改叠加 UI 流程 | `main_window.py`、`controllers/hardware_controller.py`（`capture_tcp_pose_mm_deg`） |
+| 改仿真点云绘制/反射 | `backend/simulation/robot_demo_pyside6.py` |
 | 改 STL/点云/轨迹显示 | `views/geometry_view.py` |
+| 改 TCP 同步（非点云） | `backend/simulation/tcp_sync/`、`tcp_calib.json` |
 | 改 MuJoCo 模型加载/仿真控制 | `views/simulation_view.py`、`backend/simulation/robot_demo_pyside6.py` |
 | 新增机器人模型 | `assets/`、`backend/simulation/interactive_arm_demo.py` |
 

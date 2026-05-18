@@ -8,6 +8,9 @@ runtime/
 logs/
 *.log
 *.tmp
+/EHMatrix.txt
+/cap.pcd
+/overlay.json
 dist/
 build/
 *.spec

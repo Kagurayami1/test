@@ -14,7 +14,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from welding_app.config import APP_NAME, APP_VERSION
+from welding_app.backend.vision.point_cloud_overlay import (
+    format_overlay_log_message,
+    transform_capture_to_mujoco_sim,
+)
+from welding_app.config import (
+    APP_NAME,
+    APP_VERSION,
+    DEFAULT_HANDEYE_MATRIX_PATH,
+    GLOBAL_CAMERA_CAPTURE_PCD,
+    POINT_CLOUD_OVERLAY_CONFIG_PATH,
+    SIMULATION_POINT_CLOUD_MAX_POINTS,
+)
 from welding_app.controllers.hardware_controller import HardwareController
 from welding_app.pages import (
     ParameterSettingsPage,
@@ -148,7 +159,10 @@ class WeldingMainWindow(QMainWindow):
             self._on_camera_capture_requested
         )
         self.execution_panel.openPointCloudViewRequested.connect(
-            self.simulation_panel.show_geometry
+            self._on_open_point_cloud_view
+        )
+        self.execution_panel.clearSimulationPointCloudRequested.connect(
+            self.sim_view.clear_camera_point_cloud_overlay
         )
         self.hardware_controller.camera_capture_finished.connect(
             self._on_camera_capture_finished
@@ -294,6 +308,18 @@ class WeldingMainWindow(QMainWindow):
         self.simulation_panel.set_scene_status(f"{task_name} 待执行")
         self.execution_panel.set_status(f"已选择 {task_name}")
 
+    def _on_open_point_cloud_view(self) -> None:
+        self.simulation_panel.show_geometry()
+        if not GLOBAL_CAMERA_CAPTURE_PCD.is_file():
+            self.log_panel.append_log(
+                "点云视图：尚未保存点云，请先使用「拍照并保存点云」。",
+                "WARN",
+            )
+            return
+        self.geometry_view.load_point_cloud(GLOBAL_CAMERA_CAPTURE_PCD)
+        self.simulation_panel.set_scene_status("点云已加载")
+        self.status_monitor.set_program("点云检查")
+
     def _on_camera_capture_requested(self, open_geometry_after: bool) -> None:
         if self.hardware_controller.capture_busy():
             return
@@ -314,7 +340,40 @@ class WeldingMainWindow(QMainWindow):
             self.geometry_view.load_point_cloud(message)
             self.simulation_panel.set_scene_status("点云已加载")
             self.status_monitor.set_program("点云检查")
+        if self.execution_panel.simulation_point_cloud_overlay_enabled():
+            self._overlay_camera_point_cloud_in_simulation(message)
         self.execution_panel.set_status("点云已保存")
+
+    def _overlay_camera_point_cloud_in_simulation(self, pcd_path: str) -> None:
+        pose = self.hardware_controller.capture_tcp_pose_mm_deg()
+        if pose is None:
+            pose = self.hardware_controller.last_raw_tcp_pose_mm_deg()
+        if pose is None:
+            self.log_panel.append_log(
+                "相机点云叠加：尚未收到机器人 TCP 位姿，无法转换到仿真坐标系。",
+                "WARN",
+            )
+            return
+        try:
+            result = transform_capture_to_mujoco_sim(
+                pcd_path,
+                robot_tcp_xyzrpy_mm_deg=pose,
+                handeye_path=DEFAULT_HANDEYE_MATRIX_PATH,
+                overlay_config_path=POINT_CLOUD_OVERLAY_CONFIG_PATH,
+                max_points=SIMULATION_POINT_CLOUD_MAX_POINTS,
+            )
+        except Exception as exc:  # noqa: BLE001
+            self.log_panel.append_log(f"相机点云叠加：坐标转换失败：{exc}", "WARN")
+            return
+
+        self.sim_view.set_camera_point_cloud_overlay(result.points_m, result.colors)
+        self.simulation_panel.show_simulation()
+        gl = self.sim_view.gl_widget
+        drawn = int(getattr(gl, "_last_point_cloud_drawn", 0)) if gl is not None else 0
+        self.simulation_panel.set_scene_status(f"点云叠加 {drawn}/{result.point_count} 点")
+        self.status_monitor.set_program("点云叠加")
+        msg, level = format_overlay_log_message(result, drawn=drawn)
+        self.log_panel.append_log(msg, level)
 
     def _on_device_status_for_execution_panel(self, payload: object) -> None:
         if not isinstance(payload, dict):

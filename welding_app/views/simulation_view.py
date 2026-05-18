@@ -149,6 +149,32 @@ class SimulationView(QWidget):
         self.gl_widget.apply_mirror_joint_positions(joints_rad)
         self.gl_widget.update()
 
+    def set_camera_point_cloud_overlay(
+        self,
+        points_m: np.ndarray,
+        colors: np.ndarray | None = None,
+    ) -> None:
+        if self.gl_widget is None or self.gl_widget.core is None:
+            self.logMessage.emit("尚未加载仿真模型，无法叠加相机点云", "WARN")
+            return
+        try:
+            self.gl_widget.set_camera_point_cloud_overlay(points_m, colors)
+        except Exception as exc:
+            self.logMessage.emit(f"相机点云叠加失败：{exc}", "WARN")
+            return
+        drawn = int(getattr(self.gl_widget, "_last_point_cloud_drawn", 0))
+        total = int(getattr(self.gl_widget, "_last_point_cloud_total", len(points_m)))
+        self.logMessage.emit(
+            f"已将相机点云叠加到仿真：{total} 点，本帧绘制 {drawn} 点",
+            "INFO",
+        )
+
+    def clear_camera_point_cloud_overlay(self) -> None:
+        if self.gl_widget is None:
+            return
+        self.gl_widget.clear_camera_point_cloud_overlay()
+        self.logMessage.emit("已清除仿真中的相机点云叠加", "INFO")
+
     def apply_simulation_joint_targets_degrees(self, degrees: object) -> None:
         """仿真测试：将当前已加载模型的关节设为目标角（度），仅前 6 轴与界面一致。"""
         import math

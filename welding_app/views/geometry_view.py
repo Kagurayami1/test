@@ -31,8 +31,9 @@ class GeometryView(QWidget):
         self.plotter = QtInteractor(self)
         self.plotter.set_background("#0b0f14", top="#151b22")
         self.plotter.enable_trackball_style()
-        self.plotter.add_axes(line_width=3, labels_off=False)
-        self._add_reference_grid()
+        # 仅保留左下角朝向轴；不用 show_grid(location="outer")，避免点云外包一层刻度坐标框。
+        self.plotter.add_axes(line_width=2, labels_off=True)
+        self._add_reference_floor()
         layout.addWidget(self.plotter)
 
         self.hint = QLabel("鼠标左键旋转 / 右键或滚轮缩放 / 中键平移")
@@ -47,9 +48,9 @@ class GeometryView(QWidget):
         self._trajectory_actor = None
         self._tcp_marker_actor = None
 
-    def _add_reference_grid(self) -> None:
+    def _add_reference_floor(self) -> None:
+        """Optional ground hint only; no outer bounding-box grid."""
         try:
-            self.plotter.show_grid(color="#3b4652", grid="front", location="outer")
             self.plotter.add_mesh(
                 pv.Plane(center=(0, 0, 0), direction=(0, 0, 1), i_size=2.0, j_size=2.0),
                 color="#18202a",

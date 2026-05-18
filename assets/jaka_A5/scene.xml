@@ -11,7 +11,7 @@
 
   <asset>
     <texture name="grid" type="2d" builtin="checker" rgb1="0.06 0.08 0.10" rgb2="0.10 0.13 0.16" width="512" height="512"/>
-    <material name="grid" texture="grid" texrepeat="6 6" reflectance="0.18"/>
+    <material name="grid" texture="grid" texrepeat="6 6" reflectance="0.35"/>
   </asset>
 
   <worldbody>
