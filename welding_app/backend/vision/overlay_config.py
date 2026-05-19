@@ -21,6 +21,8 @@ class PointCloudOverlayConfig:
     flip_z: bool = False
     offset_m: tuple[float, float, float] = (0.0, 0.0, 0.0)
     sim_from_base: tuple[tuple[float, float, float, float], ...] | None = None
+    use_pcd_color: bool = True
+    point_color_rgb: tuple[float, float, float] | None = None
 
     @property
     def camera_signs(self) -> np.ndarray:
@@ -61,6 +63,13 @@ def load_point_cloud_overlay_config(path: str | Path) -> PointCloudOverlayConfig
             raise ValueError("point_cloud_overlay.json: sim_from_base must be 4x4.")
         sim_from_base = tuple(rows)
 
+    color_raw = data.get("point_color_rgb")
+    point_color_rgb = None
+    if color_raw is not None:
+        if not isinstance(color_raw, (list, tuple)) or len(color_raw) != 3:
+            raise ValueError("point_cloud_overlay.json: point_color_rgb must be [R,G,B] 0-255.")
+        point_color_rgb = tuple(float(np.clip(v, 0.0, 255.0)) for v in color_raw)
+
     return PointCloudOverlayConfig(
         camera_flip_x=bool(data.get("camera_flip_x", False)),
         camera_flip_y=bool(data.get("camera_flip_y", False)),
@@ -70,6 +79,8 @@ def load_point_cloud_overlay_config(path: str | Path) -> PointCloudOverlayConfig
         flip_z=bool(data.get("flip_z", False)),
         offset_m=tuple(float(v) for v in offset),
         sim_from_base=sim_from_base,
+        use_pcd_color=bool(data.get("use_pcd_color", True)),
+        point_color_rgb=point_color_rgb,
     )
 
 
@@ -93,3 +104,29 @@ def apply_point_cloud_overlay_config(
     if points.ndim != 2 or points.shape[1] != 3:
         raise ValueError("Point cloud overlay points must be Nx3.")
     return points * config.signs + np.asarray(config.offset_m, dtype=float)
+
+
+def resolve_overlay_display_colors(
+    cloud_colors: np.ndarray | None,
+    *,
+    config: PointCloudOverlayConfig,
+    n_points: int,
+) -> np.ndarray:
+    """Return Nx3 float RGB in 0..1 for simulation overlay drawing."""
+    from welding_app.config import SIMULATION_POINT_CLOUD_DEFAULT_RGB_01
+
+    if (
+        config.use_pcd_color
+        and cloud_colors is not None
+        and len(cloud_colors) == n_points
+    ):
+        colors = np.asarray(cloud_colors)
+        if colors.dtype.kind in {"u", "i"}:
+            return np.clip(colors[:, :3].astype(np.float32) / 255.0, 0.0, 1.0)
+        return np.clip(colors[:, :3].astype(np.float32), 0.0, 1.0)
+
+    if config.point_color_rgb is not None:
+        rgb01 = np.array(config.point_color_rgb, dtype=np.float32) / 255.0
+    else:
+        rgb01 = np.array(SIMULATION_POINT_CLOUD_DEFAULT_RGB_01, dtype=np.float32)
+    return np.tile(rgb01, (n_points, 1))

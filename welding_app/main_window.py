@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QRect, Qt, QTimer
+from pathlib import Path
+
+from PySide6.QtCore import QRect, Qt, QThreadPool, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -14,10 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from welding_app.backend.vision.point_cloud_overlay import (
-    format_overlay_log_message,
-    transform_capture_to_mujoco_sim,
-)
+from welding_app.backend.vision.point_cloud_overlay import format_overlay_log_message
 from welding_app.config import (
     APP_NAME,
     APP_VERSION,
@@ -25,6 +24,11 @@ from welding_app.config import (
     GLOBAL_CAMERA_CAPTURE_PCD,
     POINT_CLOUD_OVERLAY_CONFIG_PATH,
     SIMULATION_POINT_CLOUD_MAX_POINTS,
+    SIMULATION_POINT_CLOUD_READ_MAX,
+)
+from welding_app.widgets.point_cloud_overlay_worker import (
+    PointCloudOverlayRunnable,
+    PointCloudOverlaySignals,
 )
 from welding_app.controllers.hardware_controller import HardwareController
 from welding_app.pages import (
@@ -81,6 +85,9 @@ class WeldingMainWindow(QMainWindow):
             log_panel=self.log_panel,
             parent=self,
         )
+        self._overlay_signals = PointCloudOverlaySignals()
+        self._overlay_signals.finished.connect(self._on_point_cloud_overlay_finished)
+        self._point_cloud_overlay_busy = False
 
         self._build_layout()
         self._build_status_bar()
@@ -345,6 +352,9 @@ class WeldingMainWindow(QMainWindow):
         self.execution_panel.set_status("点云已保存")
 
     def _overlay_camera_point_cloud_in_simulation(self, pcd_path: str) -> None:
+        if self._point_cloud_overlay_busy:
+            self.log_panel.append_log("相机点云叠加：上一次转换尚未完成，请稍候。", "WARN")
+            return
         pose = self.hardware_controller.capture_tcp_pose_mm_deg()
         if pose is None:
             pose = self.hardware_controller.last_raw_tcp_pose_mm_deg()
@@ -354,16 +364,27 @@ class WeldingMainWindow(QMainWindow):
                 "WARN",
             )
             return
-        try:
-            result = transform_capture_to_mujoco_sim(
-                pcd_path,
-                robot_tcp_xyzrpy_mm_deg=pose,
-                handeye_path=DEFAULT_HANDEYE_MATRIX_PATH,
-                overlay_config_path=POINT_CLOUD_OVERLAY_CONFIG_PATH,
-                max_points=SIMULATION_POINT_CLOUD_MAX_POINTS,
-            )
-        except Exception as exc:  # noqa: BLE001
-            self.log_panel.append_log(f"相机点云叠加：坐标转换失败：{exc}", "WARN")
+
+        self._point_cloud_overlay_busy = True
+        self.simulation_panel.set_scene_status("点云转换中…")
+        self.execution_panel.set_status("点云转换中…")
+        runnable = PointCloudOverlayRunnable(
+            self._overlay_signals,
+            pcd_path=Path(pcd_path),
+            robot_tcp_xyzrpy_mm_deg=pose,
+            handeye_path=DEFAULT_HANDEYE_MATRIX_PATH,
+            overlay_config_path=POINT_CLOUD_OVERLAY_CONFIG_PATH,
+            max_points=SIMULATION_POINT_CLOUD_MAX_POINTS,
+            read_max_points=SIMULATION_POINT_CLOUD_READ_MAX,
+        )
+        QThreadPool.globalInstance().start(runnable)
+
+    def _on_point_cloud_overlay_finished(self, ok: bool, result: object, message: str) -> None:
+        self._point_cloud_overlay_busy = False
+        if not ok or result is None:
+            self.log_panel.append_log(f"相机点云叠加：坐标转换失败：{message}", "WARN")
+            self.simulation_panel.set_scene_status("点云叠加失败")
+            self.execution_panel.set_status("点云叠加失败")
             return
 
         self.sim_view.set_camera_point_cloud_overlay(result.points_m, result.colors)
@@ -374,6 +395,7 @@ class WeldingMainWindow(QMainWindow):
         self.status_monitor.set_program("点云叠加")
         msg, level = format_overlay_log_message(result, drawn=drawn)
         self.log_panel.append_log(msg, level)
+        self.execution_panel.set_status("点云已叠加")
 
     def _on_device_status_for_execution_panel(self, payload: object) -> None:
         if not isinstance(payload, dict):

@@ -212,7 +212,7 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 
 **不要用于点云的量**：`tcp_calib.json`、`jaka_tcp_vendor_axes_fix`（仅 TCP→`attachment_site` 同步）。
 
-**仿真显示**（`robot_demo_pyside6.py`）：装饰球绘制；有叠加时关闭地面反射；自动对准点云视距（≥1.8 m）。
+**仿真显示**（`robot_demo_pyside6.py`）：默认 OpenGL 点绘制（约 1.2 万点）；后台坐标转换；有叠加时关闭地面反射；自动对准点云视距（≥1.8 m）。
 
 ## `welding_app/io/` 数据读写
 

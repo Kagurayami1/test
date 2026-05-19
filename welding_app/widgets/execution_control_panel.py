@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from pathlib import Path
+
+from PySide6.QtCore import QSize, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -15,9 +17,13 @@ from PySide6.QtWidgets import (
 )
 
 from welding_app.backend.simulation.interactive_arm_demo import AVAILABLE_MODELS
+from welding_app.config import PROJECT_ROOT
+from welding_app.widgets.icon_utils import themed_svg_icon
 
 
 class ExecutionControlPanel(QWidget):
+    BUTTON_ICON_SIZE = QSize(16, 16)
+
     loadRobotRequested = Signal(str)
     resetRequested = Signal()
     pauseRequested = Signal(bool)
@@ -33,6 +39,7 @@ class ExecutionControlPanel(QWidget):
         super().__init__()
         self.setObjectName("industrialPanel")
         self._paused = False
+        self._icon_dir = PROJECT_ROOT / "resources" / "icons"
 
         root = QVBoxLayout(self)
         root.setContentsMargins(8, 8, 8, 8)
@@ -62,22 +69,27 @@ class ExecutionControlPanel(QWidget):
 
         start_btn = QPushButton("开始任务")
         start_btn.setObjectName("controlStartButton")
+        self._set_button_icon(start_btn, "开始任务.svg")
         start_btn.clicked.connect(lambda: self.set_status("任务执行中"))
 
         pause_btn = QPushButton("暂停")
         pause_btn.setObjectName("controlPauseButton")
+        self._set_button_icon(pause_btn, "暂停.svg")
         pause_btn.clicked.connect(self._pause)
 
         continue_btn = QPushButton("继续")
         continue_btn.setObjectName("controlContinueButton")
+        self._set_button_icon(continue_btn, "继续.svg")
         continue_btn.clicked.connect(self._resume)
 
         stop_btn = QPushButton("停止")
         stop_btn.setObjectName("controlStopButton")
+        self._set_button_icon(stop_btn, "停止.svg")
         stop_btn.clicked.connect(self._stop)
 
         simulate_btn = QPushButton("仿真运行")
         simulate_btn.setObjectName("controlSimButton")
+        self._set_button_icon(simulate_btn, "仿真运行.svg")
         simulate_btn.clicked.connect(self.simulateRequested.emit)
 
         for button in [start_btn, pause_btn, continue_btn, stop_btn, simulate_btn]:
@@ -105,6 +117,12 @@ class ExecutionControlPanel(QWidget):
         layout.addLayout(row_3)
         return box
 
+    def _set_button_icon(self, button: QPushButton, icon_name: str) -> None:
+        icon_path: Path = self._icon_dir / icon_name
+        if icon_path.exists():
+            button.setIcon(themed_svg_icon(icon_path, self.BUTTON_ICON_SIZE))
+            button.setIconSize(self.BUTTON_ICON_SIZE)
+
     def _build_camera_controls(self) -> QGroupBox:
         box = QGroupBox("相机控制")
         box.setMinimumHeight(218)
@@ -115,6 +133,7 @@ class ExecutionControlPanel(QWidget):
         self.capture_btn = QPushButton("拍照并保存点云")
         self.capture_btn.setObjectName("primaryButton")
         self.capture_btn.setMinimumHeight(38)
+        self._set_button_icon(self.capture_btn, "拍照.svg")
         self.capture_btn.setToolTip(
             "调用已连接的全局相机采集一帧点云，覆盖保存为 "
             "runtime/captured_point_clouds/global_camera_capture.pcd；"

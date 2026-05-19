@@ -7,11 +7,14 @@ from PySide6.QtGui import QIcon, QMouseEvent
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from welding_app.config import APP_NAME, APP_VERSION, DEFAULT_USER, PROJECT_ROOT
+from welding_app.widgets.icon_utils import themed_svg_icon
 
 
 class TopNavigationBar(QWidget):
     CONTROL_BUTTON_SIZE = QSize(30, 22)
     CONTROL_ICON_SIZE = QSize(16, 16)
+    NAV_ICON_SIZE = QSize(16, 16)
+    USER_ICON_SIZE = QSize(14, 14)
 
     pageChanged = Signal(str)
     userInfoRequested = Signal()
@@ -49,6 +52,13 @@ class TopNavigationBar(QWidget):
             "restore": QIcon(str(self._icon_dir / "window_restore.svg")),
             "close": QIcon(str(self._icon_dir / "window_close.svg")),
         }
+        self._page_icons = {
+            "execution": themed_svg_icon(self._icon_dir / "任务执行.svg", self.NAV_ICON_SIZE),
+            "workpiece": themed_svg_icon(self._icon_dir / "工件管理.svg", self.NAV_ICON_SIZE),
+            "devices": themed_svg_icon(self._icon_dir / "设备管理.svg", self.NAV_ICON_SIZE),
+            "reports": themed_svg_icon(self._icon_dir / "生产报表.svg", self.NAV_ICON_SIZE),
+            "settings": themed_svg_icon(self._icon_dir / "参数设置.svg", self.NAV_ICON_SIZE),
+        }
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -65,6 +75,8 @@ class TopNavigationBar(QWidget):
         title_layout.addStretch(1)
         self.user_button = QPushButton(f"当前用户：{self.user}")
         self.user_button.setObjectName("topUserButton")
+        self.user_button.setIcon(themed_svg_icon(self._icon_dir / "用户.svg", self.USER_ICON_SIZE, "#a9c0d3"))
+        self.user_button.setIconSize(self.USER_ICON_SIZE)
         self.user_button.clicked.connect(self.userInfoRequested.emit)
         title_layout.addWidget(self.user_button)
 
@@ -91,6 +103,8 @@ class TopNavigationBar(QWidget):
             button = QPushButton(text)
             button.setObjectName("navButton")
             button.setCheckable(True)
+            button.setIcon(self._page_icons[key])
+            button.setIconSize(self.NAV_ICON_SIZE)
             button.clicked.connect(lambda checked=False, page=key: self.pageChanged.emit(page))
             self.group.addButton(button)
             self._buttons[key] = button

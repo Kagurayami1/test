@@ -162,12 +162,19 @@ class SimulationView(QWidget):
         except Exception as exc:
             self.logMessage.emit(f"相机点云叠加失败：{exc}", "WARN")
             return
+        self.gl_widget.update()
         drawn = int(getattr(self.gl_widget, "_last_point_cloud_drawn", 0))
         total = int(getattr(self.gl_widget, "_last_point_cloud_total", len(points_m)))
-        self.logMessage.emit(
-            f"已将相机点云叠加到仿真：{total} 点，本帧绘制 {drawn} 点",
-            "INFO",
-        )
+        if drawn == 0 and total > 0:
+            self.logMessage.emit(
+                f"相机点云已载入 {total} 点，等待首帧绘制（若仍无显示将自动回退装饰球）",
+                "INFO",
+            )
+        else:
+            self.logMessage.emit(
+                f"已将相机点云叠加到仿真：{total} 点，本帧绘制 {drawn} 点",
+                "INFO",
+            )
 
     def clear_camera_point_cloud_overlay(self) -> None:
         if self.gl_widget is None:

@@ -101,3 +101,23 @@ def read_pcd(path: str | Path, *, max_points: int = 600_000) -> PcdCloud:
         if colors is not None:
             colors = colors[::step]
     return PcdCloud(points=points, colors=colors)
+
+
+def subsample_pcd_cloud(
+    cloud: PcdCloud,
+    max_points: int,
+    *,
+    seed: int | None = None,
+) -> PcdCloud:
+    """Uniformly subsample a cloud (random, better coverage than stride for display)."""
+    n = int(len(cloud.points))
+    cap = int(max_points)
+    if cap <= 0 or n <= cap:
+        return cloud
+    rng = np.random.default_rng(seed)
+    idx = np.sort(rng.choice(n, size=cap, replace=False))
+    points = cloud.points[idx]
+    colors = None
+    if cloud.colors is not None and len(cloud.colors) == n:
+        colors = cloud.colors[idx]
+    return PcdCloud(points=points, colors=colors)

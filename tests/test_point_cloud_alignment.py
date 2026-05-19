@@ -13,6 +13,7 @@ from welding_app.backend.vision.point_cloud_alignment import (
     camera_points_to_robot_base,
 )
 from welding_app.backend.vision.point_cloud_overlay import transform_capture_to_mujoco_sim
+from welding_app.io.pcd import PcdCloud, subsample_pcd_cloud
 
 
 def test_load_legacy_handeye_matrix(tmp_path):
@@ -120,3 +121,16 @@ def test_transform_capture_pipeline(tmp_path):
 
     assert result.point_count == 1
     np.testing.assert_allclose(result.points_m[0], [1.0, 0.0, 0.0])
+
+
+def test_subsample_pcd_cloud_caps_count_and_preserves_colors():
+    n = 100
+    points = np.arange(n * 3, dtype=float).reshape(n, 3)
+    colors = np.tile(np.array([[10, 20, 30]], dtype=np.uint8), (n, 1))
+    cloud = PcdCloud(points=points, colors=colors)
+
+    out = subsample_pcd_cloud(cloud, 25, seed=0)
+
+    assert len(out.points) == 25
+    assert out.colors is not None
+    assert len(out.colors) == 25

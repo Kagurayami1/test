@@ -49,9 +49,15 @@ from .tcp_sync.site_ik import (
     solve_site_pose_ik,
     solve_site_position_ik,
 )
+from welding_app.backend.simulation.point_cloud_gl import SimulationPointCloudGL
 from welding_app.config import (
+    SIMULATION_GL_WIDGET_INTERVAL_MS,
+    SIMULATION_POINT_CLOUD_DEFAULT_RGB_01,
+    SIMULATION_POINT_CLOUD_GL_POINT_SIZE,
     SIMULATION_POINT_CLOUD_MAX_POINTS,
+    SIMULATION_POINT_CLOUD_MUJOCO_FALLBACK_MAX,
     SIMULATION_POINT_CLOUD_RADIUS_M,
+    SIMULATION_POINT_CLOUD_USE_GL,
 )
 
 # 「帮助 → 操作说明」对话框正文（与侧栏原说明一致并略作补充）
@@ -221,7 +227,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
         # 渲染定时器
         self.render_timer = QTimer(self)
         self.render_timer.timeout.connect(self.update)
-        self.render_timer.start(16)  # ~60 FPS
+        self._render_interval_ms = int(SIMULATION_GL_WIDGET_INTERVAL_MS)
+        self.render_timer.start(self._render_interval_ms)
         
         # 仿真步进定时器
         self.sim_timer = QTimer(self)
@@ -236,6 +243,10 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self.path_markers: list = []
         self.camera_point_cloud_points: np.ndarray | None = None
         self.camera_point_cloud_colors: np.ndarray | None = None
+        self._pc_gl = SimulationPointCloudGL()
+        self._use_gl_point_cloud = bool(SIMULATION_POINT_CLOUD_USE_GL)
+        self._gl_point_cloud_disabled = False
+        self._gl_point_size_px = float(SIMULATION_POINT_CLOUD_GL_POINT_SIZE)
         self._last_point_cloud_drawn = 0
         self._last_point_cloud_total = 0
         self._floor_reflection_enabled = True
@@ -452,6 +463,21 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self.camera_point_cloud_colors = color_values
         self._last_point_cloud_total = int(len(points))
         self._last_point_cloud_drawn = 0
+
+        use_gl = self._use_gl_point_cloud and not self._gl_point_cloud_disabled
+        if use_gl:
+            uploaded = self._pc_gl.upload(
+                points.astype(np.float32, copy=False),
+                color_values,
+                point_size_px=self._gl_point_size_px,
+            )
+            if uploaded == 0 and len(points) > 0:
+                use_gl = False
+                self._gl_point_cloud_disabled = True
+        if not use_gl:
+            self._pc_gl.clear()
+            self._cap_points_for_mujoco_sphere_fallback()
+
         self._fit_camera_to_points(points)
         self._apply_floor_reflection_policy()
         self.update()
@@ -459,8 +485,29 @@ class MuJoCoGLWidget(QOpenGLWidget):
     def clear_camera_point_cloud_overlay(self) -> None:
         self.camera_point_cloud_points = None
         self.camera_point_cloud_colors = None
+        self._last_point_cloud_drawn = 0
+        self._last_point_cloud_total = 0
+        self._gl_point_cloud_disabled = False
+        self._pc_gl.clear()
         self._apply_floor_reflection_policy()
         self.update()
+
+    def _cap_points_for_mujoco_sphere_fallback(self) -> None:
+        """MuJoCo decor spheres are CPU-heavy; keep a low cap when GL is off."""
+        points = self.camera_point_cloud_points
+        if points is None:
+            return
+        cap = int(SIMULATION_POINT_CLOUD_MUJOCO_FALLBACK_MAX)
+        if len(points) <= cap:
+            return
+        step = int(np.ceil(len(points) / cap))
+        points = points[::step]
+        colors = self.camera_point_cloud_colors
+        if colors is not None:
+            colors = colors[::step]
+        self.camera_point_cloud_points = points
+        self.camera_point_cloud_colors = colors
+        self._last_point_cloud_total = int(len(points))
 
     def apply_real_tcp_pose_mm_rad(
         self,
@@ -551,10 +598,23 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self._draw_path_markers()
         self._draw_gizmo()
         self._draw_drag_highlight()
-        self._draw_camera_point_cloud()
+        if not self._use_gl_point_cloud or self._gl_point_cloud_disabled:
+            self._draw_camera_point_cloud()
         self._apply_floor_reflection_policy()
         viewport = mujoco.MjrRect(0, 0, width, height)
         mujoco.mjr_render(viewport, self.scene, self.context)
+        if (
+            self._use_gl_point_cloud
+            and not self._gl_point_cloud_disabled
+            and self._pc_gl.count > 0
+        ):
+            drawn = self._pc_gl.draw()
+            if drawn == 0:
+                self._gl_point_cloud_disabled = True
+                self._cap_points_for_mujoco_sphere_fallback()
+                self.update()
+            else:
+                self._last_point_cloud_drawn = drawn
         self._draw_overlays(width, height)
         
     def resizeGL(self, w: int, h: int):
@@ -843,7 +903,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
             self._last_point_cloud_drawn = 0
             return
         identity = np.eye(3, dtype=np.float64).flatten()
-        default_color = np.array([0.15, 0.88, 1.0, 1.0], dtype=np.float32)
+        r, g, b = SIMULATION_POINT_CLOUD_DEFAULT_RGB_01
+        default_color = np.array([r, g, b, 1.0], dtype=np.float32)
         radius = float(SIMULATION_POINT_CLOUD_RADIUS_M)
         size = np.array([radius, radius, radius], dtype=np.float64)
         drawn = 0

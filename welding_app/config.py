@@ -3,6 +3,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import numpy as np
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = PROJECT_ROOT / "assets"
@@ -17,8 +19,59 @@ POINT_CLOUD_OVERLAY_CONFIG_PATH = ASSET_ROOT / "calibration" / "point_cloud_over
 # 任务执行页「拍照保存点云」：固定单文件，每次采集覆盖
 CAPTURED_POINT_CLOUD_DIR = RUNTIME_ROOT / "captured_point_clouds"
 GLOBAL_CAMERA_CAPTURE_PCD = CAPTURED_POINT_CLOUD_DIR / "global_camera_capture.pcd"
-SIMULATION_POINT_CLOUD_MAX_POINTS = int(os.environ.get("QIYU_SIM_POINT_CLOUD_MAX_POINTS", "600"))
-SIMULATION_POINT_CLOUD_RADIUS_M = float(os.environ.get("QIYU_SIM_POINT_CLOUD_RADIUS_M", "0.012"))
+def _env_flag(name: str, *, default: str = "0") -> bool:
+    return os.environ.get(name, default).strip().lower() in ("1", "true", "yes")
+
+
+# 无独显 / 工控机：设 QIYU_SIM_CPU_MODE=1，降低点数与刷新率（仍用核显 OpenGL，不需 NVIDIA）
+SIMULATION_CPU_MODE = _env_flag("QIYU_SIM_CPU_MODE")
+
+_pc_max_default = "5000" if SIMULATION_CPU_MODE else "12000"
+_pc_read_default = "80000" if SIMULATION_CPU_MODE else "200000"
+# 仿真叠加：先读入 read_max，随机抽稀到 max_points；绘制见 point_cloud_gl（与 MuJoCo 共用核显 OpenGL）
+SIMULATION_POINT_CLOUD_MAX_POINTS = int(
+    os.environ.get("QIYU_SIM_POINT_CLOUD_MAX_POINTS", _pc_max_default)
+)
+SIMULATION_POINT_CLOUD_READ_MAX = int(
+    os.environ.get("QIYU_SIM_POINT_CLOUD_READ_MAX", _pc_read_default)
+)
+SIMULATION_POINT_CLOUD_RADIUS_M = float(os.environ.get("QIYU_SIM_POINT_CLOUD_RADIUS_M", "0.001"))
+SIMULATION_POINT_CLOUD_GL_POINT_SIZE = float(
+    os.environ.get("QIYU_SIM_POINT_CLOUD_GL_POINT_SIZE", "1.5")
+)
+# 关闭 GL 时回退 MuJoCo 装饰球（纯 CPU 逐点建 geom，点数必须很少）
+SIMULATION_POINT_CLOUD_MUJOCO_FALLBACK_MAX = int(
+    os.environ.get(
+        "QIYU_SIM_POINT_CLOUD_MUJOCO_FALLBACK_MAX",
+        "2000" if SIMULATION_CPU_MODE else "3500",
+    )
+)
+# CPU 模式仍默认开 GL（与 MuJoCo 共用核显）；仅显式 QIYU_SIM_POINT_CLOUD_USE_GL=0 时改用装饰球
+SIMULATION_POINT_CLOUD_USE_GL = os.environ.get("QIYU_SIM_POINT_CLOUD_USE_GL", "1").strip().lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# MuJoCo 仿真区刷新间隔（ms）；CPU 模式略降帧以减轻核显/软渲染压力
+SIMULATION_GL_WIDGET_INTERVAL_MS = int(
+    os.environ.get(
+        "QIYU_SIM_GL_INTERVAL_MS",
+        "33" if SIMULATION_CPU_MODE else "16",
+    )
+)
+
+
+def _parse_rgb_255(raw: str) -> tuple[float, float, float]:
+    parts = [float(x.strip()) for x in raw.split(",")]
+    if len(parts) != 3:
+        raise ValueError("RGB must be three comma-separated numbers, e.g. 38,224,255")
+    return tuple(float(np.clip(v, 0.0, 255.0)) for v in parts)
+
+
+SIMULATION_POINT_CLOUD_DEFAULT_RGB = _parse_rgb_255(
+    os.environ.get("QIYU_SIM_POINT_CLOUD_COLOR", "38,224,255")
+)
+SIMULATION_POINT_CLOUD_DEFAULT_RGB_01 = tuple(c / 255.0 for c in SIMULATION_POINT_CLOUD_DEFAULT_RGB)
 
 APP_NAME = "邦普工业自动化焊接执行软件"
 APP_VERSION = "V1.0.0"

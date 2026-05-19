@@ -13,12 +13,13 @@ from welding_app.backend.vision.overlay_config import (
     apply_camera_frame_fixes,
     apply_point_cloud_overlay_config,
     load_point_cloud_overlay_config,
+    resolve_overlay_display_colors,
 )
 from welding_app.backend.vision.point_cloud_alignment import (
     camera_points_to_mujoco_sim,
     sim_display_matrix_from_overlay_config,
 )
-from welding_app.io.pcd import PcdCloud, read_pcd
+from welding_app.io.pcd import PcdCloud, read_pcd, subsample_pcd_cloud
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,8 @@ def transform_capture_to_mujoco_sim(
     robot_tcp_xyzrpy_mm_deg: tuple[float, float, float, float, float, float],
     handeye_path: str | Path,
     overlay_config_path: str | Path,
-    max_points: int = 600,
+    max_points: int = 12000,
+    read_max_points: int | None = None,
 ) -> PointCloudOverlayResult:
     """Run the full overlay transform chain used by the execution UI.
 
@@ -58,7 +60,9 @@ def transform_capture_to_mujoco_sim(
         list(overlay_config.sim_from_base) if overlay_config.sim_from_base else None
     )
 
-    cloud = read_pcd(pcd_path, max_points=max_points)
+    read_cap = int(read_max_points) if read_max_points is not None else max(max_points, 1)
+    cloud = read_pcd(pcd_path, max_points=read_cap)
+    cloud = subsample_pcd_cloud(cloud, max_points)
     camera_points = apply_camera_frame_fixes(cloud.points, overlay_config)
     points_m = camera_points_to_mujoco_sim(
         camera_points,
@@ -74,23 +78,19 @@ def transform_capture_to_mujoco_sim(
 
     mins = points_m.min(axis=0)
     maxs = points_m.max(axis=0)
+    display_colors = resolve_overlay_display_colors(
+        cloud.colors,
+        config=overlay_config,
+        n_points=len(points_m),
+    )
     return PointCloudOverlayResult(
         points_m=points_m,
-        colors=_align_colors(cloud, points_m),
+        colors=display_colors,
         tcp_pose_mm_deg=robot_tcp_xyzrpy_mm_deg,
         point_count=len(points_m),
         bounds_min_m=(float(mins[0]), float(mins[1]), float(mins[2])),
         bounds_max_m=(float(maxs[0]), float(maxs[1]), float(maxs[2])),
     )
-
-
-def _align_colors(cloud: PcdCloud, points_m: np.ndarray) -> np.ndarray | None:
-    if cloud.colors is None:
-        return None
-    colors = np.asarray(cloud.colors)
-    if len(colors) == len(points_m):
-        return colors
-    return None
 
 
 def format_overlay_log_message(result: PointCloudOverlayResult, *, drawn: int) -> tuple[str, str]:
