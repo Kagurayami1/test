@@ -51,6 +51,7 @@ from .tcp_sync.site_ik import (
 )
 from welding_app.backend.simulation.point_cloud_gl import SimulationPointCloudGL
 from welding_app.config import (
+    DEFAULT_SIM_MODEL_KEY,
     SIMULATION_GL_WIDGET_INTERVAL_MS,
     SIMULATION_POINT_CLOUD_DEFAULT_RGB_01,
     SIMULATION_POINT_CLOUD_GL_POINT_SIZE,
@@ -205,7 +206,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         
         # 仿真核心
         self.core = None
-        self.model_key = "ur5e"
+        self.model_key = DEFAULT_SIM_MODEL_KEY
         self._mirror_real_robot_enabled = False
         
         # 延迟初始化标志
@@ -224,16 +225,14 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self.middle_pressed = False
         self.last_pos = None
         
-        # 渲染定时器
+        # 渲染 / 仿真定时器：模型加载且视口可见时再启动（见 set_viewport_rendering_enabled）
         self.render_timer = QTimer(self)
         self.render_timer.timeout.connect(self.update)
         self._render_interval_ms = int(SIMULATION_GL_WIDGET_INTERVAL_MS)
-        self.render_timer.start(self._render_interval_ms)
-        
-        # 仿真步进定时器
+
         self.sim_timer = QTimer(self)
         self.sim_timer.timeout.connect(self.step_simulation)
-        self.sim_timer.start(16)
+        self._viewport_rendering_enabled = True
         
         self.accumulator = 0.0
         self.fps = 60.0
@@ -325,6 +324,30 @@ class MuJoCoGLWidget(QOpenGLWidget):
         # 勿将 geomgroup 全开：group 3 为碰撞近似（胶囊等），与 group 2 网格同时显示会
         # 叠在一起，KUKA/UR 等 Menagerie 模型会变色、变形。默认 [1,1,1,0,0,0] 即可；
         # 障碍物已放在 group 2，仍可正常显示。
+        self._sync_viewport_timers()
+
+    def set_viewport_rendering_enabled(self, enabled: bool) -> None:
+        """切到点云页、离开任务执行页或窗口最小化时暂停定时器，降低空闲占用。"""
+        enabled = bool(enabled)
+        if self._viewport_rendering_enabled == enabled:
+            return
+        self._viewport_rendering_enabled = enabled
+        self._sync_viewport_timers()
+
+    def _sync_viewport_timers(self) -> None:
+        should_run = bool(self._viewport_rendering_enabled and self.core is not None)
+        if should_run:
+            if not self.render_timer.isActive():
+                self.render_timer.start(self._render_interval_ms)
+            if not self.sim_timer.isActive():
+                self.sim_timer.start(16)
+                self.last_time = time.perf_counter()
+            self.update()
+            return
+        if self.render_timer.isActive():
+            self.render_timer.stop()
+        if self.sim_timer.isActive():
+            self.sim_timer.stop()
 
     def switch_model(self, model_path, model_config, model_key):
         """切换模型"""
@@ -350,6 +373,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self._enable_ground_reflection()
         self._ghost_data = None
         self._goal_drag_data = None
+        self._sync_viewport_timers()
 
     def _reflection_flag_index(self) -> int:
         try:
@@ -1395,7 +1419,7 @@ class MainWindow(QMainWindow):
         self._setup_menu_bar()
 
         # 初始化仿真
-        self.current_model_key = "ur5e"
+        self.current_model_key = DEFAULT_SIM_MODEL_KEY
         self.load_model(self.current_model_key)
         
         # 主窗口转发键盘到仿真控件，这样点击右侧面板后按键仍能控制仿真

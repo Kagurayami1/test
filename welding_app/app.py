@@ -6,6 +6,10 @@ import types
 
 os.environ.setdefault("QT_API", "pyside6")
 
+from welding_app.vtk_support import silence_vtk_output_window
+
+silence_vtk_output_window()
+
 sys.modules.setdefault(
     "vtkmodules.vtkRenderingMatplotlib",
     types.ModuleType("vtkmodules.vtkRenderingMatplotlib"),

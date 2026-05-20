@@ -6,7 +6,12 @@ import importlib.util
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from welding_app.config import SDK_ROOT
+from welding_app.config import (
+    GLOBAL_CAMERA_CAPTURE_DEPTH,
+    GLOBAL_CAMERA_CAPTURE_GRAY,
+    GLOBAL_CAMERA_CAPTURE_RGB,
+    SDK_ROOT,
+)
 
 from ..base import CameraBackend
 from ..exceptions import HardwareError, NotConnectedError
@@ -211,10 +216,28 @@ class RceshiVsensorCameraBackend(CameraBackend):
             raise HardwareError("采集结果为空点云。")
 
         save_ret = sdk.Save3DCloud(str(output_path), result, sdk.POINT_TYPR_DISORDER)
-        sdk.SetCaptureMode(sdk.MODE_VIEW)
         if save_ret != 0:
+            sdk.SetCaptureMode(sdk.MODE_VIEW)
             raise HardwareError(f"保存 PCD 失败: {save_ret}")
+        self._save_capture_sidecar_images(sdk, result)
+        sdk.SetCaptureMode(sdk.MODE_VIEW)
         return output_path.resolve()
+
+    @staticmethod
+    def _save_capture_sidecar_images(sdk: Any, result: Any) -> None:
+        """Save RGB / gray / depth frames for geometry-view context menu (best-effort)."""
+        for path, saver, args in (
+            (GLOBAL_CAMERA_CAPTURE_RGB, sdk.SaveRGBMap, ()),
+            (GLOBAL_CAMERA_CAPTURE_GRAY, sdk.SaveGrayMap, (sdk.GRAY_TYPR_UNCORRECT,)),
+            (GLOBAL_CAMERA_CAPTURE_DEPTH, sdk.SaveDepthMap, ()),
+        ):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                ret = saver(str(path), result, *args) if args else saver(str(path), result)
+                if isinstance(ret, int) and ret != 0:
+                    continue
+            except Exception:
+                continue
 
     def parameter_specs(self) -> Sequence[DeviceParameterSpec]:
         return (

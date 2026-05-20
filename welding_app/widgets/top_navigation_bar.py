@@ -73,10 +73,12 @@ class TopNavigationBar(QWidget):
         title.setObjectName("appTitle")
         title_layout.addWidget(title)
         title_layout.addStretch(1)
-        self.user_button = QPushButton(f"当前用户：{self.user}")
+        self.user_button = QPushButton()
         self.user_button.setObjectName("topUserButton")
         self.user_button.setIcon(themed_svg_icon(self._icon_dir / "用户.svg", self.USER_ICON_SIZE, "#a9c0d3"))
         self.user_button.setIconSize(self.USER_ICON_SIZE)
+        self.user_button.setFixedSize(self.CONTROL_BUTTON_SIZE)
+        self.user_button.setToolTip(f"当前用户：{self.user}")
         self.user_button.clicked.connect(self.userInfoRequested.emit)
         title_layout.addWidget(self.user_button)
 

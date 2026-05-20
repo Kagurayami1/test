@@ -19,6 +19,12 @@ POINT_CLOUD_OVERLAY_CONFIG_PATH = ASSET_ROOT / "calibration" / "point_cloud_over
 # 任务执行页「拍照保存点云」：固定单文件，每次采集覆盖
 CAPTURED_POINT_CLOUD_DIR = RUNTIME_ROOT / "captured_point_clouds"
 GLOBAL_CAMERA_CAPTURE_PCD = CAPTURED_POINT_CLOUD_DIR / "global_camera_capture.pcd"
+GLOBAL_CAMERA_CAPTURE_RGB = CAPTURED_POINT_CLOUD_DIR / "global_camera_capture_rgb.png"
+GLOBAL_CAMERA_CAPTURE_GRAY = CAPTURED_POINT_CLOUD_DIR / "global_camera_capture_gray.bmp"
+GLOBAL_CAMERA_CAPTURE_DEPTH = CAPTURED_POINT_CLOUD_DIR / "global_camera_capture_depth.png"
+# 工件管理：本地 STL 库与缩略图缓存
+WORKPIECE_STL_DIR = PROJECT_ROOT / "resources" / "stl"
+WORKPIECE_STL_THUMB_CACHE = RUNTIME_ROOT / "stl_thumbnails"
 def _env_flag(name: str, *, default: str = "0") -> bool:
     return os.environ.get(name, default).strip().lower() in ("1", "true", "yes")
 
@@ -76,6 +82,8 @@ SIMULATION_POINT_CLOUD_DEFAULT_RGB_01 = tuple(c / 255.0 for c in SIMULATION_POIN
 APP_NAME = "邦普工业自动化焊接执行软件"
 APP_VERSION = "V1.0.0"
 DEFAULT_USER = "admin"
+# 与实机（节卡 JAKA A5）及启动时自动加载的 MuJoCo 模型一致
+DEFAULT_SIM_MODEL_KEY = "jaka_A5"
 
 # 真实硬件后端；可用环境变量覆盖，便于替换机器人或相机厂家实现。
 DEFAULT_HARDWARE_ROBOT_BACKEND = os.environ.get("QIYU_ROBOT_BACKEND", "rceshi_jaka")
@@ -88,3 +96,5 @@ def ensure_runtime_dirs() -> None:
     PATCHED_MODEL_DIR.mkdir(parents=True, exist_ok=True)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     CAPTURED_POINT_CLOUD_DIR.mkdir(parents=True, exist_ok=True)
+    WORKPIECE_STL_DIR.mkdir(parents=True, exist_ok=True)
+    WORKPIECE_STL_THUMB_CACHE.mkdir(parents=True, exist_ok=True)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QRect, Qt, QThreadPool, QTimer
+from PySide6.QtCore import QEvent, QRect, Qt, QThreadPool, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -21,6 +21,7 @@ from welding_app.config import (
     APP_NAME,
     APP_VERSION,
     DEFAULT_HANDEYE_MATRIX_PATH,
+    DEFAULT_SIM_MODEL_KEY,
     GLOBAL_CAMERA_CAPTURE_PCD,
     POINT_CLOUD_OVERLAY_CONFIG_PATH,
     SIMULATION_POINT_CLOUD_MAX_POINTS,
@@ -31,13 +32,11 @@ from welding_app.widgets.point_cloud_overlay_worker import (
     PointCloudOverlaySignals,
 )
 from welding_app.controllers.hardware_controller import HardwareController
-from welding_app.pages import (
-    ParameterSettingsPage,
-    ProductionReportPage,
-    WorkpieceManagerPage,
-)
+from welding_app.pages import ProductionReportPage
+from welding_app.widgets.parameter_settings_page import ParameterSettingsPage
 from welding_app.views.geometry_view import GeometryView
 from welding_app.views.simulation_view import SimulationView
+from welding_app.widgets.workpiece_manager_page import WorkpieceManagerPage
 from welding_app.widgets.bottom_monitor_panel import BottomMonitorPanel
 from welding_app.widgets.device_management_page import DeviceManagementPage
 from welding_app.widgets.execution_control_panel import ExecutionControlPanel
@@ -55,6 +54,7 @@ class WeldingMainWindow(QMainWindow):
     NORMAL_HEIGHT_RATIO = 0.78
     NORMAL_MAX_WIDTH = 1280
     NORMAL_MAX_HEIGHT = 760
+    _LAZY_PAGE_KEYS = ("workpiece", "devices", "reports", "settings")
 
     def __init__(self) -> None:
         super().__init__()
@@ -68,17 +68,18 @@ class WeldingMainWindow(QMainWindow):
         self.task_panel = WeldTaskPanel()
         self.sim_view = SimulationView()
         self.geometry_view = GeometryView()
-        self.workpiece_geometry_view = GeometryView()
         self.simulation_panel = SimulationPanel(self.sim_view, self.geometry_view)
-        self.device_page = DeviceManagementPage()
         self.execution_panel = ExecutionControlPanel()
+        self._device_page: DeviceManagementPage | None = None
+        self._page_widgets: dict[str, QWidget] = {}
+        self._page_stub_indices: dict[str, int] = {}
+        self._device_page_signals_connected = False
+        self._workpiece_page_signals_connected = False
         self.log_panel = LogPanel()
         self.status_monitor = StatusMonitor()
         self.bottom_monitor = BottomMonitorPanel(self.log_panel)
 
         self.pages = QStackedWidget()
-        self.page_map: dict[str, QWidget] = {}
-
         self.hardware_controller = HardwareController(
             simulation_panel=self.simulation_panel,
             status_monitor=self.status_monitor,
@@ -95,7 +96,7 @@ class WeldingMainWindow(QMainWindow):
 
         self.statusBar().showMessage("系统就绪")
         self.log_panel.append_log(f"{APP_NAME}启动完成")
-        self.log_panel.append_log("正在接入默认 UR5e 机器人仿真模型")
+        self.log_panel.append_log("正在接入默认 JAKA A5 机器人仿真模型")
         QTimer.singleShot(300, self._load_default_robot)
         self.hardware_controller.start()
 
@@ -109,20 +110,21 @@ class WeldingMainWindow(QMainWindow):
         layout.addWidget(self.pages, stretch=1)
         self.setCentralWidget(root)
 
-        self.page_map = {
-            "execution": TaskExecutionPage(
-                self.task_panel,
-                self.simulation_panel,
-                self.execution_panel,
-                self.bottom_monitor,
-            ),
-            "workpiece": WorkpieceManagerPage(self.workpiece_geometry_view),
-            "devices": self.device_page,
-            "reports": ProductionReportPage(),
-            "settings": ParameterSettingsPage(),
-        }
-        for page in self.page_map.values():
-            self.pages.addWidget(page)
+        execution_page = TaskExecutionPage(
+            self.task_panel,
+            self.simulation_panel,
+            self.execution_panel,
+            self.bottom_monitor,
+        )
+        self._page_widgets["execution"] = execution_page
+        self.pages.addWidget(execution_page)
+
+        for page_key in self._LAZY_PAGE_KEYS:
+            stub = QWidget()
+            stub.setObjectName("pageLoadStub")
+            self._page_stub_indices[page_key] = self.pages.count()
+            self.pages.addWidget(stub)
+
         self._switch_page("execution")
 
     def _build_status_bar(self) -> None:
@@ -180,7 +182,6 @@ class WeldingMainWindow(QMainWindow):
 
         self.sim_view.logMessage.connect(self.log_panel.append_log)
         self.geometry_view.logMessage.connect(self.log_panel.append_log)
-        self.workpiece_geometry_view.logMessage.connect(self.log_panel.append_log)
         self.sim_view.modelLoaded.connect(self._on_model_loaded)
         self.sim_view.realRobotMirrorDisabledForSimTest.connect(
             self._on_real_robot_mirror_cleared_for_sim_test
@@ -194,21 +195,6 @@ class WeldingMainWindow(QMainWindow):
         self.hardware_controller.joint_mirror_state_changed.connect(
             self._reflect_joint_mirror_state
         )
-        self.hardware_controller.device_status_changed.connect(
-            self.device_page.apply_device_status
-        )
-        self.device_page.robotConnectRequested.connect(self.hardware_controller.connect_robot)
-        self.device_page.robotDisconnectRequested.connect(self.hardware_controller.disconnect_robot)
-        self.device_page.cameraConnectRequested.connect(self.hardware_controller.connect_camera)
-        self.device_page.cameraDisconnectRequested.connect(self.hardware_controller.disconnect_camera)
-        self.device_page.robotPowerOnRequested.connect(self.hardware_controller.robot_power_on)
-        self.device_page.robotPowerOffRequested.connect(self.hardware_controller.robot_power_off)
-        self.device_page.robotEnableRequested.connect(self.hardware_controller.robot_enable)
-        self.device_page.robotDisableRequested.connect(self.hardware_controller.robot_disable)
-        self.device_page.cameraParametersApplyRequested.connect(
-            self.hardware_controller.apply_camera_parameters
-        )
-        self.device_page.refreshRequested.connect(self.hardware_controller.refresh_device_status)
         self.sim_view.simulationPauseStateChanged.connect(
             self.execution_panel.reflect_simulation_paused
         )
@@ -240,11 +226,80 @@ class WeldingMainWindow(QMainWindow):
         self.execution_panel.tcp_mirror_check.setChecked(False)
         self.execution_panel.tcp_mirror_check.blockSignals(False)
 
-    def _switch_page(self, page_key: str) -> None:
-        page = self.page_map.get(page_key)
-        if page is None:
+    @property
+    def page_map(self) -> dict[str, QWidget]:
+        """已创建页面（含懒加载页，访问前需先 _ensure_page）。"""
+        return self._page_widgets
+
+    @property
+    def device_page(self) -> DeviceManagementPage:
+        page = self._ensure_page("devices")
+        assert isinstance(page, DeviceManagementPage)
+        return page
+
+    def _ensure_page(self, page_key: str) -> QWidget:
+        cached = self._page_widgets.get(page_key)
+        if cached is not None:
+            return cached
+
+        if page_key == "workpiece":
+            page: QWidget = WorkpieceManagerPage()
+            self._connect_workpiece_page_signals(page)
+        elif page_key == "devices":
+            self._device_page = DeviceManagementPage()
+            page = self._device_page
+            self._connect_device_page_signals()
+        elif page_key == "reports":
+            page = ProductionReportPage()
+        elif page_key == "settings":
+            page = ParameterSettingsPage()
+        else:
+            raise KeyError(f"未知页面：{page_key}")
+
+        self._page_widgets[page_key] = page
+        stub_index = self._page_stub_indices.pop(page_key, None)
+        if stub_index is not None:
+            stub = self.pages.widget(stub_index)
+            if stub is not None:
+                self.pages.removeWidget(stub)
+                stub.deleteLater()
+            self.pages.insertWidget(stub_index, page)
+        else:
+            self.pages.addWidget(page)
+        return page
+
+    def _connect_workpiece_page_signals(self, page: WorkpieceManagerPage) -> None:
+        if self._workpiece_page_signals_connected:
             return
+        page.detail_geometry_view.logMessage.connect(self.log_panel.append_log)
+        self._workpiece_page_signals_connected = True
+
+    def _connect_device_page_signals(self) -> None:
+        if self._device_page_signals_connected or self._device_page is None:
+            return
+        device = self._device_page
+        self.hardware_controller.device_status_changed.connect(device.apply_device_status)
+        device.robotConnectRequested.connect(self.hardware_controller.connect_robot)
+        device.robotDisconnectRequested.connect(self.hardware_controller.disconnect_robot)
+        device.cameraConnectRequested.connect(self.hardware_controller.connect_camera)
+        device.cameraDisconnectRequested.connect(self.hardware_controller.disconnect_camera)
+        device.robotPowerOnRequested.connect(self.hardware_controller.robot_power_on)
+        device.robotPowerOffRequested.connect(self.hardware_controller.robot_power_off)
+        device.robotEnableRequested.connect(self.hardware_controller.robot_enable)
+        device.robotDisableRequested.connect(self.hardware_controller.robot_disable)
+        device.cameraParametersApplyRequested.connect(
+            self.hardware_controller.apply_camera_parameters
+        )
+        device.refreshRequested.connect(self.hardware_controller.refresh_device_status)
+        self._device_page_signals_connected = True
+        self.hardware_controller.refresh_device_status()
+
+    def _switch_page(self, page_key: str) -> None:
+        if page_key != "execution" and page_key not in self._LAZY_PAGE_KEYS:
+            return
+        page = self._ensure_page(page_key) if page_key != "execution" else self._page_widgets["execution"]
         self.pages.setCurrentWidget(page)
+        self.simulation_panel.set_execution_page_active(page_key == "execution")
         self.top_nav.set_active_page(page_key)
         page_name = {
             "execution": "任务执行",
@@ -264,6 +319,11 @@ class WeldingMainWindow(QMainWindow):
 
     def show_app_maximized(self) -> None:
         self._set_app_maximized(True)
+
+    def changeEvent(self, event: QEvent) -> None:  # noqa: N802
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            self.simulation_panel.set_window_active(not self.isMinimized())
 
     def _toggle_maximized(self) -> None:
         self._set_app_maximized(not self._is_app_maximized)
@@ -308,7 +368,7 @@ class WeldingMainWindow(QMainWindow):
         if self.sim_view.current_model_key is not None:
             return
         self.simulation_panel.set_scene_status("加载中")
-        self.sim_view.load_model("jaka_A5")
+        self.sim_view.load_model(DEFAULT_SIM_MODEL_KEY)
 
     def _on_task_selected(self, task_name: str) -> None:
         self.log_panel.append_log(f"选中焊缝任务：{task_name}")
@@ -405,10 +465,15 @@ class WeldingMainWindow(QMainWindow):
         self.execution_panel.set_camera_connected(connected)
 
     def _on_model_loaded(self, model_key: str) -> None:
+        combo_idx = self.execution_panel.robot_combo.findText(model_key)
+        if combo_idx >= 0:
+            self.execution_panel.robot_combo.setCurrentIndex(combo_idx)
         self.execution_panel.set_status("仿真就绪")
         self.simulation_panel.set_robot_loaded(model_key)
         self.status_monitor.set_robot(model_key)
         self.statusBar().showMessage("系统就绪")
+        if not self.geometry_view._plotter_ready:
+            QTimer.singleShot(200, self.geometry_view.ensure_plotter_ready)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         self.hardware_controller.shutdown()

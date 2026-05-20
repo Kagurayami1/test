@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from welding_app.backend.simulation.interactive_arm_demo import AVAILABLE_MODELS
-from welding_app.config import PROJECT_ROOT
+from welding_app.config import DEFAULT_SIM_MODEL_KEY, PROJECT_ROOT
 from welding_app.widgets.icon_utils import themed_svg_icon
 
 
@@ -125,7 +125,7 @@ class ExecutionControlPanel(QWidget):
 
     def _build_camera_controls(self) -> QGroupBox:
         box = QGroupBox("相机控制")
-        box.setMinimumHeight(218)
+        box.setMinimumHeight(178)
         layout = QVBoxLayout(box)
         layout.setContentsMargins(10, 14, 10, 10)
         layout.setSpacing(10)
@@ -160,17 +160,10 @@ class ExecutionControlPanel(QWidget):
         self.clear_overlay_btn.setMinimumHeight(30)
         self.clear_overlay_btn.clicked.connect(self.clearSimulationPointCloudRequested.emit)
 
-        self.camera_hint_label = QLabel(
-            "请先在「设备管理」连接全局相机（VSensor）。"
-        )
-        self.camera_hint_label.setObjectName("sectionSubTitle")
-        self.camera_hint_label.setWordWrap(True)
-
         layout.addWidget(self.capture_btn)
         layout.addWidget(self.open_cloud_btn)
         layout.addWidget(self.overlay_cloud_check)
         layout.addWidget(self.clear_overlay_btn)
-        layout.addWidget(self.camera_hint_label)
         return box
 
     def simulation_point_cloud_overlay_enabled(self) -> bool:
@@ -185,9 +178,12 @@ class ExecutionControlPanel(QWidget):
 
     def set_camera_connected(self, connected: bool) -> None:
         if connected:
-            self.camera_hint_label.setText("相机已连接，可拍照保存 PCD。")
+            self.capture_btn.setToolTip(
+                "调用已连接的全局相机采集一帧点云，覆盖保存为 "
+                "runtime/captured_point_clouds/global_camera_capture.pcd。"
+            )
         else:
-            self.camera_hint_label.setText("请先在「设备管理」连接全局相机（VSensor）。")
+            self.capture_btn.setToolTip("请先在「设备管理」连接全局相机（VSensor）后再拍照。")
 
     def _build_robot_loader(self) -> QGroupBox:
         box = QGroupBox("仿真模型")
@@ -199,6 +195,9 @@ class ExecutionControlPanel(QWidget):
         row.setSpacing(7)
         self.robot_combo = QComboBox()
         self.robot_combo.addItems(list(AVAILABLE_MODELS.keys()))
+        default_idx = self.robot_combo.findText(DEFAULT_SIM_MODEL_KEY)
+        if default_idx >= 0:
+            self.robot_combo.setCurrentIndex(default_idx)
         load_btn = QPushButton("加载")
         load_btn.clicked.connect(lambda: self.loadRobotRequested.emit(self.robot_combo.currentText()))
         reset_btn = QPushButton("复位")

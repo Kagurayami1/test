@@ -72,6 +72,10 @@ class SimulationView(QWidget):
         except Exception as exc:
             self.logMessage.emit(f"加载模型失败：{exc}", "ERROR")
 
+    def set_viewport_rendering_enabled(self, enabled: bool) -> None:
+        if self.gl_widget is not None:
+            self.gl_widget.set_viewport_rendering_enabled(enabled)
+
     def reset_simulation(self) -> None:
         if self.gl_widget is None or self.gl_widget.core is None:
             self.logMessage.emit("尚未加载机器人，无法复位", "WARN")

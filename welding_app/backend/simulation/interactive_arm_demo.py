@@ -23,10 +23,6 @@ from typing import Dict, List, Sequence, Tuple
 
 from .dependency_manager import ensure_dependencies
 
-
-# 先保证所有外部依赖已安装
-ensure_dependencies()
-
 import numpy as np
 
 import glfw
@@ -1209,6 +1205,7 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
 
 
 def main(argv: List[str] | None = None) -> None:
+    ensure_dependencies()
     args = parse_args(argv or sys.argv[1:])
     asset_root = Path(__file__).parent / "assets"
     

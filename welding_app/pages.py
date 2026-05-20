@@ -482,46 +482,11 @@ class ProductionReportPage(QWidget):
         left_col.addWidget(panel_bar1, stretch=1)
         left_col.addWidget(panel_bar2, stretch=1)
 
-        mid = QFrame()
-        mid.setObjectName("industrialPanel")
-        mid.setMinimumWidth(280)
-        mid_layout = QVBoxLayout(mid)
-        mid_layout.setContentsMargins(0, 8, 0, 8)
-        mid_layout.setSpacing(0)
-
-        rows = [
-            ("开机时长 (min)", "108.1"),
-            ("工作时长 (min)", "78.3"),
-            ("总工件数 (个)", "102"),
-            ("总焊缝数 (个)", "30"),
-            ("平焊缝个数 (个)", "21"),
-            ("立焊缝个数 (个)", "9"),
-            ("单层单道焊缝 (个)", "30"),
-            ("多层多道焊缝 (个)", "0"),
-            ("累计焊接长度 (米)", "17.4"),
-            ("起弧焊接时长 (min)", "53.9"),
-            ("燃弧率 (%)", "68.8"),
-        ]
-        for name, val in rows:
-            row = QFrame()
-            row.setObjectName("productionReportKpiRow")
-            hl = QHBoxLayout(row)
-            hl.setContentsMargins(14, 8, 14, 8)
-            ln = QLabel(name)
-            ln.setObjectName("productionReportKpiName")
-            lv = QLabel(val)
-            lv.setObjectName("productionReportKpiValue")
-            hl.addWidget(ln, stretch=1)
-            hl.addWidget(lv)
-            mid_layout.addWidget(row)
-
-        mid_layout.addStretch(1)
-
         flat_color = QColor("#6ec8f0")
         vert_color = QColor("#1e5a8c")
 
-        right_col = QVBoxLayout()
-        right_col.setSpacing(10)
+        mid_col = QVBoxLayout()
+        mid_col.setSpacing(10)
         panel_d1 = QFrame()
         panel_d1.setObjectName("industrialPanel")
         ld1 = QVBoxLayout(panel_d1)
@@ -550,12 +515,60 @@ class ProductionReportPage(QWidget):
             ),
             stretch=1,
         )
-        right_col.addWidget(panel_d1, stretch=1)
-        right_col.addWidget(panel_d2, stretch=1)
+        mid_col.addWidget(panel_d1, stretch=1)
+        mid_col.addWidget(panel_d2, stretch=1)
+
+        right = QFrame()
+        right.setObjectName("industrialPanel")
+        right.setMinimumWidth(300)
+        right_layout = QVBoxLayout(right)
+        right_layout.setContentsMargins(12, 10, 12, 10)
+        right_layout.setSpacing(8)
+
+        kpi_title = QLabel("信息统计")
+        kpi_title.setObjectName("productionReportKpiSectionTitle")
+        right_layout.addWidget(kpi_title)
+
+        kpi_grid_host = QWidget()
+        kpi_grid = QGridLayout(kpi_grid_host)
+        kpi_grid.setContentsMargins(0, 0, 0, 0)
+        kpi_grid.setHorizontalSpacing(10)
+        kpi_grid.setVerticalSpacing(10)
+
+        kpi_items = [
+            ("开机时长", "108.1", "min"),
+            ("工作时长", "78.3", "min"),
+            ("总工件数", "102", "个"),
+            ("总焊缝数", "30", "个"),
+            ("平焊缝", "21", "个"),
+            ("立焊缝", "9", "个"),
+            ("单层单道", "30", "个"),
+            ("多层多道", "0", "个"),
+            ("累计焊接长度", "17.4", "m"),
+            ("起弧焊接时长", "53.9", "min"),
+            ("燃弧率", "68.8", "%"),
+        ]
+        for index, (name, val, unit) in enumerate(kpi_items):
+            card = QFrame()
+            card.setObjectName("productionReportKpiCard")
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(12, 10, 12, 10)
+            card_layout.setSpacing(4)
+            name_label = QLabel(name)
+            name_label.setObjectName("productionReportKpiName")
+            value_label = QLabel(f"{val} {unit}")
+            value_label.setObjectName("productionReportKpiValue")
+            card_layout.addWidget(name_label)
+            card_layout.addWidget(value_label)
+            row, col = divmod(index, 2)
+            kpi_grid.addWidget(card, row, col)
+
+        right_layout.addWidget(kpi_grid_host)
+        right_layout.addStretch(1)
 
         body.addLayout(left_col, stretch=38)
-        body.addWidget(mid, stretch=28)
-        body.addLayout(right_col, stretch=34)
+        body.addLayout(mid_col, stretch=34)
+        body.addWidget(right, stretch=28)
         root.addLayout(body, stretch=1)
 
         self._apply_report_styles()
@@ -633,18 +646,25 @@ class ProductionReportPage(QWidget):
                 background: #152a3d;
                 border-color: #5eb8e8;
             }
-            QFrame#productionReportKpiRow {
-                background: transparent;
-                border-bottom: 1px solid #1e3245;
+            QLabel#productionReportKpiSectionTitle {
+                color: #e8f4fc;
+                font-size: 14px;
+                font-weight: 700;
+                padding: 2px 2px 6px 2px;
+            }
+            QFrame#productionReportKpiCard {
+                background: #0f1a26;
+                border: 1px solid #243746;
+                border-radius: 4px;
             }
             QLabel#productionReportKpiName {
-                color: #c5d5e0;
-                font-size: 12px;
+                color: #9db4c8;
+                font-size: 11px;
             }
             QLabel#productionReportKpiValue {
                 color: #f0f8ff;
-                font-size: 13px;
-                font-weight: 600;
+                font-size: 16px;
+                font-weight: 700;
             }
             """
         )
@@ -652,61 +672,6 @@ class ProductionReportPage(QWidget):
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
         self._tick_clock()
-
-
-class ParameterSettingsPage(QWidget):
-    def __init__(self) -> None:
-        super().__init__()
-        self.setObjectName("pageShell")
-        root = QHBoxLayout(self)
-        root.setContentsMargins(14, 14, 14, 14)
-        root.setSpacing(12)
-
-        categories = QListWidget()
-        categories.setObjectName("industrialPanel")
-        for item in ["系统参数", "标定参数", "工件参数", "焊接参数", "安全参数", "其他设置"]:
-            categories.addItem(item)
-        categories.setCurrentRow(3)
-        categories.setFixedWidth(220)
-        root.addWidget(categories)
-
-        panel = QFrame()
-        panel.setObjectName("industrialPanel")
-        layout = QVBoxLayout(panel)
-        title = QLabel("焊接参数")
-        title.setObjectName("sectionTitle")
-        layout.addWidget(title)
-        form_box = QFrame()
-        form_box.setObjectName("subCard")
-        form = QFormLayout(form_box)
-        for name, value, suffix in [
-            ("起弧电流", 220, "A"),
-            ("起弧电压", 24.0, "V"),
-            ("焊接电流", 220, "A"),
-            ("焊接电压", 23.5, "V"),
-            ("焊接速度", 8.0, "mm/s"),
-            ("摆焊频率", 2.0, "Hz"),
-            ("摆幅", 2.0, "mm"),
-            ("层间停留", 0.5, "s"),
-        ]:
-            spin = QDoubleSpinBox()
-            spin.setRange(0, 500)
-            spin.setDecimals(1)
-            spin.setValue(float(value))
-            spin.setSuffix(f" {suffix}")
-            form.addRow(name, spin)
-        layout.addWidget(form_box)
-        btns = QHBoxLayout()
-        btns.addStretch(1)
-        save = QPushButton("保存")
-        save.setObjectName("primaryButton")
-        restore = QPushButton("恢复默认")
-        restore.setObjectName("ghostButton")
-        btns.addWidget(save)
-        btns.addWidget(restore)
-        layout.addLayout(btns)
-        layout.addStretch(1)
-        root.addWidget(panel, stretch=1)
 
 
 class UserManagerPage(QWidget):

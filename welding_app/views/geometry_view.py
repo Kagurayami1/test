@@ -3,55 +3,159 @@ from __future__ import annotations
 import sys
 import types
 from pathlib import Path
+from typing import Any, Literal
 
 import numpy as np
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QAction, QColor
+from PySide6.QtWidgets import (
+    QColorDialog,
+    QLabel,
+    QMenu,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 sys.modules.setdefault(
     "vtkmodules.vtkRenderingMatplotlib",
     types.ModuleType("vtkmodules.vtkRenderingMatplotlib"),
 )
 
-import pyvista as pv
-from pyvistaqt import QtInteractor
-
+from welding_app.backend.vision.camera_frame_display import pixmap_from_path
+from welding_app.config import (
+    GLOBAL_CAMERA_CAPTURE_DEPTH,
+    GLOBAL_CAMERA_CAPTURE_GRAY,
+    GLOBAL_CAMERA_CAPTURE_RGB,
+)
 from welding_app.io.pcd import read_pcd
+from welding_app.io.stl_catalog import read_stl_mesh_for_display
+from welding_app.vtk_support import silence_vtk_output_window
+
+DisplayMode = Literal["point_cloud", "color", "gray", "depth"]
+
+_POINT_CLOUD_COLOR_PRESETS: tuple[tuple[str, str], ...] = (
+    ("青色", "#49b6ff"),
+    ("绿色", "#37d99e"),
+    ("橙色", "#ffb020"),
+    ("红色", "#ff6b78"),
+    ("白色", "#e8f4fc"),
+    ("黄色", "#facc15"),
+)
+
+
+def _resolve_camera_frame_path(mode: DisplayMode) -> Path | None:
+    """Return existing capture file path; gray accepts legacy .png from older builds."""
+    if mode == "color":
+        return GLOBAL_CAMERA_CAPTURE_RGB if GLOBAL_CAMERA_CAPTURE_RGB.is_file() else None
+    if mode == "gray":
+        if GLOBAL_CAMERA_CAPTURE_GRAY.is_file():
+            return GLOBAL_CAMERA_CAPTURE_GRAY
+        legacy = GLOBAL_CAMERA_CAPTURE_GRAY.with_suffix(".png")
+        return legacy if legacy.is_file() else None
+    if mode == "depth":
+        return GLOBAL_CAMERA_CAPTURE_DEPTH if GLOBAL_CAMERA_CAPTURE_DEPTH.is_file() else None
+    return None
+
+
+def _import_pyvista() -> tuple[Any, Any]:
+    silence_vtk_output_window()
+    import pyvista as pv
+    from pyvistaqt import QtInteractor
+
+    return pv, QtInteractor
 
 
 class GeometryView(QWidget):
+    """工程几何视图：首次加载点云/STL 时再初始化 PyVista（降低启动内存）。"""
+
     logMessage = Signal(str, str)
 
-    def __init__(self) -> None:
+    def __init__(self, *, context_menu_enabled: bool = True) -> None:
         super().__init__()
+        self._context_menu_enabled = bool(context_menu_enabled)
+        self._plotter_ready = False
+        self._plotter_widget: QWidget | None = None
+        self._pv: Any = None
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        self.plotter = QtInteractor(self)
-        self.plotter.set_background("#0b0f14", top="#151b22")
-        self.plotter.enable_trackball_style()
-        # 仅保留左下角朝向轴；不用 show_grid(location="outer")，避免点云外包一层刻度坐标框。
-        self.plotter.add_axes(line_width=2, labels_off=True)
-        self._add_reference_floor()
-        layout.addWidget(self.plotter)
+        self._view_stack = QStackedWidget(self)
+        layout.addWidget(self._view_stack)
 
-        self.hint = QLabel("鼠标左键旋转 / 右键或滚轮缩放 / 中键平移")
-        self.hint.setStyleSheet(
-            "background:#0d141b; color:#8fa4b7; padding:7px 10px;"
-            "border-top:1px solid #24313d;"
+        self._plotter_placeholder = QLabel("3D 视图将在首次加载点云或模型时初始化…")
+        self._plotter_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._plotter_placeholder.setStyleSheet(
+            "background:#0b0f14; color:#6f8293; font-size:13px; padding:24px;"
         )
-        layout.addWidget(self.hint)
+        self._plotter_placeholder.setMinimumSize(320, 240)
+        self._view_stack.addWidget(self._plotter_placeholder)
 
+        self._image_panel = QWidget(self)
+        image_layout = QVBoxLayout(self._image_panel)
+        image_layout.setContentsMargins(0, 0, 0, 0)
+        self._image_label = QLabel(self._image_panel)
+        self._image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._image_label.setStyleSheet("background:#0b0f14; color:#6f8293;")
+        self._image_label.setMinimumSize(320, 240)
+        image_layout.addWidget(self._image_label)
+        self._view_stack.addWidget(self._image_panel)
+
+        if self._context_menu_enabled:
+            self._image_panel.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            self._image_panel.customContextMenuRequested.connect(self._on_context_menu)
+
+        self._display_mode: DisplayMode = "point_cloud"
+        self._last_pcd_path: Path | None = None
+        self._last_stl_path: Path | None = None
+        self._use_pcd_vertex_color = True
+        self._point_cloud_solid_color = "#49b6ff"
         self._point_cloud_actor = None
         self._stl_actor = None
         self._trajectory_actor = None
         self._tcp_marker_actor = None
 
-    def _add_reference_floor(self) -> None:
-        """Optional ground hint only; no outer bounding-box grid."""
+    @property
+    def plotter(self) -> QWidget:
+        self.ensure_plotter_ready()
+        assert self._plotter_widget is not None
+        return self._plotter_widget
+
+    def ensure_plotter_ready(self) -> None:
+        if self._plotter_ready:
+            return
+
+        if self._plotter_placeholder is not None:
+            self._plotter_placeholder.setText("正在初始化 3D 引擎…")
+            QApplication.processEvents()
+
+        pv, QtInteractor = _import_pyvista()
+        self._pv = pv
+        plotter = QtInteractor(self)
+        plotter.set_background("#0b0f14", top="#151b22")
+        plotter.enable_trackball_style()
+        plotter.add_axes(line_width=2, labels_off=True)
+        self._add_reference_floor(plotter, pv)
+
+        placeholder_idx = self._view_stack.indexOf(self._plotter_placeholder)
+        self._view_stack.removeWidget(self._plotter_placeholder)
+        self._plotter_placeholder.deleteLater()
+        self._plotter_placeholder = None  # type: ignore[assignment]
+        self._view_stack.insertWidget(placeholder_idx, plotter)
+
+        if self._context_menu_enabled:
+            plotter.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            plotter.customContextMenuRequested.connect(self._on_context_menu)
+
+        self._plotter_widget = plotter
+        self._plotter_ready = True
+
+    def _add_reference_floor(self, plotter: Any, pv: Any) -> None:
         try:
-            self.plotter.add_mesh(
+            plotter.add_mesh(
                 pv.Plane(center=(0, 0, 0), direction=(0, 0, 1), i_size=2.0, j_size=2.0),
                 color="#18202a",
                 opacity=0.35,
@@ -61,14 +165,124 @@ class GeometryView(QWidget):
         except Exception:
             pass
 
+    def _context_menu_global_pos(self, pos, sender: QWidget):
+        return sender.mapToGlobal(pos)
+
+    def _on_context_menu(self, pos) -> None:
+        sender = self.sender()
+        if not isinstance(sender, QWidget):
+            sender = self._image_panel
+        menu = QMenu(self)
+        show_cloud = QAction("显示点云", self)
+        show_cloud.setCheckable(True)
+        show_cloud.setChecked(self._display_mode == "point_cloud")
+        show_cloud.triggered.connect(self._show_point_cloud_mode)
+        menu.addAction(show_cloud)
+
+        menu.addSeparator()
+        for label, mode in (
+            ("彩色图", "color"),
+            ("灰度图", "gray"),
+            ("深度图", "depth"),
+        ):
+            action = QAction(label, self)
+            action.setCheckable(True)
+            action.setChecked(self._display_mode == mode)
+            action.setEnabled(_resolve_camera_frame_path(mode) is not None)
+            action.triggered.connect(lambda _checked=False, m=mode: self._show_camera_frame(m))
+            menu.addAction(action)
+
+        menu.addSeparator()
+        color_menu = menu.addMenu("点云颜色")
+        for name, hex_color in _POINT_CLOUD_COLOR_PRESETS:
+            preset_action = QAction(name, self)
+            preset_action.triggered.connect(
+                lambda _checked=False, c=hex_color: self._apply_point_cloud_color(c)
+            )
+            color_menu.addAction(preset_action)
+        custom_action = QAction("自定义颜色…", self)
+        custom_action.triggered.connect(self._pick_point_cloud_color)
+        color_menu.addAction(custom_action)
+
+        menu.exec(self._context_menu_global_pos(pos, sender))
+
+    def _show_point_cloud_mode(self) -> None:
+        if self._last_pcd_path is None:
+            self.logMessage.emit("尚未加载点云，请先拍照或导入 PCD。", "WARN")
+            return
+        self._reload_point_cloud()
+
+    def _show_camera_frame(self, mode: DisplayMode) -> None:
+        label_map = {"color": "彩色图", "gray": "灰度图", "depth": "深度图"}
+        path = _resolve_camera_frame_path(mode)
+        if path is None:
+            self.logMessage.emit(
+                f"尚未保存{label_map.get(mode, '图像')}，请先使用「拍照并保存点云」。",
+                "WARN",
+            )
+            return
+        try:
+            self._display_camera_image(path)
+            self._display_mode = mode
+            self.logMessage.emit(f"已切换为相机{label_map.get(mode, '图像')}", "INFO")
+        except Exception as exc:
+            self.logMessage.emit(f"加载{label_map.get(mode, '图像')}失败：{exc}", "ERROR")
+
+    def _pick_point_cloud_color(self) -> None:
+        initial = QColor(self._point_cloud_solid_color)
+        color = QColorDialog.getColor(initial, self, "选择点云颜色")
+        if not color.isValid():
+            return
+        self._apply_point_cloud_color(color.name())
+
+    def _apply_point_cloud_color(self, hex_color: str) -> None:
+        self._point_cloud_solid_color = hex_color
+        self._use_pcd_vertex_color = False
+        if self._last_pcd_path is None:
+            self.logMessage.emit("点云颜色已设置，加载点云后生效。", "INFO")
+            return
+        self._reload_point_cloud()
+        self.logMessage.emit(f"点云颜色已设为 {hex_color}", "INFO")
+
+    def _reload_point_cloud(self) -> None:
+        if self._last_pcd_path is None:
+            return
+        self.load_point_cloud(self._last_pcd_path)
+
+    def _display_camera_image(self, path: Path) -> None:
+        pix = pixmap_from_path(path, target_size=self._image_label.size())
+        self._image_label.setPixmap(pix)
+        self._view_stack.setCurrentWidget(self._image_panel)
+
+    def _show_point_cloud_view(self) -> None:
+        if self._plotter_ready:
+            self._view_stack.setCurrentWidget(self.plotter)
+        else:
+            self._view_stack.setCurrentWidget(self._plotter_placeholder)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        if self._display_mode in ("color", "gray", "depth"):
+            path = _resolve_camera_frame_path(self._display_mode)
+            if path is not None and self._image_label.pixmap() is not None:
+                try:
+                    self._image_label.setPixmap(
+                        pixmap_from_path(path, target_size=self._image_label.size())
+                    )
+                except Exception:
+                    pass
+
     def load_point_cloud(self, path: str | Path) -> None:
+        self.ensure_plotter_ready()
+        assert self._pv is not None
+        self._last_pcd_path = Path(path)
         cloud = read_pcd(path)
-        poly = pv.PolyData(cloud.points)
-        if cloud.colors is not None:
+        poly = self._pv.PolyData(cloud.points)
+        if self._use_pcd_vertex_color and cloud.colors is not None:
             poly["rgb"] = cloud.colors
             kwargs = {"rgb": True}
         else:
-            kwargs = {"color": "#49b6ff"}
+            kwargs = {"color": self._point_cloud_solid_color}
 
         if self._point_cloud_actor is not None:
             self.plotter.remove_actor(self._point_cloud_actor)
@@ -79,11 +293,20 @@ class GeometryView(QWidget):
             name="point_cloud",
             **kwargs,
         )
+        self._display_mode = "point_cloud"
+        self._show_point_cloud_view()
         self.plotter.reset_camera()
         self.logMessage.emit(f"已加载点云：{Path(path).name}，点数 {len(cloud.points)}", "INFO")
 
     def load_stl(self, path: str | Path) -> None:
-        mesh = pv.read(str(path))
+        self.ensure_plotter_ready()
+        assert self._pv is not None
+        stl_path = Path(path)
+        if self._last_stl_path == stl_path.resolve() and self._stl_actor is not None:
+            self._show_point_cloud_view()
+            self.plotter.reset_camera()
+            return
+        mesh = read_stl_mesh_for_display(stl_path)
         if self._stl_actor is not None:
             self.plotter.remove_actor(self._stl_actor)
         self._stl_actor = self.plotter.add_mesh(
@@ -95,15 +318,19 @@ class GeometryView(QWidget):
             edge_color="#2f3b46",
             name="stl_model",
         )
+        self._last_stl_path = stl_path.resolve()
+        self._show_point_cloud_view()
         self.plotter.reset_camera()
-        self.logMessage.emit(f"已加载 STL：{Path(path).name}", "INFO")
+        self.logMessage.emit(f"已加载 STL：{stl_path.name}", "INFO")
 
     def show_tcp_trajectory(self, points: np.ndarray) -> None:
         if points.ndim != 2 or points.shape[1] != 3 or len(points) < 2:
             self.logMessage.emit("TCP 轨迹点不足，无法显示", "WARN")
             return
 
-        poly = pv.PolyData(points)
+        self.ensure_plotter_ready()
+        assert self._pv is not None
+        poly = self._pv.PolyData(points)
         lines = np.hstack([[len(points)], np.arange(len(points), dtype=np.int64)])
         poly.lines = lines
 
@@ -120,22 +347,34 @@ class GeometryView(QWidget):
             name="tcp_trajectory",
         )
         self._tcp_marker_actor = self.plotter.add_mesh(
-            pv.Sphere(radius=0.015, center=points[-1]),
+            self._pv.Sphere(radius=0.015, center=points[-1]),
             color="#22d3ee",
             name="tcp_marker",
         )
+        self._show_point_cloud_view()
         self.plotter.reset_camera()
         self.logMessage.emit(f"已显示 TCP 轨迹：{len(points)} 个点", "INFO")
 
     def clear_scene(self) -> None:
-        for actor in [self._point_cloud_actor, self._stl_actor, self._trajectory_actor, self._tcp_marker_actor]:
-            if actor is not None:
-                try:
-                    self.plotter.remove_actor(actor)
-                except Exception:
-                    pass
+        if self._plotter_ready:
+            for actor in [
+                self._point_cloud_actor,
+                self._stl_actor,
+                self._trajectory_actor,
+                self._tcp_marker_actor,
+            ]:
+                if actor is not None:
+                    try:
+                        self.plotter.remove_actor(actor)
+                    except Exception:
+                        pass
         self._point_cloud_actor = None
         self._stl_actor = None
         self._trajectory_actor = None
         self._tcp_marker_actor = None
+        self._last_pcd_path = None
+        self._last_stl_path = None
+        self._display_mode = "point_cloud"
+        self._image_label.clear()
+        self._show_point_cloud_view()
         self.logMessage.emit("工程几何视图已清空", "INFO")

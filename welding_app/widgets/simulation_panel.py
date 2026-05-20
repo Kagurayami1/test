@@ -17,6 +17,10 @@ from welding_app.views.geometry_view import GeometryView
 from welding_app.views.simulation_view import SimulationView
 from welding_app.view_models.system_status import SystemStatusViewModel
 
+# 焊机未接入前右下叠层展示的静态焊参（与参数设置页默认量级一致）
+_STATIC_WELD_CURRENT_A = 220
+_STATIC_WELD_VOLTAGE_V = 23.5
+
 
 class SystemStateOverlay(QFrame):
     """左上系统状态：只显示系统状态，不关心具体硬件后端实现。"""
@@ -89,7 +93,7 @@ class SystemStateOverlay(QFrame):
 
 
 class TcpTelemetryOverlay(QFrame):
-    """右下：实机 TCP（由 ``RealRobotTcpPollThread`` 推送）；焊参未接入时显示占位。"""
+    """右下：实机 TCP（由 ``RealRobotTcpPollThread`` 推送）；电流电压暂为静态展示。"""
 
     def __init__(self) -> None:
         super().__init__()
@@ -138,6 +142,11 @@ class TcpTelemetryOverlay(QFrame):
             base_col = col_block * 2
             layout.addWidget(name_label, row, base_col)
             layout.addWidget(value_label, row, base_col + 1)
+
+        self._value_labels["current"].setText(f"{_STATIC_WELD_CURRENT_A} A")
+        self._value_labels["voltage"].setText(f"{_STATIC_WELD_VOLTAGE_V:.1f} V")
+        self._value_labels["current"].setToolTip("焊机未接入，当前为演示静态值。")
+        self._value_labels["voltage"].setToolTip("焊机未接入，当前为演示静态值。")
 
     def set_real_tcp_mm_deg(
         self,
@@ -211,6 +220,8 @@ class SimulationPanel(QWidget):
         self.geometry_view = geometry_view
         self.robot_status = ""
         self.scene_status = ""
+        self._execution_page_active = True
+        self._window_active = True
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -297,10 +308,26 @@ class SimulationPanel(QWidget):
             x_mm, y_mm, z_mm, rx_rad, ry_rad, rz_rad
         )
 
+    def set_execution_page_active(self, active: bool) -> None:
+        self._execution_page_active = bool(active)
+        self._apply_viewport_rendering()
+
+    def set_window_active(self, active: bool) -> None:
+        self._window_active = bool(active)
+        self._apply_viewport_rendering()
+
+    def _apply_viewport_rendering(self) -> None:
+        on_simulation_tab = self.stack.currentIndex() == 0
+        enabled = self._execution_page_active and self._window_active and on_simulation_tab
+        self.sim_view.set_viewport_rendering_enabled(enabled)
+
     def show_simulation(self) -> None:
         self.stack.setCurrentIndex(0)
         self.simulation_view_button.setChecked(True)
+        self._apply_viewport_rendering()
 
     def show_geometry(self) -> None:
+        self.geometry_view.ensure_plotter_ready()
         self.stack.setCurrentIndex(1)
         self.geometry_view_button.setChecked(True)
+        self._apply_viewport_rendering()
