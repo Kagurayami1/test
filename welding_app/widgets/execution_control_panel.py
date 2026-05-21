@@ -209,7 +209,7 @@ class ExecutionControlPanel(QWidget):
         self.joint_mirror_check = QCheckBox("实机关节同步到仿真")
         self.joint_mirror_check.setToolTip(
             "用实机各轴角度驱动当前 MuJoCo 模型（节卡 jkrc 等支持关节读回的后端）。"
-            "建议仿真选用与实机一致的机型（如 jaka_A5）。"
+            "建议仿真选用与实机一致的机型（如 jaka_A5_rvbust）。"
         )
         self.joint_mirror_check.toggled.connect(self._on_joint_mirror_toggled)
         root.addWidget(self.joint_mirror_check)

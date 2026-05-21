@@ -15,7 +15,6 @@ sys.modules.setdefault(
     types.ModuleType("vtkmodules.vtkRenderingMatplotlib"),
 )
 
-from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from welding_app.config import ensure_runtime_dirs
@@ -28,7 +27,6 @@ def main() -> None:
     app = QApplication(sys.argv)
     app.setStyleSheet(APP_STYLE)
     window = WeldingMainWindow()
-    window.resize(1280, 760)
+    window.show_app_maximized()
     window.show()
-    QTimer.singleShot(0, window.show_app_maximized)
     sys.exit(app.exec())

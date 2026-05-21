@@ -13,6 +13,7 @@ QWidget#topNavigationBar {
 QWidget#titleRow {
     background: #050c16;
     border-bottom: 1px solid #0f263c;
+    min-height: 32px;
 }
 
 QWidget#navRow {
@@ -20,10 +21,18 @@ QWidget#navRow {
     border-bottom: 1px solid #12304a;
 }
 
+QLabel#appLogo {
+    background: transparent;
+    margin: 0 4px 0 0;
+    padding: 0;
+}
+
 QLabel#appTitle {
     color: #d9f2ff;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 700;
+    padding: 0;
+    margin: 0;
 }
 
 QLabel#topMeta {
@@ -134,6 +143,26 @@ QFrame#industrialPanel, QWidget#industrialPanel, QWidget#canvasPanel {
     background: #0a1826;
     border: 1px solid #173653;
     border-radius: 5px;
+}
+
+QWidget#taskExpandSlot {
+    background: transparent;
+    border: none;
+}
+
+QToolButton#taskListToggleBtn {
+    color: #8eb4d4;
+    background: #0d1e2e;
+    border: 1px solid #2a4d6e;
+    border-radius: 4px;
+    font-size: 10px;
+    padding: 0;
+}
+
+QToolButton#taskListToggleBtn:hover {
+    color: #35b7ff;
+    background: rgba(53, 183, 255, 0.15);
+    border-color: #35b7ff;
 }
 
 QWidget#canvasPanel {

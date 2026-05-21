@@ -91,7 +91,10 @@ def calibration_T_left_from_pair(
     return T_fk @ _se3_inv(T_rep)
 
 
-def _default_calib_path() -> Path:
+def _default_calib_path(model_key: str | None = None) -> Path:
+    key = (model_key or os.environ.get("QIYU_SIM_MODEL_KEY", "")).strip()
+    if key in ("jaka_A5_rvbust",):
+        return ASSET_ROOT / key / "tcp_calib.json"
     return ASSET_ROOT / "jaka_A5" / "tcp_calib.json"
 
 

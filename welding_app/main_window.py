@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QRect, Qt, QThreadPool, QTimer
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QIcon
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from welding_app.backend.vision.point_cloud_overlay import format_overlay_log_message
 from welding_app.config import (
+    APP_LOGO_PATH,
     APP_NAME,
     APP_VERSION,
     DEFAULT_HANDEYE_MATRIX_PATH,
@@ -46,6 +47,7 @@ from welding_app.widgets.status_monitor import StatusMonitor
 from welding_app.widgets.task_execution_page import TaskExecutionPage
 from welding_app.widgets.top_navigation_bar import TopNavigationBar
 from welding_app.widgets.user_info_dialog import UserInfoDialog
+from welding_app.widgets.icon_utils import app_logo_pixmap
 from welding_app.widgets.weld_task_panel import WeldTaskPanel
 
 
@@ -60,6 +62,9 @@ class WeldingMainWindow(QMainWindow):
         super().__init__()
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
         self.setWindowTitle(APP_NAME)
+        logo_pix = app_logo_pixmap(APP_LOGO_PATH, 32)
+        if not logo_pix.isNull():
+            self.setWindowIcon(QIcon(logo_pix))
         self.setMinimumSize(1180, 720)
         self._normal_geometry: QRect | None = None
         self._is_app_maximized = False

@@ -100,7 +100,7 @@ class SimulationView(QWidget):
             self.gl_widget.set_mirror_real_robot(self._mirror_real_robot_desired)
         if log:
             self.logMessage.emit(
-                "已开启实机关节同步到仿真（建议加载与实机一致的机械臂模型，如 jaka_A5）"
+                "已开启实机关节同步到仿真（建议加载与实机一致的机械臂模型，如 jaka_A5 / jaka_A5_rvbust）"
                 if on
                 else "已关闭实机关节同步",
                 "INFO",
@@ -112,7 +112,7 @@ class SimulationView(QWidget):
             self.logMessage.emit(
                 "已开启实机 TCP（位姿）同步到仿真：末端需为 attachment_site；"
                 "节卡姿态 R=Rz·Ry·Rx；相对 SDK 对 -X,+Y,-Z(mm) 与 -Rx,+Ry,-Rz(rad) 再乘标定。"
-                "可选 assets/jaka_A5/tcp_calib.json。"
+                "可选 assets/jaka_A5/tcp_calib.json 或 assets/jaka_A5_rvbust/tcp_calib.json。"
                 if on
                 else "已关闭实机 TCP 同步到仿真",
                 "INFO",

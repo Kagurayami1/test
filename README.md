@@ -174,12 +174,16 @@ main.py
 | `simulation_panel.py` | 仿真区域容器。组合 `SimulationView`、`GeometryView`、系统状态浮层、TCP 遥测浮层和“仿真/点云”显示切换。 | 主页面中间显示区的统一外壳，负责在机器人仿真和点云几何视图之间切换。 |
 | `execution_control_panel.py` | 右侧执行控制。包含开始、暂停、继续、停止、仿真运行、工艺参数、模型加载和复位。 | 操作员执行动作入口。 |
 | `camera_capture_worker.py` | 后台相机点云采集 Worker。调用全局相机后端保存 PCD，避免阻塞 UI。 | 相机采集和界面响应解耦。 |
+| `parameter_settings_page.py` | 参数设置页。按系统、标定、工件、焊接、安全等分类组织参数卡片。 | 替代旧版参数页，便于后续接入真实配置存储。 |
+| `workpiece_manager_page.py` | 工件管理页。扫描 `resources/stl/`，按目录分类显示 STL 工件、列表、卡片和详情预览。 | 工件资源管理入口。 |
+| `workpiece_preview_dialog.py` | 工件页内大窗口预览层，复用 `GeometryView`。 | 避免弹出原生窗口，同时减少重复 3D 视图实例。 |
+| `stl_thumbnail_worker.py` | 后台 STL 缩略图生成 Worker。 | 缩略图渲染与 UI 滚动解耦，避免卡顿。 |
 | `bottom_monitor_panel.py` | 底部监控区域。包含运行日志、报警信息、IO 状态明细和 IO 状态灯。 | 运行过程反馈和设备状态观察入口。 |
 | `log_panel.py` | 日志文本控件，按时间和级别追加日志。 | 所有模块输出运行信息的统一 UI 控件。 |
+| `icon_utils.py` | SVG 主题色渲染、标题栏 Logo 缩放加载。 | 统一解决深色主题下 SVG 原始颜色不可见的问题。 |
 | `user_info_dialog.py` | 当前用户信息弹窗，无原生标题栏，包含用户字段和操作按钮。 | 用户信息从主窗口解耦后的独立组件。 |
 | `status_monitor.py` | 状态监控组件，显示机器人、控制器、TCP、程序、报警等状态。 | 当前未作为主视觉重点，可作为后续状态面板复用。 |
 | `parameter_panel.py` | 旧版/备用参数页组件，包含项目、工艺、运动控制等 tab。 | 仍可复用其中的参数控件思路。 |
-| `task_tree.py` | 树形焊接任务示例组件。 | 旧版任务树，当前主界面使用 `WeldTaskPanel`。 |
 
 ## `welding_app/views/` 视图层
 
@@ -197,6 +201,7 @@ main.py
 | --- | --- |
 | `math_utils.py` | 齐次矩阵、外旋 XYZ 欧拉角、点集变换 |
 | `handeye.py` | 读取 `EHMatrix.txt`（16 数）或 `HANDEYE` 配置块 |
+| `camera_frame_display.py` | 将 VSensor 保存的 RGB/灰度/深度图读取为 Qt 可显示图像 |
 | `point_cloud_alignment.py` | `camera_points_to_robot_base`、`camera_points_to_mujoco_sim` |
 | `overlay_config.py` | `assets/calibration/point_cloud_overlay.json` 读写 |
 | `point_cloud_overlay.py` | **`transform_capture_to_mujoco_sim`**：UI 一站式入口 |
@@ -220,6 +225,7 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 | --- | --- | --- |
 | `io/__init__.py` | Python 包标识。 | 让 io 可被导入。 |
 | `io/pcd.py` | PCD 点云解析。支持 ascii/binary，读取 xyz/rgb，并对超大点云抽样。 | 工件点云导入的基础能力。 |
+| `io/stl_catalog.py` | STL 工件目录扫描、分类树构建、缩略图缓存路径和离屏渲染。 | 工件管理页的数据入口，UI 不直接遍历文件系统细节。 |
 
 ## `welding_app/backend/simulation/` 仿真核心
 
@@ -235,9 +241,6 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 | `scene_floor.py` | 与 `scene_floor_runtime.py` 类似的地面注入工具。 | 可作为离线处理或历史兼容脚本。 |
 | `dependency_manager.py` | 依赖检测和安装辅助。 | demo 独立运行时的环境自检工具。 |
 | `demo_controller.py` | 自动演示流程控制。 | 演示机器人切换、轨迹、障碍物、规划等流程。 |
-| `auto_demo.py` | 自动演示窗口和脚本。 | 展示功能流程用。 |
-| `complete_demo_recorder.py` | 完整演示录制辅助。 | 生成演示素材用。 |
-| `record_high_quality_demo.py` | 高质量录屏/音视频合成辅助。 | 宣传或交付演示素材用。 |
 
 ## `moveit_gui/` 独立规划工作台
 
@@ -259,6 +262,12 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 | 文件 | 作用 | 意义 |
 | --- | --- | --- |
 | `resources/styles/dark_industrial.qss` | 全局 QSS。定义主窗口、导航、按钮、表格、浮层、底部监控、弹窗等视觉样式。 | UI 视觉统一入口。新增控件优先通过 objectName 在这里加样式。 |
+| `resources/icons/` | SVG/PNG 图标资源。 | 顶部导航、窗口控制、执行按钮和标题栏 Logo 的素材目录。 |
+| `resources/stl/` | 工件 STL 示例库。 | 工件管理页默认扫描目录，可按子目录组织分类。 |
+
+## `welding_app/vtk_support.py`
+
+集中处理 VTK/PyVista 输出窗口静默配置，避免 VTK 在工控界面中弹出原生错误窗口。
 
 ## `assets/` 机器人模型资源
 

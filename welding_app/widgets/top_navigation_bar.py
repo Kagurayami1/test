@@ -6,8 +6,8 @@ from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QMouseEvent
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from welding_app.config import APP_NAME, APP_VERSION, DEFAULT_USER, PROJECT_ROOT
-from welding_app.widgets.icon_utils import themed_svg_icon
+from welding_app.config import APP_LOGO_PATH, APP_NAME, APP_VERSION, DEFAULT_USER, PROJECT_ROOT
+from welding_app.widgets.icon_utils import app_logo_pixmap, themed_svg_icon
 
 
 class TopNavigationBar(QWidget):
@@ -15,6 +15,7 @@ class TopNavigationBar(QWidget):
     CONTROL_ICON_SIZE = QSize(16, 16)
     NAV_ICON_SIZE = QSize(16, 16)
     USER_ICON_SIZE = QSize(14, 14)
+    APP_LOGO_HEIGHT = 28
 
     pageChanged = Signal(str)
     userInfoRequested = Signal()
@@ -67,11 +68,25 @@ class TopNavigationBar(QWidget):
         title_row = QWidget()
         title_row.setObjectName("titleRow")
         title_layout = QHBoxLayout(title_row)
-        title_layout.setContentsMargins(10, 3, 10, 2)
+        title_layout.setContentsMargins(10, 2, 10, 2)
         title_layout.setSpacing(10)
+
+        logo_pix = app_logo_pixmap(APP_LOGO_PATH, self.APP_LOGO_HEIGHT)
+        if not logo_pix.isNull():
+            self._logo_label = QLabel()
+            self._logo_label.setObjectName("appLogo")
+            self._logo_label.setPixmap(logo_pix)
+            self._logo_label.setFixedSize(logo_pix.size())
+            self._logo_label.setToolTip(self.app_name)
+            title_layout.addWidget(
+                self._logo_label,
+                0,
+                Qt.AlignmentFlag.AlignVCenter,
+            )
+
         title = QLabel(self.app_name)
         title.setObjectName("appTitle")
-        title_layout.addWidget(title)
+        title_layout.addWidget(title, 0, Qt.AlignmentFlag.AlignVCenter)
         title_layout.addStretch(1)
         self.user_button = QPushButton()
         self.user_button.setObjectName("topUserButton")

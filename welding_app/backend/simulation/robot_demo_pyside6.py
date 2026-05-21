@@ -4,6 +4,7 @@ MuJoCo Robot Simulation with PySide6 GUI
 将 MuJoCo 仿真嵌入 PySide6 界面的实现
 """
 
+import os
 import sys
 import time
 import math
@@ -2075,6 +2076,7 @@ class MainWindow(QMainWindow):
                 self.gl_widget.switch_model(xml_path, model_config, model_key)
                 
             self.current_model_key = model_key
+            os.environ["QIYU_SIM_MODEL_KEY"] = model_key
             print(f"Model loaded successfully: {model_key}")
             
             # 初始化碰撞管理器（机械臂模型；与仿真共用带地板的 XML）

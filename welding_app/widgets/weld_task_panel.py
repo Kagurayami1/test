@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -77,6 +78,7 @@ class WeldTaskTableHorizontalHeader(QHeaderView):
 
 class WeldTaskPanel(QWidget):
     taskSelected = Signal(str)
+    collapseRequested = Signal()
     PROCESS_OPTIONS = ["WPS-001", "WPS-002", "WPS-003", "WPS-004", "WPS-005"]
 
     STATUS_COLORS = {
@@ -94,15 +96,28 @@ class WeldTaskPanel(QWidget):
         root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(10)
 
-        header = QVBoxLayout()
-        header.setSpacing(3)
+        header_row = QHBoxLayout()
+        header_row.setSpacing(8)
+        title_col = QVBoxLayout()
+        title_col.setSpacing(3)
         title = QLabel("焊缝任务列表")
         title.setObjectName("sectionTitle")
         workpiece = QLabel("当前工件：WELD-CELL-09")
         workpiece.setObjectName("sectionSubTitle")
-        header.addWidget(title)
-        header.addWidget(workpiece)
-        root.addLayout(header)
+        title_col.addWidget(title)
+        title_col.addWidget(workpiece)
+        header_row.addLayout(title_col, 1)
+
+        self._collapse_btn = QToolButton()
+        self._collapse_btn.setObjectName("taskListToggleBtn")
+        self._collapse_btn.setText("◀")
+        self._collapse_btn.setToolTip("收起任务列表")
+        self._collapse_btn.setFixedSize(22, 22)
+        self._collapse_btn.setAutoRaise(True)
+        self._collapse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._collapse_btn.clicked.connect(self.collapseRequested.emit)
+        header_row.addWidget(self._collapse_btn, 0, Qt.AlignmentFlag.AlignTop)
+        root.addLayout(header_row)
 
         self.table = QTableWidget(0, 4)
         self.table.setObjectName("weldTaskTable")

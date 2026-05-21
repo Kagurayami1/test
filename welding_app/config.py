@@ -80,10 +80,12 @@ SIMULATION_POINT_CLOUD_DEFAULT_RGB = _parse_rgb_255(
 SIMULATION_POINT_CLOUD_DEFAULT_RGB_01 = tuple(c / 255.0 for c in SIMULATION_POINT_CLOUD_DEFAULT_RGB)
 
 APP_NAME = "邦普工业自动化焊接执行软件"
+# 标题栏/窗口图标：已由 scripts/prepare_app_logo.py 从 logo3.png 预裁切导出
+APP_LOGO_PATH = PROJECT_ROOT / "resources" / "icons" / "logo_app.png"
 APP_VERSION = "V1.0.0"
 DEFAULT_USER = "admin"
 # 与实机（节卡 JAKA A5）及启动时自动加载的 MuJoCo 模型一致
-DEFAULT_SIM_MODEL_KEY = "jaka_A5"
+DEFAULT_SIM_MODEL_KEY = "jaka_A5_rvbust"
 
 # 真实硬件后端；可用环境变量覆盖，便于替换机器人或相机厂家实现。
 DEFAULT_HARDWARE_ROBOT_BACKEND = os.environ.get("QIYU_ROBOT_BACKEND", "rceshi_jaka")

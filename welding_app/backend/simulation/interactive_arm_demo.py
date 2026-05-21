@@ -1185,6 +1185,13 @@ AVAILABLE_MODELS = {
         "description": "JAKA A5 6-axis robot from URDF/STL assets",
         "position_actuators": True,
     },
+    "jaka_A5_rvbust": {
+        "name": "JAKA A5 (Rvbust Link_6)",
+        "xml_file": "jaka_A5_rvbust/scene.xml",
+        "joints": 6,
+        "description": "Same as jaka_A5; only assets/Link_6.stl from Rvbust",
+        "position_actuators": True,
+    },
 }
 
 
@@ -1198,8 +1205,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     parser.add_argument(
         "--model",
         choices=list(AVAILABLE_MODELS.keys()),
-        default="jaka_A5",
-        help=f"Select model to load (default jaka_A5): {', '.join(AVAILABLE_MODELS.keys())}",
+        default="jaka_A5_rvbust",
+        help=f"Select model to load (default jaka_A5_rvbust): {', '.join(AVAILABLE_MODELS.keys())}",
     )
     return parser.parse_args(argv)
 
