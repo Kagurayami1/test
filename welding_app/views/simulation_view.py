@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QLabel, QStackedLayout, QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from welding_app.config import ASSET_ROOT
 
@@ -20,29 +20,39 @@ class SimulationView(QWidget):
         super().__init__()
         self.asset_root = ASSET_ROOT
         self.current_model_key: str | None = None
-        self.gl_widget = None
         self._mirror_real_robot_desired = False
         self._mirror_tcp_desired = False
 
-        self._layout = QStackedLayout(self)
-        self.placeholder = QLabel("3D机器人焊接仿真视图")
-        self.placeholder.setObjectName("simulationPlaceholder")
-        self.placeholder.setStyleSheet(
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        # 启动即嵌入 GL（勿等 load_model 再 addWidget，否则 Windows 会闪出第二个全屏原生窗）
+        from welding_app.backend.simulation.robot_demo_pyside6 import MuJoCoGLWidget
+
+        self.gl_widget = MuJoCoGLWidget(self)
+        self.gl_widget.setMinimumSize(640, 420)
+        layout.addWidget(self.gl_widget)
+
+        self._boot_overlay = QLabel("3D机器人焊接仿真视图", self.gl_widget)
+        self._boot_overlay.setObjectName("simulationPlaceholder")
+        self._boot_overlay.setStyleSheet(
             "background:#070b10; color:#6f8293; font-size:24px; font-weight:700;"
             "border:1px solid #263746;"
         )
-        self.placeholder.setMinimumSize(640, 420)
-        self.placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._layout.addWidget(self.placeholder)
+        self._boot_overlay.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._boot_overlay.setMinimumSize(640, 420)
+        self._sync_boot_overlay_geometry()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        self._sync_boot_overlay_geometry()
+        super().resizeEvent(event)
+
+    def _sync_boot_overlay_geometry(self) -> None:
+        if hasattr(self, "_boot_overlay") and self._boot_overlay.isVisible():
+            self._boot_overlay.setGeometry(self.gl_widget.rect())
 
     def _ensure_gl_widget(self):
-        if self.gl_widget is not None:
-            return self.gl_widget
-        from welding_app.backend.simulation.robot_demo_pyside6 import MuJoCoGLWidget
-
-        self.gl_widget = MuJoCoGLWidget()
-        self.gl_widget.setMinimumSize(640, 420)
-        self._layout.addWidget(self.gl_widget)
         return self.gl_widget
 
     def load_model(self, model_key: str) -> None:
@@ -64,7 +74,7 @@ class SimulationView(QWidget):
             else:
                 gl_widget.switch_model(xml_path, config, model_key)
             self.current_model_key = model_key
-            self._layout.setCurrentWidget(gl_widget)
+            self._boot_overlay.hide()
             gl_widget.setFocus()
             gl_widget.set_mirror_real_robot(self._mirror_real_robot_desired)
             self.modelLoaded.emit(model_key)

@@ -68,6 +68,7 @@ class WeldingMainWindow(QMainWindow):
         self.setMinimumSize(1180, 720)
         self._normal_geometry: QRect | None = None
         self._is_app_maximized = False
+        self._startup_robot_scheduled = False
 
         self.top_nav = TopNavigationBar(version=APP_VERSION)
         self.task_panel = WeldTaskPanel()
@@ -102,8 +103,7 @@ class WeldingMainWindow(QMainWindow):
         self.statusBar().showMessage("系统就绪")
         self.log_panel.append_log(f"{APP_NAME}启动完成")
         self.log_panel.append_log("正在接入默认 JAKA A5 机器人仿真模型")
-        QTimer.singleShot(300, self._load_default_robot)
-        self.hardware_controller.start()
+        QTimer.singleShot(800, self.hardware_controller.start)
 
     def _build_layout(self) -> None:
         root = QWidget()
@@ -306,6 +306,8 @@ class WeldingMainWindow(QMainWindow):
         self.pages.setCurrentWidget(page)
         self.simulation_panel.set_execution_page_active(page_key == "execution")
         self.top_nav.set_active_page(page_key)
+        if page_key == "workpiece" and isinstance(page, WorkpieceManagerPage):
+            QTimer.singleShot(0, page.on_page_activated)
         page_name = {
             "execution": "任务执行",
             "workpiece": "工件管理",
@@ -322,6 +324,17 @@ class WeldingMainWindow(QMainWindow):
     def is_app_maximized(self) -> bool:
         return self._is_app_maximized
 
+    def prepare_first_show(self) -> None:
+        """首次 show() 前设置全屏几何，避免先出现小窗再放大（双窗闪一下）。"""
+        self._set_app_maximized(True, reset_window_state=False)
+
+    def showEvent(self, event: QEvent) -> None:  # noqa: N802
+        super().showEvent(event)
+        if not self._startup_robot_scheduled:
+            self._startup_robot_scheduled = True
+            # 主窗完成首帧后再加载 MuJoCo，避免与 show() 争抢合成出「第二个全屏窗」
+            QTimer.singleShot(50, self._load_default_robot)
+
     def show_app_maximized(self) -> None:
         self._set_app_maximized(True)
 
@@ -333,14 +346,17 @@ class WeldingMainWindow(QMainWindow):
     def _toggle_maximized(self) -> None:
         self._set_app_maximized(not self._is_app_maximized)
 
-    def _set_app_maximized(self, maximized: bool) -> None:
+    def _set_app_maximized(self, maximized: bool, *, reset_window_state: bool = True) -> None:
         if self._is_app_maximized and not maximized:
             self.setGeometry(self._normal_window_geometry())
         elif not self._is_app_maximized and maximized:
-            self._normal_geometry = self.geometry()
+            if self._normal_geometry is None:
+                self._normal_geometry = self._normal_window_geometry()
             self.setGeometry(self._maximized_window_geometry())
 
-        self.setWindowState(Qt.WindowState.WindowNoState)
+        # 首次 show 前勿 reset WindowState，否则 Windows 会先弹出默认尺寸再关闭重绘
+        if reset_window_state and self.isVisible():
+            self.setWindowState(Qt.WindowState.WindowNoState)
         self._is_app_maximized = maximized
         self.top_nav.set_maximized(maximized)
 
@@ -477,8 +493,6 @@ class WeldingMainWindow(QMainWindow):
         self.simulation_panel.set_robot_loaded(model_key)
         self.status_monitor.set_robot(model_key)
         self.statusBar().showMessage("系统就绪")
-        if not self.geometry_view._plotter_ready:
-            QTimer.singleShot(200, self.geometry_view.ensure_plotter_ready)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         self.hardware_controller.shutdown()

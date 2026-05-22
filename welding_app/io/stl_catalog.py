@@ -15,6 +15,7 @@ class StlCatalogEntry:
     subcategory: str
     size_bytes: int
     modified_ts: float
+    kind: str = "stl"  # stl | pcd
 
     @property
     def size_label(self) -> str:
@@ -36,6 +37,10 @@ class StlCatalogEntry:
         if self.subcategory:
             return f"{self.category} / {self.subcategory}"
         return self.category
+
+    @property
+    def format_label(self) -> str:
+        return "点云 PCD" if self.kind == "pcd" else "STL"
 
     def thumb_cache_path(self, cache_root: Path) -> Path:
         digest = hashlib.sha1(str(self.path.resolve()).encode("utf-8")).hexdigest()[:16]
@@ -65,12 +70,9 @@ def _path_categories(stl_root: Path, file_path: Path) -> tuple[str, str]:
     return parts[0], "/".join(parts[1:])
 
 
-def scan_stl_directory(stl_root: Path) -> list[StlCatalogEntry]:
-    stl_root = Path(stl_root)
-    if not stl_root.is_dir():
-        return []
+def _scan_glob(stl_root: Path, pattern: str, *, kind: str) -> list[StlCatalogEntry]:
     entries: list[StlCatalogEntry] = []
-    for path in sorted(stl_root.rglob("*.stl")):
+    for path in sorted(stl_root.rglob(pattern)):
         if not path.is_file():
             continue
         stat = path.stat()
@@ -83,8 +85,19 @@ def scan_stl_directory(stl_root: Path) -> list[StlCatalogEntry]:
                 subcategory=subcategory,
                 size_bytes=int(stat.st_size),
                 modified_ts=float(stat.st_mtime),
+                kind=kind,
             )
         )
+    return entries
+
+
+def scan_stl_directory(stl_root: Path) -> list[StlCatalogEntry]:
+    stl_root = Path(stl_root)
+    if not stl_root.is_dir():
+        return []
+    entries: list[StlCatalogEntry] = []
+    entries.extend(_scan_glob(stl_root, "*.stl", kind="stl"))
+    entries.extend(_scan_glob(stl_root, "*.pcd", kind="pcd"))
     entries.sort(key=lambda item: item.modified_ts, reverse=True)
     return entries
 
@@ -116,14 +129,15 @@ def catalog_directory_signature(stl_root: Path) -> tuple[int, float]:
         return (0, 0.0)
     count = 0
     max_mtime = 0.0
-    for path in stl_root.rglob("*.stl"):
-        if not path.is_file():
-            continue
-        count += 1
-        try:
-            max_mtime = max(max_mtime, float(path.stat().st_mtime))
-        except OSError:
-            continue
+    for pattern in ("*.stl", "*.pcd"):
+        for path in stl_root.rglob(pattern):
+            if not path.is_file():
+                continue
+            count += 1
+            try:
+                max_mtime = max(max_mtime, float(path.stat().st_mtime))
+            except OSError:
+                continue
     return (count, max_mtime)
 
 
@@ -186,8 +200,7 @@ def render_stl_thumbnail(stl_path: Path, output_path: Path, *, width: int = 320,
             mesh,
             color="#8fa8bc",
             smooth_shading=True,
-            show_edges=True,
-            edge_color="#2f3b46",
+            show_edges=False,
             opacity=0.95,
         )
         plotter.view_isometric()

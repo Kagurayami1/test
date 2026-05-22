@@ -4,8 +4,16 @@ from welding_app.config import PROJECT_ROOT
 
 
 def load_app_style() -> str:
-    qss_path = PROJECT_ROOT / "resources" / "styles" / "dark_industrial.qss"
-    return qss_path.read_text(encoding="utf-8")
+    style_dir = PROJECT_ROOT / "resources" / "styles"
+    parts: list[str] = []
+    scrollbars = style_dir / "scrollbars.qss"
+    if scrollbars.is_file():
+        parts.append(scrollbars.read_text(encoding="utf-8"))
+    parts.append((style_dir / "dark_industrial.qss").read_text(encoding="utf-8"))
+    return "\n\n".join(parts)
 
 
-APP_STYLE = load_app_style()
+def apply_app_style(app) -> None:
+    """Fusion + global QSS（Windows 下滚动条样式更一致）。"""
+    app.setStyle("Fusion")
+    app.setStyleSheet(load_app_style())

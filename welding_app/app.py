@@ -15,18 +15,28 @@ sys.modules.setdefault(
     types.ModuleType("vtkmodules.vtkRenderingMatplotlib"),
 )
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QSurfaceFormat
 from PySide6.QtWidgets import QApplication
 
 from welding_app.config import ensure_runtime_dirs
 from welding_app.main_window import WeldingMainWindow
-from welding_app.styles import APP_STYLE
+from welding_app.styles import apply_app_style
 
 
 def main() -> None:
     ensure_runtime_dirs()
+    # 与仿真 GL 一致，减少 Windows 上 OpenGL 表面重建导致的闪窗
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_UseDesktopOpenGL, True)
+    fmt = QSurfaceFormat()
+    fmt.setDepthBufferSize(24)
+    fmt.setStencilBufferSize(8)
+    QSurfaceFormat.setDefaultFormat(fmt)
+
     app = QApplication(sys.argv)
-    app.setStyleSheet(APP_STYLE)
+    apply_app_style(app)
+
     window = WeldingMainWindow()
-    window.show_app_maximized()
+    window.prepare_first_show()
     window.show()
     sys.exit(app.exec())

@@ -117,6 +117,8 @@ class GeometryView(QWidget):
         self._stl_actor = None
         self._trajectory_actor = None
         self._tcp_marker_actor = None
+        self._highlight_line_actor = None
+        self._all_weld_actors: list = []
 
     @property
     def plotter(self) -> QWidget:
@@ -272,11 +274,11 @@ class GeometryView(QWidget):
                 except Exception:
                     pass
 
-    def load_point_cloud(self, path: str | Path) -> None:
+    def load_point_cloud(self, path: str | Path, *, max_points: int = 600_000) -> None:
         self.ensure_plotter_ready()
         assert self._pv is not None
         self._last_pcd_path = Path(path)
-        cloud = read_pcd(path)
+        cloud = read_pcd(path, max_points=max_points)
         poly = self._pv.PolyData(cloud.points)
         if self._use_pcd_vertex_color and cloud.colors is not None:
             poly["rgb"] = cloud.colors
@@ -306,6 +308,7 @@ class GeometryView(QWidget):
             self._show_point_cloud_view()
             self.plotter.reset_camera()
             return
+        self.clear_highlight_line()
         mesh = read_stl_mesh_for_display(stl_path)
         if self._stl_actor is not None:
             self.plotter.remove_actor(self._stl_actor)
@@ -314,14 +317,108 @@ class GeometryView(QWidget):
             color="#9ca3af",
             opacity=0.72,
             smooth_shading=True,
-            show_edges=True,
-            edge_color="#2f3b46",
+            show_edges=False,
             name="stl_model",
         )
         self._last_stl_path = stl_path.resolve()
         self._show_point_cloud_view()
         self.plotter.reset_camera()
         self.logMessage.emit(f"已加载 STL：{stl_path.name}", "INFO")
+
+    def clear_all_weld_overlays(self) -> None:
+        if not self._plotter_ready:
+            self._all_weld_actors.clear()
+            return
+        for actor in self._all_weld_actors:
+            try:
+                self.plotter.remove_actor(actor)
+            except Exception:
+                pass
+        self._all_weld_actors.clear()
+
+    def highlight_welds(
+        self,
+        polylines: list[np.ndarray],
+        *,
+        color: str = "#ffcc00",
+        line_width: int = 10,
+    ) -> None:
+        """同时显示多条焊缝折线（用于核对与点云是否对齐）。"""
+        if not polylines:
+            return
+        self.ensure_plotter_ready()
+        assert self._pv is not None
+        self.clear_highlight_line()
+        self.clear_all_weld_overlays()
+        for index, pts in enumerate(polylines):
+            pts = np.asarray(pts, dtype=np.float64)
+            if pts.shape[0] < 2:
+                continue
+            poly = self._pv.PolyData(pts)
+            if pts.shape[0] == 2:
+                poly.lines = np.array([2, 0, 1], dtype=np.int64)
+            else:
+                line_cells = np.hstack([[pts.shape[0]], np.arange(pts.shape[0], dtype=np.int64)])
+                poly.lines = line_cells
+            actor = self.plotter.add_mesh(
+                poly,
+                color=color,
+                line_width=line_width,
+                render_lines_as_tubes=True,
+                name=f"weld_overlay_{index}",
+            )
+            self._all_weld_actors.append(actor)
+        self._show_point_cloud_view()
+        self.plotter.render()
+        self.logMessage.emit(f"已显示 {len(self._all_weld_actors)} 条焊缝", "INFO")
+
+    def highlight_polyline(
+        self,
+        points: np.ndarray,
+        *,
+        color: str = "#ff4d6d",
+        line_width: int = 10,
+        name: str = "highlight_line",
+        focus_camera: bool = False,
+    ) -> None:
+        """高亮一条 3D 折线（焊缝，数据来自 .welds.json）。"""
+        pts = np.asarray(points, dtype=np.float64)
+        if pts.ndim != 2 or pts.shape[1] != 3 or pts.shape[0] < 2:
+            self.logMessage.emit("高亮折线至少需要 2 个三维点", "WARN")
+            return
+
+        self.ensure_plotter_ready()
+        assert self._pv is not None
+        self.clear_all_weld_overlays()
+        self.clear_highlight_line()
+
+        poly = self._pv.PolyData(pts)
+        if pts.shape[0] == 2:
+            poly.lines = np.array([2, 0, 1], dtype=np.int64)
+        else:
+            line_cells = np.hstack([[pts.shape[0]], np.arange(pts.shape[0], dtype=np.int64)])
+            poly.lines = line_cells
+
+        self._highlight_line_actor = self.plotter.add_mesh(
+            poly,
+            color=color,
+            line_width=line_width,
+            render_lines_as_tubes=True,
+            name=name,
+        )
+        self._show_point_cloud_view()
+        if focus_camera:
+            self.plotter.reset_camera()
+        self.plotter.render()
+        self.logMessage.emit(f"已高亮折线：{pts.shape[0]} 个点", "INFO")
+
+    def clear_highlight_line(self) -> None:
+        if self._plotter_ready and self._highlight_line_actor is not None:
+            try:
+                self.plotter.remove_actor(self._highlight_line_actor)
+            except Exception:
+                pass
+        self._highlight_line_actor = None
 
     def show_tcp_trajectory(self, points: np.ndarray) -> None:
         if points.ndim != 2 or points.shape[1] != 3 or len(points) < 2:
@@ -362,6 +459,7 @@ class GeometryView(QWidget):
                 self._stl_actor,
                 self._trajectory_actor,
                 self._tcp_marker_actor,
+                self._highlight_line_actor,
             ]:
                 if actor is not None:
                     try:
@@ -372,6 +470,8 @@ class GeometryView(QWidget):
         self._stl_actor = None
         self._trajectory_actor = None
         self._tcp_marker_actor = None
+        self._highlight_line_actor = None
+        self.clear_all_weld_overlays()
         self._last_pcd_path = None
         self._last_stl_path = None
         self._display_mode = "point_cloud"

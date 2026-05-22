@@ -28,6 +28,7 @@ from welding_app.io.stl_catalog import (
     is_thumbnail_cache_valid,
     scan_stl_directory,
 )
+from welding_app.io.workpiece_geometry import load_workpiece_geometry
 from welding_app.views.geometry_view import GeometryView
 from welding_app.widgets.stl_thumbnail_worker import StlThumbnailRunnable, StlThumbnailSignals
 from welding_app.widgets.workpiece_preview_dialog import WorkpiecePreviewOverlay
@@ -81,7 +82,7 @@ class WorkpieceCard(QFrame):
         title.setWordWrap(True)
         layout.addWidget(title)
 
-        meta = QLabel(f"{entry.category_label} · {entry.size_label}")
+        meta = QLabel(f"{entry.format_label} · {entry.category_label} · {entry.size_label}")
         meta.setObjectName("workpieceCardMeta")
         layout.addWidget(meta)
 
@@ -136,6 +137,10 @@ class WorkpieceManagerPage(QWidget):
         self._thumb_signals.failed.connect(self._on_thumbnail_failed)
         self._thumb_pool = QThreadPool(self)
         self._thumb_pool.setMaxThreadCount(1)
+        self._catalog_activated = False
+        self._preview_gen = 0
+        self._grid_host: QWidget | None = None
+        self._THUMB_JOBS_PER_REFRESH = 8
 
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -160,7 +165,13 @@ class WorkpieceManagerPage(QWidget):
         self._preview_overlay = WorkpiecePreviewOverlay(self)
         self._preview_overlay.hide()
 
-        self.refresh_catalog()
+    def on_page_activated(self) -> None:
+        """首次进入工件页时再扫描目录，避免拖慢启动与其它页切换。"""
+        if not self._catalog_activated:
+            self._catalog_activated = True
+            QTimer.singleShot(0, self.refresh_catalog)
+            return
+        self._maybe_refresh_catalog()
 
     def _build_sidebar(self) -> QFrame:
         sidebar = QFrame()
@@ -249,6 +260,7 @@ class WorkpieceManagerPage(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         host = QWidget()
+        self._grid_host = host
         self._grid = QGridLayout(host)
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setHorizontalSpacing(14)
@@ -319,20 +331,6 @@ class WorkpieceManagerPage(QWidget):
         preview_btn.clicked.connect(self._open_preview_dialog)
         layout.addWidget(preview_btn)
         return panel
-
-    def showEvent(self, event) -> None:  # noqa: N802
-        super().showEvent(event)
-        self._maybe_refresh_catalog()
-        if not self._detail_geometry_view._plotter_ready:
-            QTimer.singleShot(80, self._prewarm_detail_geometry_view)
-
-    def _prewarm_detail_geometry_view(self) -> None:
-        if self._detail_geometry_view._plotter_ready:
-            return
-        placeholder = self._detail_geometry_view._plotter_placeholder
-        if placeholder is not None:
-            placeholder.setText("正在初始化 3D 引擎…")
-        self._detail_geometry_view.ensure_plotter_ready()
 
     def resizeEvent(self, event) -> None:  # noqa: N802
         super().resizeEvent(event)
@@ -481,6 +479,16 @@ class WorkpieceManagerPage(QWidget):
             self._select_entry(entry, from_list=True)
 
     def _rebuild_grid(self, entries: list[StlCatalogEntry]) -> None:
+        if self._grid_host is not None:
+            self._grid_host.setUpdatesEnabled(False)
+        try:
+            self._rebuild_grid_impl(entries)
+        finally:
+            if self._grid_host is not None:
+                self._grid_host.setUpdatesEnabled(True)
+                self._grid_host.update()
+
+    def _rebuild_grid_impl(self, entries: list[StlCatalogEntry]) -> None:
         while self._grid.count():
             item = self._grid.takeAt(0)
             widget = item.widget()
@@ -490,7 +498,7 @@ class WorkpieceManagerPage(QWidget):
         self._card_by_path.clear()
 
         if not entries:
-            empty = QLabel(f"暂无 STL 工件\n请将 .stl 放入：\n{WORKPIECE_STL_DIR}")
+            empty = QLabel(f"暂无工件\n请将 .stl 或 .pcd 放入：\n{WORKPIECE_STL_DIR}")
             empty.setObjectName("workpieceEmptyLabel")
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
             empty.setWordWrap(True)
@@ -512,22 +520,30 @@ class WorkpieceManagerPage(QWidget):
         self._enqueue_thumbnail_jobs(entries)
 
     def _pixmap_from_thumb_cache(self, entry: StlCatalogEntry) -> QPixmap:
+        if entry.kind == "pcd":
+            return _placeholder_thumbnail(220, 130, "PCD")
         if is_thumbnail_cache_valid(entry, WORKPIECE_STL_THUMB_CACHE):
             cache_path = entry.thumb_cache_path(WORKPIECE_STL_THUMB_CACHE)
             pix = QPixmap(str(cache_path))
             if not pix.isNull():
                 return pix
-        return _placeholder_thumbnail(220, 130, entry.name[:8])
+        return _placeholder_thumbnail(220, 130, entry.name[:10])
 
     def _enqueue_thumbnail_jobs(self, entries: list[StlCatalogEntry]) -> None:
         epoch = self._thumb_epoch
+        scheduled = 0
         for entry in entries:
+            if scheduled >= self._THUMB_JOBS_PER_REFRESH:
+                break
+            if entry.kind == "pcd":
+                continue
             if is_thumbnail_cache_valid(entry, WORKPIECE_STL_THUMB_CACHE):
                 continue
             path_key = str(entry.path)
             if path_key in self._pending_thumb_paths:
                 continue
             self._pending_thumb_paths.add(path_key)
+            scheduled += 1
             self._thumb_pool.start(
                 StlThumbnailRunnable(
                     self._thumb_signals,
@@ -581,15 +597,24 @@ class WorkpieceManagerPage(QWidget):
         self._detail_title.setText(entry.name)
         self._info_name.setText(f"工件名称：{entry.name}")
         self._info_path.setText(f"文件路径：{entry.path}")
-        self._info_size.setText(f"分类：{entry.category_label} · {entry.size_label}")
+        self._info_size.setText(f"格式：{entry.format_label} · {entry.category_label} · {entry.size_label}")
         self._info_time.setText(f"修改时间：{entry.modified_label}")
         self._load_detail_preview(entry)
 
     def _load_detail_preview(self, entry: StlCatalogEntry) -> None:
-        try:
-            self._detail_geometry_view.load_stl(entry.path)
-        except Exception as exc:
-            self._detail_geometry_view.logMessage.emit(f"加载 STL 失败：{exc}", "ERROR")
+        self._preview_gen += 1
+        generation = self._preview_gen
+        self._detail_geometry_view.clear_highlight_line()
+
+        def _run() -> None:
+            if generation != self._preview_gen:
+                return
+            try:
+                load_workpiece_geometry(self._detail_geometry_view, entry)
+            except Exception as exc:
+                self._detail_geometry_view.logMessage.emit(f"加载工件失败：{exc}", "ERROR")
+
+        QTimer.singleShot(0, _run)
 
     def _open_preview_dialog(self) -> None:
         if self._selected is None:

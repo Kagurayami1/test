@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -12,7 +12,9 @@ from PySide6.QtWidgets import (
 )
 
 from welding_app.io.stl_catalog import StlCatalogEntry
+from welding_app.io.workpiece_geometry import load_workpiece_geometry
 from welding_app.views.geometry_view import GeometryView
+from welding_app.widgets.workpiece_weld_panel import WorkpieceWeldHighlightBar
 
 
 class WorkpiecePreviewOverlay(QFrame):
@@ -57,6 +59,9 @@ class WorkpiecePreviewOverlay(QFrame):
         title_layout.addWidget(close_btn)
         root.addWidget(title_bar)
 
+        self._weld_bar = WorkpieceWeldHighlightBar(self)
+        root.addWidget(self._weld_bar)
+
         viewport = QFrame()
         viewport.setObjectName("workpiecePreviewViewport")
         self._viewport_layout = QVBoxLayout(viewport)
@@ -78,25 +83,33 @@ class WorkpiecePreviewOverlay(QFrame):
 
         self._title_label.setText(entry.name)
         self._meta_label.setText(
-            f"{entry.category_label} · {entry.size_label} · {entry.modified_label}"
+            f"{entry.format_label} · {entry.category_label} · {entry.size_label} · {entry.modified_label}"
         )
 
+        self._weld_bar.set_context(entry, geometry_view)
         self._attach_geometry_view()
         self._sync_geometry_to_host()
         self.show()
         self.raise_()
         self.setFocus()
 
-        geometry_view.ensure_plotter_ready()
-        try:
-            geometry_view.load_stl(entry.path)
-        except Exception as exc:
-            geometry_view.logMessage.emit(f"加载 STL 失败：{exc}", "ERROR")
-        if geometry_view._plotter_ready:
-            geometry_view.plotter.reset_camera()
-            geometry_view.update()
+        def _deferred_load() -> None:
+            if self._entry is None or self._geometry_view is not geometry_view:
+                return
+            geometry_view.ensure_plotter_ready()
+            try:
+                load_workpiece_geometry(geometry_view, entry)
+                self._weld_bar.reload_welds()
+            except Exception as exc:
+                geometry_view.logMessage.emit(f"加载工件失败：{exc}", "ERROR")
+            if geometry_view._plotter_ready:
+                geometry_view.plotter.reset_camera()
+                geometry_view.update()
+
+        QTimer.singleShot(0, _deferred_load)
 
     def dismiss(self) -> None:
+        self._weld_bar.shutdown()
         self._detach_geometry_view()
         self.hide()
 

@@ -79,7 +79,11 @@ def read_pcd(path: str | Path, *, max_points: int = 600_000) -> PcdCloud:
     payload = data[header_end + 1 :]
 
     if data_kind == "ascii":
-        arr = np.loadtxt(payload.decode("utf-8", errors="ignore").splitlines(), dtype=np.float64)
+        lines = payload.decode("utf-8", errors="ignore").splitlines()
+        if len(lines) > max_points:
+            step = max(1, len(lines) // max_points)
+            lines = lines[::step]
+        arr = np.loadtxt(lines, dtype=np.float64)
         if arr.ndim == 1:
             arr = arr.reshape(1, -1)
         field_index = {name: i for i, name in enumerate(fields)}

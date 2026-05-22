@@ -25,6 +25,10 @@ GLOBAL_CAMERA_CAPTURE_DEPTH = CAPTURED_POINT_CLOUD_DIR / "global_camera_capture_
 # 工件管理：本地 STL 库与缩略图缓存
 WORKPIECE_STL_DIR = PROJECT_ROOT / "resources" / "stl"
 WORKPIECE_STL_THUMB_CACHE = RUNTIME_ROOT / "stl_thumbnails"
+# 工件预览点云：ASCII PCD 先抽稀再解析，避免详情/大窗卡顿
+WORKPIECE_PCD_PREVIEW_MAX_POINTS = int(
+    os.environ.get("QIYU_WORKPIECE_PCD_PREVIEW_MAX_POINTS", "60000")
+)
 def _env_flag(name: str, *, default: str = "0") -> bool:
     return os.environ.get(name, default).strip().lower() in ("1", "true", "yes")
 
@@ -80,7 +84,7 @@ SIMULATION_POINT_CLOUD_DEFAULT_RGB = _parse_rgb_255(
 SIMULATION_POINT_CLOUD_DEFAULT_RGB_01 = tuple(c / 255.0 for c in SIMULATION_POINT_CLOUD_DEFAULT_RGB)
 
 APP_NAME = "邦普工业自动化焊接执行软件"
-# 标题栏/窗口图标：已由 scripts/prepare_app_logo.py 从 logo3.png 预裁切导出
+# 标题栏/窗口图标（由 logo3.png 预裁切导出的 logo_app.png）
 APP_LOGO_PATH = PROJECT_ROOT / "resources" / "icons" / "logo_app.png"
 APP_VERSION = "V1.0.0"
 DEFAULT_USER = "admin"

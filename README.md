@@ -107,6 +107,8 @@ main.py
 |-- environment.yml                 conda 环境配置。
 |-- legacy_launcher.py              旧版双入口启动器。
 |-- README.md                       当前开发者说明文档。
+|-- resources/data/                 CAD 源文件（STEP 等，非运行时扫描）。
+|-- resources/stl/                  工件库（STL/PCD + 同主名 welds.json）。
 |-- resources/styles/               全局 QSS 样式。
 |-- welding_app/                    当前主应用。
 |-- moveit_gui/                     独立路径规划工作台。
@@ -139,7 +141,7 @@ main.py
 | `welding_app/config.py` | 项目路径、运行目录、应用名、版本号、默认用户等常量。 | 应用级配置集中管理，避免字符串散落。 |
 | `welding_app/main_window.py` | 主窗口装配层，创建各页面/面板，连接页面级信号，处理页面切换和仿真/工件入口事件。 | UI 编排中心，真实硬件会话已下沉到 controller。 |
 | `welding_app/pages.py` | 工件管理、生产报表、参数设置、登录页等静态/半静态页面。 | 放非任务执行页的大型页面 UI。 |
-| `welding_app/styles.py` | 读取 `resources/styles/dark_industrial.qss` 并导出 `APP_STYLE`。 | 全局样式加载入口。 |
+| `welding_app/styles.py` | 读取 `resources/styles/dark_industrial.qss`，`apply_app_style()` 应用全局主题。 | 全局样式加载入口。 |
 
 硬件默认配置位于 `welding_app/config.py`：
 
@@ -177,6 +179,7 @@ main.py
 | `parameter_settings_page.py` | 参数设置页。按系统、标定、工件、焊接、安全等分类组织参数卡片。 | 替代旧版参数页，便于后续接入真实配置存储。 |
 | `workpiece_manager_page.py` | 工件管理页。扫描 `resources/stl/`，按目录分类显示 STL 工件、列表、卡片和详情预览。 | 工件资源管理入口。 |
 | `workpiece_preview_dialog.py` | 工件页内大窗口预览层，复用 `GeometryView`。 | 避免弹出原生窗口，同时减少重复 3D 视图实例。 |
+| `workpiece_weld_panel.py` | 工件预览中的焊缝高亮控制条。读取同主名 `*.welds.json` 后支持选择、高亮、下一条和显示全部。 | 焊缝显示逻辑从预览容器中拆出，保持职责清晰。 |
 | `stl_thumbnail_worker.py` | 后台 STL 缩略图生成 Worker。 | 缩略图渲染与 UI 滚动解耦，避免卡顿。 |
 | `bottom_monitor_panel.py` | 底部监控区域。包含运行日志、报警信息、IO 状态明细和 IO 状态灯。 | 运行过程反馈和设备状态观察入口。 |
 | `log_panel.py` | 日志文本控件，按时间和级别追加日志。 | 所有模块输出运行信息的统一 UI 控件。 |
@@ -225,7 +228,9 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 | --- | --- | --- |
 | `io/__init__.py` | Python 包标识。 | 让 io 可被导入。 |
 | `io/pcd.py` | PCD 点云解析。支持 ascii/binary，读取 xyz/rgb，并对超大点云抽样。 | 工件点云导入的基础能力。 |
-| `io/stl_catalog.py` | STL 工件目录扫描、分类树构建、缩略图缓存路径和离屏渲染。 | 工件管理页的数据入口，UI 不直接遍历文件系统细节。 |
+| `io/stl_catalog.py` | STL/PCD 工件目录扫描、分类树构建、缩略图缓存路径和 STL 离屏渲染。 | 工件管理页的数据入口，UI 不直接遍历文件系统细节。 |
+| `io/welds_catalog.py` | 读取与工件同主名的 `*.welds.json`，解析焊缝折线、长度和显示标签。 | 焊缝 sidecar 数据入口，避免 UI 直接解析 JSON。 |
+| `io/workpiece_geometry.py` | 根据工件类型将 STL 或 PCD 加载到 `GeometryView`。 | 工件几何加载的统一适配层。 |
 
 ## `welding_app/backend/simulation/` 仿真核心
 
@@ -263,7 +268,8 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 | --- | --- | --- |
 | `resources/styles/dark_industrial.qss` | 全局 QSS。定义主窗口、导航、按钮、表格、浮层、底部监控、弹窗等视觉样式。 | UI 视觉统一入口。新增控件优先通过 objectName 在这里加样式。 |
 | `resources/icons/` | SVG/PNG 图标资源。 | 顶部导航、窗口控制、执行按钮和标题栏 Logo 的素材目录。 |
-| `resources/stl/` | 工件 STL 示例库。 | 工件管理页默认扫描目录，可按子目录组织分类。 |
+| `resources/stl/` | 工件 STL/PCD 示例库，可放同主名 `*.welds.json`。 | 工件管理页默认扫描目录，可按子目录组织分类和焊缝高亮数据。 |
+| `resources/data/` | STEP 等 CAD 源文件。 | 只作离线转换来源，应用运行时不自动扫描。 |
 
 ## `welding_app/vtk_support.py`
 
@@ -314,7 +320,6 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 | `tests/test_demo_logic.py` | 用 mock 对象验证 demo controller 和仿真流程逻辑。 | 避免部分演示逻辑改动后断裂。 |
 | `tests/test_point_cloud_alignment.py` | 手眼读取、基座/仿真变换、overlay 配置、采集管线。 | 点云坐标链回归。 |
 | `tests/test_hardware_factory.py` 等 | 硬件工厂、状态探测、运行时。 | 硬件抽象层回归。 |
-| `tests/test_button.py` | 简单按钮/信号测试窗口。 | UI 信号机制的小型验证脚本。 |
 
 运行测试：
 

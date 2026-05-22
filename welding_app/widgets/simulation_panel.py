@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -327,7 +328,8 @@ class SimulationPanel(QWidget):
         self._apply_viewport_rendering()
 
     def show_geometry(self) -> None:
-        self.geometry_view.ensure_plotter_ready()
         self.stack.setCurrentIndex(1)
         self.geometry_view_button.setChecked(True)
         self._apply_viewport_rendering()
+        if not self.geometry_view._plotter_ready:
+            QTimer.singleShot(0, self.geometry_view.ensure_plotter_ready)
