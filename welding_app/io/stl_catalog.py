@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import hashlib
+import re
+import shutil
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+
+_INVALID_STEM = re.compile(r'[<>:"/\\|?*\x00]')
+_WORKPIECE_SUFFIXES = {".stl", ".pcd"}
 
 
 @dataclass(frozen=True)
@@ -70,25 +75,20 @@ def _path_categories(stl_root: Path, file_path: Path) -> tuple[str, str]:
     return parts[0], "/".join(parts[1:])
 
 
-def _scan_glob(stl_root: Path, pattern: str, *, kind: str) -> list[StlCatalogEntry]:
-    entries: list[StlCatalogEntry] = []
-    for path in sorted(stl_root.rglob(pattern)):
-        if not path.is_file():
-            continue
-        stat = path.stat()
-        category, subcategory = _path_categories(stl_root, path)
-        entries.append(
-            StlCatalogEntry(
-                path=path.resolve(),
-                name=path.stem,
-                category=category,
-                subcategory=subcategory,
-                size_bytes=int(stat.st_size),
-                modified_ts=float(stat.st_mtime),
-                kind=kind,
-            )
-        )
-    return entries
+def _scan_workpiece_file(stl_root: Path, path: Path) -> StlCatalogEntry:
+    stat = path.stat()
+    category, subcategory = _path_categories(stl_root, path)
+    ext = path.suffix.lower()
+    kind = "pcd" if ext == ".pcd" else "stl"
+    return StlCatalogEntry(
+        path=path.resolve(),
+        name=path.stem,
+        category=category,
+        subcategory=subcategory,
+        size_bytes=int(stat.st_size),
+        modified_ts=float(stat.st_mtime),
+        kind=kind,
+    )
 
 
 def scan_stl_directory(stl_root: Path) -> list[StlCatalogEntry]:
@@ -96,10 +96,111 @@ def scan_stl_directory(stl_root: Path) -> list[StlCatalogEntry]:
     if not stl_root.is_dir():
         return []
     entries: list[StlCatalogEntry] = []
-    entries.extend(_scan_glob(stl_root, "*.stl", kind="stl"))
-    entries.extend(_scan_glob(stl_root, "*.pcd", kind="pcd"))
+    seen: set[str] = set()
+    for path in sorted(stl_root.rglob("*")):
+        if not path.is_file():
+            continue
+        if path.suffix.lower() not in _WORKPIECE_SUFFIXES:
+            continue
+        key = str(path.resolve()).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        entries.append(_scan_workpiece_file(stl_root, path))
     entries.sort(key=lambda item: item.modified_ts, reverse=True)
     return entries
+
+
+def validate_workpiece_stem(name: str) -> str | None:
+    stem = name.strip().strip(".")
+    if not stem:
+        return "名称不能为空"
+    if _INVALID_STEM.search(stem):
+        return "名称含非法字符 < > : \" / \\ | ? *"
+    return None
+
+
+def catalog_import_dir(
+    stl_root: Path,
+    category: str,
+    subcategory: str | None,
+) -> Path:
+    """按当前分类筛选决定导入目标子目录。"""
+    stl_root = Path(stl_root)
+    if category and category != "未分类":
+        dest = stl_root / category
+        if subcategory:
+            dest = dest.joinpath(*subcategory.split("/"))
+        return dest
+    return stl_root
+
+
+def import_stl_to_catalog(
+    source: Path,
+    stl_root: Path,
+    *,
+    category: str,
+    subcategory: str | None,
+) -> Path:
+    source = Path(source)
+    if source.suffix.lower() != ".stl":
+        raise ValueError("仅支持导入 .stl 文件")
+    dest_dir = catalog_import_dir(stl_root, category, subcategory)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    stem = source.stem
+    err = validate_workpiece_stem(stem)
+    if err:
+        raise ValueError(err)
+    dest = dest_dir / f"{stem}.stl"
+    counter = 1
+    while dest.exists():
+        dest = dest_dir / f"{stem}_{counter}.stl"
+        counter += 1
+    shutil.copy2(source, dest)
+    return dest.resolve()
+
+
+def remove_workpiece_entry(entry: StlCatalogEntry, *, thumb_cache_root: Path) -> None:
+    from welding_app.io.welds_catalog import welds_json_path_for_workpiece
+
+    path = Path(entry.path)
+    if path.is_file():
+        path.unlink()
+    welds = welds_json_path_for_workpiece(path)
+    if welds.is_file():
+        welds.unlink()
+    thumb = entry.thumb_cache_path(thumb_cache_root)
+    if thumb.is_file():
+        thumb.unlink()
+
+
+def rename_workpiece_entry(
+    entry: StlCatalogEntry,
+    new_stem: str,
+    *,
+    thumb_cache_root: Path,
+) -> Path:
+    from welding_app.io.welds_catalog import welds_json_path_for_workpiece
+
+    err = validate_workpiece_stem(new_stem)
+    if err:
+        raise ValueError(err)
+    old_path = Path(entry.path)
+    new_path = old_path.with_name(f"{new_stem}{old_path.suffix}")
+    if new_path.resolve() == old_path.resolve():
+        return old_path.resolve()
+    if new_path.exists():
+        raise ValueError(f"已存在同名工件：{new_path.name}")
+    old_path.rename(new_path)
+    welds_old = welds_json_path_for_workpiece(old_path)
+    if welds_old.is_file():
+        welds_new = welds_json_path_for_workpiece(new_path)
+        welds_new.parent.mkdir(parents=True, exist_ok=True)
+        welds_old.rename(welds_new)
+    thumb_old = entry.thumb_cache_path(thumb_cache_root)
+    if thumb_old.is_file():
+        thumb_old.unlink()
+    return new_path.resolve()
 
 
 def build_category_tree(entries: list[StlCatalogEntry]) -> list[StlCategoryNode]:
@@ -129,15 +230,14 @@ def catalog_directory_signature(stl_root: Path) -> tuple[int, float]:
         return (0, 0.0)
     count = 0
     max_mtime = 0.0
-    for pattern in ("*.stl", "*.pcd"):
-        for path in stl_root.rglob(pattern):
-            if not path.is_file():
-                continue
-            count += 1
-            try:
-                max_mtime = max(max_mtime, float(path.stat().st_mtime))
-            except OSError:
-                continue
+    for path in stl_root.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in _WORKPIECE_SUFFIXES:
+            continue
+        count += 1
+        try:
+            max_mtime = max(max_mtime, float(path.stat().st_mtime))
+        except OSError:
+            continue
     return (count, max_mtime)
 
 

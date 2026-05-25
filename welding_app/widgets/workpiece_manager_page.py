@@ -7,13 +7,16 @@ from PySide6.QtCore import Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -25,8 +28,12 @@ from welding_app.io.stl_catalog import (
     StlCatalogEntry,
     build_category_tree,
     catalog_directory_signature,
+    import_stl_to_catalog,
     is_thumbnail_cache_valid,
+    remove_workpiece_entry,
+    rename_workpiece_entry,
     scan_stl_directory,
+    validate_workpiece_stem,
 )
 from welding_app.io.workpiece_geometry import load_workpiece_geometry
 from welding_app.views.geometry_view import GeometryView
@@ -239,6 +246,20 @@ class WorkpieceManagerPage(QWidget):
         self._main_title.setObjectName("workpieceMainTitle")
         row1.addWidget(self._main_title)
         row1.addStretch(1)
+        self._add_btn = QPushButton("＋  新增")
+        self._add_btn.setObjectName("workpieceToolbarButton")
+        self._add_btn.clicked.connect(self._on_add_workpieces)
+        row1.addWidget(self._add_btn)
+        self._rename_btn = QPushButton("✎  重命名")
+        self._rename_btn.setObjectName("workpieceToolbarButton")
+        self._rename_btn.setEnabled(False)
+        self._rename_btn.clicked.connect(self._on_rename_workpiece)
+        row1.addWidget(self._rename_btn)
+        self._delete_btn = QPushButton("🗑  删除")
+        self._delete_btn.setObjectName("workpieceToolbarButton")
+        self._delete_btn.setEnabled(False)
+        self._delete_btn.clicked.connect(self._on_delete_workpiece)
+        row1.addWidget(self._delete_btn)
         refresh_btn = QPushButton("↻  刷新")
         refresh_btn.setObjectName("workpieceToolbarButton")
         refresh_btn.clicked.connect(lambda: self.refresh_catalog(force=True))
@@ -325,6 +346,18 @@ class WorkpieceManagerPage(QWidget):
         info_layout.addWidget(self._info_size)
         info_layout.addWidget(self._info_time)
         layout.addWidget(info)
+
+        action_row = QHBoxLayout()
+        detail_rename_btn = QPushButton("重命名")
+        detail_rename_btn.setObjectName("workpieceToolbarButton")
+        detail_rename_btn.clicked.connect(self._on_rename_workpiece)
+        detail_delete_btn = QPushButton("删除")
+        detail_delete_btn.setObjectName("workpieceToolbarButton")
+        detail_delete_btn.clicked.connect(self._on_delete_workpiece)
+        action_row.addWidget(detail_rename_btn)
+        action_row.addWidget(detail_delete_btn)
+        action_row.addStretch(1)
+        layout.addLayout(action_row)
 
         preview_btn = QPushButton("大窗口预览")
         preview_btn.setObjectName("workpiecePrimaryButton")
@@ -575,8 +608,104 @@ class WorkpieceManagerPage(QWidget):
         self._select_entry(entry)
         self._open_preview_dialog()
 
+    def _update_crud_buttons(self) -> None:
+        enabled = self._selected is not None
+        self._rename_btn.setEnabled(enabled)
+        self._delete_btn.setEnabled(enabled)
+
+    def _on_add_workpieces(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(
+            self,
+            "导入 STL 工件",
+            "",
+            "STL 模型 (*.stl *.STL)",
+        )
+        if not paths:
+            return
+        f = self._category_filter
+        category = "未分类" if f.all_items else (f.category or "未分类")
+        subcategory = None if f.all_items else f.subcategory
+        last_entry: StlCatalogEntry | None = None
+        errors: list[str] = []
+        for path_str in paths:
+            try:
+                dest = import_stl_to_catalog(
+                    Path(path_str),
+                    WORKPIECE_STL_DIR,
+                    category=category,
+                    subcategory=subcategory,
+                )
+                last_entry = next(
+                    (e for e in scan_stl_directory(WORKPIECE_STL_DIR) if e.path == dest),
+                    None,
+                )
+            except Exception as exc:
+                errors.append(f"{Path(path_str).name}: {exc}")
+        self.refresh_catalog(force=True)
+        if last_entry is not None:
+            self._select_entry(last_entry)
+        if errors:
+            QMessageBox.warning(self, "部分导入失败", "\n".join(errors))
+        elif paths:
+            ok_count = len(paths) - len(errors)
+            QMessageBox.information(self, "导入完成", f"已成功导入 {ok_count} 个工件。")
+
+    def _on_rename_workpiece(self) -> None:
+        if self._selected is None:
+            return
+        new_name, ok = QInputDialog.getText(
+            self,
+            "重命名工件",
+            "新名称（不含扩展名）：",
+            text=self._selected.name,
+        )
+        if not ok:
+            return
+        err = validate_workpiece_stem(new_name)
+        if err:
+            QMessageBox.warning(self, "重命名失败", err)
+            return
+        try:
+            new_path = rename_workpiece_entry(
+                self._selected,
+                new_name.strip(),
+                thumb_cache_root=WORKPIECE_STL_THUMB_CACHE,
+            )
+        except Exception as exc:
+            QMessageBox.warning(self, "重命名失败", str(exc))
+            return
+        self.refresh_catalog(force=True)
+        refreshed = next(
+            (e for e in self._entries if e.path.resolve() == new_path),
+            None,
+        )
+        if refreshed is not None:
+            self._select_entry(refreshed)
+
+    def _on_delete_workpiece(self) -> None:
+        if self._selected is None:
+            return
+        answer = QMessageBox.question(
+            self,
+            "删除工件",
+            f"确定删除「{self._selected.name}」？\n将同时删除同目录下的焊缝 JSON（若有）。",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            remove_workpiece_entry(self._selected, thumb_cache_root=WORKPIECE_STL_THUMB_CACHE)
+        except Exception as exc:
+            QMessageBox.warning(self, "删除失败", str(exc))
+            return
+        self._detail_geometry_view.clear_workpiece_display()
+        self._close_detail()
+        self.refresh_catalog(force=True)
+
     def _select_entry(self, entry: StlCatalogEntry, *, from_list: bool = False) -> None:
         self._selected = entry
+        self._update_crud_buttons()
         if not from_list:
             for row in range(self._file_list.count()):
                 item = self._file_list.item(row)
@@ -604,7 +733,7 @@ class WorkpieceManagerPage(QWidget):
     def _load_detail_preview(self, entry: StlCatalogEntry) -> None:
         self._preview_gen += 1
         generation = self._preview_gen
-        self._detail_geometry_view.clear_highlight_line()
+        self._detail_geometry_view.clear_workpiece_display()
 
         def _run() -> None:
             if generation != self._preview_gen:
@@ -631,6 +760,7 @@ class WorkpieceManagerPage(QWidget):
     def _close_detail(self) -> None:
         self._detail_panel.hide()
         self._selected = None
+        self._update_crud_buttons()
         self._file_list.clearSelection()
         for card in self._cards:
             card.setObjectName("workpieceCard")

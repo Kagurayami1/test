@@ -111,6 +111,7 @@ class GeometryView(QWidget):
         self._display_mode: DisplayMode = "point_cloud"
         self._last_pcd_path: Path | None = None
         self._last_stl_path: Path | None = None
+        self._last_stl_translation: np.ndarray | None = None
         self._use_pcd_vertex_color = True
         self._point_cloud_solid_color = "#49b6ff"
         self._point_cloud_actor = None
@@ -274,9 +275,32 @@ class GeometryView(QWidget):
                 except Exception:
                     pass
 
+    def clear_workpiece_display(self) -> None:
+        """切换工件前清除点云、STL 与焊缝叠加，避免多个工件叠在同一视图。"""
+        self.clear_highlight_line()
+        self.clear_all_weld_overlays()
+        if not self._plotter_ready:
+            self._point_cloud_actor = None
+            self._stl_actor = None
+            self._last_pcd_path = None
+            self._last_stl_path = None
+            return
+        for actor_attr in ("_point_cloud_actor", "_stl_actor"):
+            actor = getattr(self, actor_attr)
+            if actor is not None:
+                try:
+                    self.plotter.remove_actor(actor)
+                except Exception:
+                    pass
+            setattr(self, actor_attr, None)
+        self._last_pcd_path = None
+        self._last_stl_path = None
+        self._last_stl_translation = None
+
     def load_point_cloud(self, path: str | Path, *, max_points: int = 600_000) -> None:
         self.ensure_plotter_ready()
         assert self._pv is not None
+        self.clear_workpiece_display()
         self._last_pcd_path = Path(path)
         cloud = read_pcd(path, max_points=max_points)
         poly = self._pv.PolyData(cloud.points)
@@ -300,16 +324,39 @@ class GeometryView(QWidget):
         self.plotter.reset_camera()
         self.logMessage.emit(f"已加载点云：{Path(path).name}，点数 {len(cloud.points)}", "INFO")
 
-    def load_stl(self, path: str | Path) -> None:
+    def load_stl(
+        self,
+        path: str | Path,
+        *,
+        translation_mm: np.ndarray | None = None,
+    ) -> None:
         self.ensure_plotter_ready()
         assert self._pv is not None
         stl_path = Path(path)
-        if self._last_stl_path == stl_path.resolve() and self._stl_actor is not None:
+        translation: np.ndarray | None = None
+        if translation_mm is not None:
+            translation = np.asarray(translation_mm, dtype=np.float64).reshape(3)
+        resolved = stl_path.resolve()
+        if (
+            self._last_stl_path == resolved
+            and self._stl_actor is not None
+            and (
+                self._last_stl_translation is None
+                if translation is None
+                else (
+                    self._last_stl_translation is not None
+                    and np.allclose(self._last_stl_translation, translation)
+                )
+            )
+        ):
             self._show_point_cloud_view()
             self.plotter.reset_camera()
             return
-        self.clear_highlight_line()
+        self.clear_workpiece_display()
         mesh = read_stl_mesh_for_display(stl_path)
+        if translation is not None:
+            mesh = mesh.copy()
+            mesh.points = np.asarray(mesh.points, dtype=np.float64) + translation
         if self._stl_actor is not None:
             self.plotter.remove_actor(self._stl_actor)
         self._stl_actor = self.plotter.add_mesh(
@@ -320,10 +367,18 @@ class GeometryView(QWidget):
             show_edges=False,
             name="stl_model",
         )
-        self._last_stl_path = stl_path.resolve()
+        self._last_stl_path = resolved
+        self._last_stl_translation = translation
         self._show_point_cloud_view()
         self.plotter.reset_camera()
-        self.logMessage.emit(f"已加载 STL：{stl_path.name}", "INFO")
+        if translation is not None:
+            self.logMessage.emit(
+                f"已加载 STL：{stl_path.name}（已按同主名 PCD/焊缝坐标自动平移 "
+                f"{translation[0]:.1f}, {translation[1]:.1f}, {translation[2]:.1f} mm）",
+                "INFO",
+            )
+        else:
+            self.logMessage.emit(f"已加载 STL：{stl_path.name}", "INFO")
 
     def clear_all_weld_overlays(self) -> None:
         if not self._plotter_ready:
