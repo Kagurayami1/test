@@ -59,6 +59,15 @@ class DeviceParameterSpec:
     choices: tuple[tuple[Any, str], ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class DeviceActionSpec:
+    """Generic device action descriptor consumed by device management UI."""
+
+    key: str
+    label: str
+    description: str = ""
+
+
 def joint_vector(values: Sequence[float]) -> tuple[float, ...]:
     return tuple(float(v) for v in values)
 

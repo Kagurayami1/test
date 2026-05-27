@@ -19,6 +19,7 @@ class HardwareFactoryTests(unittest.TestCase):
         ckeys = [k for k, _ in list_camera_backends()]
         self.assertIn("stub_camera", ckeys)
         self.assertIn("rceshi_vsensor", ckeys)
+        self.assertIn("rvc", ckeys)
 
     def test_hardware_session_lifecycle(self) -> None:
         session = HardwareSession.create(robot_backend="stub_robot", camera_backend="stub_camera")

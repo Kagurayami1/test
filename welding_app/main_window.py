@@ -295,6 +295,7 @@ class WeldingMainWindow(QMainWindow):
         device.cameraParametersApplyRequested.connect(
             self.hardware_controller.apply_camera_parameters
         )
+        device.cameraActionRequested.connect(self.hardware_controller.run_camera_action)
         device.refreshRequested.connect(self.hardware_controller.refresh_device_status)
         self._device_page_signals_connected = True
         self.hardware_controller.refresh_device_status()

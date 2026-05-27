@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, ClassVar, Mapping, Sequence
 
-from .types import DeviceParameterSpec, Pose6
+from .types import DeviceActionSpec, DeviceParameterSpec, Pose6
 
 
 class RobotBackend(ABC):
@@ -97,3 +97,11 @@ class CameraBackend(ABC):
     def set_parameter_values(self, values: Mapping[str, Any]) -> None:
         """Apply generic device parameters."""
         raise NotImplementedError(f"{type(self).__name__} 未实现相机参数设置接口")
+
+    def action_specs(self) -> Sequence[DeviceActionSpec]:
+        """Available generic device actions for management screens."""
+        return ()
+
+    def run_action(self, key: str) -> None:
+        """Run a generic camera action by key."""
+        raise NotImplementedError(f"{type(self).__name__} 未实现相机动作：{key}")

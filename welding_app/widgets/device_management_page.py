@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from welding_app.backend.hardware.types import DeviceParameterSpec
+from welding_app.backend.hardware.types import DeviceActionSpec, DeviceParameterSpec
+from welding_app.backend.hardware.factories import list_camera_backends
 from welding_app.config import (
     DEFAULT_HARDWARE_CAMERA_BACKEND,
     DEFAULT_HARDWARE_CAMERA_DEVICE_INDEX,
@@ -100,13 +101,14 @@ class DeviceManagementPage(QWidget):
 
     robotConnectRequested = Signal(str)
     robotDisconnectRequested = Signal()
-    cameraConnectRequested = Signal(int)
+    cameraConnectRequested = Signal(str, int)
     cameraDisconnectRequested = Signal()
     robotPowerOnRequested = Signal()
     robotPowerOffRequested = Signal()
     robotEnableRequested = Signal()
     robotDisableRequested = Signal()
     cameraParametersApplyRequested = Signal(object)
+    cameraActionRequested = Signal(str)
     refreshRequested = Signal()
 
     def __init__(self) -> None:
@@ -260,7 +262,12 @@ class DeviceManagementPage(QWidget):
         connect_btn.setObjectName("deviceConnectButton")
         disconnect_btn = QPushButton("断开")
         disconnect_btn.setObjectName("deviceDisconnectButton")
-        connect_btn.clicked.connect(lambda: self.cameraConnectRequested.emit(self.camera_index_spin.value()))
+        connect_btn.clicked.connect(
+            lambda: self.cameraConnectRequested.emit(
+                str(self.camera_backend_combo.currentData() or self.camera_backend_combo.currentText()),
+                self.camera_index_spin.value(),
+            )
+        )
         disconnect_btn.clicked.connect(self.cameraDisconnectRequested.emit)
         connect_row.addWidget(connect_btn, stretch=1)
         connect_row.addWidget(disconnect_btn, stretch=1)
@@ -274,6 +281,9 @@ class DeviceManagementPage(QWidget):
         tile_grid.addWidget(apply_tile, 0, 0)
         tile_grid.addWidget(refresh_tile, 0, 1)
 
+        self.camera_action_grid = QGridLayout()
+        self.camera_action_grid.setSpacing(10)
+
         ops_host = QWidget()
         ops_layout = QVBoxLayout(ops_host)
         ops_layout.setContentsMargins(0, 0, 0, 0)
@@ -281,6 +291,7 @@ class DeviceManagementPage(QWidget):
         ops_layout.addWidget(_section_title("操作"))
         ops_layout.addLayout(connect_row)
         ops_layout.addLayout(tile_grid)
+        ops_layout.addLayout(self.camera_action_grid)
 
         return self._scroll_content(
             _hero_banner("相机连接与控制", "VSensor 结构光 · 设备发现、连接与参数"),
@@ -364,8 +375,12 @@ class DeviceManagementPage(QWidget):
 
         self.camera_backend_combo = QComboBox()
         self.camera_backend_combo.setObjectName("deviceBackendCombo")
-        self.camera_backend_combo.addItem(DEFAULT_HARDWARE_CAMERA_BACKEND)
-        self.camera_backend_combo.setEnabled(False)
+        backends = list_camera_backends()
+        for key, label in backends:
+            self.camera_backend_combo.addItem(label, key)
+        if not backends:
+            self.camera_backend_combo.addItem(DEFAULT_HARDWARE_CAMERA_BACKEND, DEFAULT_HARDWARE_CAMERA_BACKEND)
+        self._set_combo_text(self.camera_backend_combo, DEFAULT_HARDWARE_CAMERA_BACKEND)
 
         self.camera_index_spin = QSpinBox()
         self.camera_index_spin.setRange(0, 32)
@@ -456,15 +471,19 @@ class DeviceManagementPage(QWidget):
         specs = payload.get("camera_parameter_specs") or ()
         values = payload.get("camera_parameter_values") or {}
         self._rebuild_camera_parameters(tuple(specs), values if isinstance(values, dict) else {})
+        actions = payload.get("camera_action_specs") or ()
+        self._rebuild_camera_actions(tuple(actions))
 
     @staticmethod
     def _set_combo_text(combo: QComboBox, text: str) -> None:
-        idx = combo.findText(text)
+        idx = combo.findData(text)
+        if idx < 0:
+            idx = combo.findText(text)
         if idx >= 0:
             combo.setCurrentIndex(idx)
         else:
             combo.clear()
-            combo.addItem(text)
+            combo.addItem(text, text)
 
     @staticmethod
     def _set_connection_pill(label: QLabel, connected: bool) -> None:
@@ -597,3 +616,14 @@ class DeviceManagementPage(QWidget):
             elif isinstance(widget, QLineEdit):
                 values[key] = widget.text()
         self.cameraParametersApplyRequested.emit(values)
+
+    def _rebuild_camera_actions(self, actions: tuple[DeviceActionSpec, ...]) -> None:
+        while self.camera_action_grid.count():
+            item = self.camera_action_grid.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        for index, action in enumerate(actions):
+            tile = _action_tile(action.label, action.description or "执行相机 SDK 动作", "deviceTileBlue")
+            tile.clicked.connect(lambda _checked=False, key=action.key: self.cameraActionRequested.emit(key))
+            self.camera_action_grid.addWidget(tile, index // 3, index % 3)

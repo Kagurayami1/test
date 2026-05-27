@@ -58,7 +58,7 @@ cd /d D:\qiyu\09RobotPlanningSim
 - NumPy：轨迹和点云数据处理
 - scikit-learn：部分规划/几何逻辑的依赖预留
 - scipy：TCP 位姿 IK 中用于姿态求解；缺失时仍可走位置 IK 备用路径
-- 厂家 SDK：JAKA 机器人 SDK、VSensor 相机 SDK 等放在 `sdk/`
+- 厂家 SDK：JAKA 机器人 SDK、VSensor 相机 SDK 等放在 `sdk/`；RVC-M 相机通过 `qiyu` 环境中的 `PyRVC` 包接入。
 
 依赖声明在 `pyproject.toml`、`requirements.txt` 和 `environment.yml` 中。
 
@@ -149,6 +149,27 @@ main.py
 - `QIYU_CAMERA_BACKEND`：相机后端 key，默认 `rceshi_vsensor`。
 - `QIYU_ROBOT_IP`：机器人控制器 IP。
 - `QIYU_CAMERA_DEVICE_INDEX`：相机设备索引。
+
+已注册硬件后端：
+
+| 类型 | key | 作用 | 说明 |
+| --- | --- | --- | --- |
+| 机器人 | `stub_robot` | 无硬件测试后端 | 用于开发和单元测试。 |
+| 机器人 | `rceshi_jaka` | JAKA 真实机器人后端 | 读取 TCP/关节、上下电、上下使能等由 SDK 能力决定。 |
+| 相机 | `stub_camera` | 无硬件测试后端 | 生成测试点云，验证 UI 与采集链路。 |
+| 相机 | `rceshi_vsensor` | VSensor 结构光相机 | 使用 `sdk/cameras/vsensor/VSensorSDK.py` 和 DLL，采集后直接输出 PCD。 |
+| 相机 | `rvc` | RVC-M 双目相机 | 使用 `PyRVC`，连接时初始化 SDK 并打开保护盖；采集后将 ASCII PLY 转为系统统一 PCD；断开或软件退出时关闭保护盖、关闭相机并执行 `SystemShutdown()`。 |
+
+切换第二款相机有两种方式：
+
+```powershell
+# 启动前指定默认相机后端
+$env:QIYU_CAMERA_BACKEND="rvc"
+$env:QIYU_CAMERA_DEVICE_INDEX="0"
+conda run -n qiyu python main.py
+```
+
+也可以在「设备管理 > 相机 > 驱动后端」下拉框中选择 `RVC-M 双目相机（PyRVC）` 后点击连接。设备管理页只把后端 key 和设备索引交给 `HardwareController`，实际 SDK 细节由 `backend/hardware/backends/` 内的具体后端处理。
 
 ## `welding_app/controllers/` 应用控制器
 
@@ -320,6 +341,7 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 | `tests/test_demo_logic.py` | 用 mock 对象验证 demo controller 和仿真流程逻辑。 | 避免部分演示逻辑改动后断裂。 |
 | `tests/test_point_cloud_alignment.py` | 手眼读取、基座/仿真变换、overlay 配置、采集管线。 | 点云坐标链回归。 |
 | `tests/test_hardware_factory.py` 等 | 硬件工厂、状态探测、运行时。 | 硬件抽象层回归。 |
+| `tests/test_rvc_camera_backend.py` | RVC 相机后端的连接、采集转 PCD、关闭保护盖和 SDK shutdown 测试。 | 防止第二相机接入后生命周期清理退化。 |
 
 运行测试：
 

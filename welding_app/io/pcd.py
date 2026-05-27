@@ -90,7 +90,12 @@ def read_pcd(path: str | Path, *, max_points: int = 600_000) -> PcdCloud:
         points = arr[:, [field_index["x"], field_index["y"], field_index["z"]]].astype(np.float64)
         colors = None
         if "rgb" in field_index:
-            colors = _decode_rgb(arr[:, field_index["rgb"]].astype(np.float32))
+            rgb_index = field_index["rgb"]
+            rgb_type = types[rgb_index] if rgb_index < len(types) else "F"
+            if rgb_type in ("U", "I"):
+                colors = _decode_rgb(arr[:, rgb_index].astype(np.uint32))
+            else:
+                colors = _decode_rgb(arr[:, rgb_index].astype(np.float32))
     elif data_kind == "binary":
         dtype = _dtype_from_header(fields, sizes, types)
         arr = np.frombuffer(payload, dtype=dtype, count=points_count)

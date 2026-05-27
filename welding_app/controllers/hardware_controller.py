@@ -419,10 +419,16 @@ class HardwareController(QObject):
         self._log_panel.append_log("设备管理：机器人已断开。", "INFO")
         self._apply_hardware_bundle(peek_persistent_status())
 
-    def connect_camera(self, device_index: int) -> None:
-        idx = max(0, int(device_index))
+    def connect_camera(self, camera_backend: str | int, device_index: int | None = None) -> None:
+        if device_index is None:
+            backend = self._camera_backend
+            idx = max(0, int(camera_backend))
+        else:
+            backend = str(camera_backend).strip() or self._camera_backend
+            idx = max(0, int(device_index))
+        self._camera_backend = backend
         outcome = persistent_connect_camera(
-            camera_backend=self._camera_backend,
+            camera_backend=backend,
             camera_device_index=idx,
         )
         self._camera_device_index = idx
@@ -463,6 +469,21 @@ class HardwareController(QObject):
             self._log_panel.append_log("设备管理：相机参数已下发。", "INFO")
         except Exception as exc:  # noqa: BLE001
             self._log_panel.append_log(f"设备管理：相机参数下发失败：{exc}", "WARN")
+        self.refresh_device_status()
+
+    def run_camera_action(self, action_key: str) -> None:
+        camera = get_persistent_camera()
+        if camera is None or not camera.is_connected():
+            self._log_panel.append_log("设备管理：相机未连接，无法执行动作。", "WARN")
+            self.refresh_device_status()
+            return
+        try:
+            actions = {spec.key: spec for spec in camera.action_specs()}
+            label = actions.get(action_key).label if action_key in actions else str(action_key)
+            camera.run_action(action_key)
+            self._log_panel.append_log(f"设备管理：相机动作完成：{label}", "INFO")
+        except Exception as exc:  # noqa: BLE001
+            self._log_panel.append_log(f"设备管理：相机动作失败：{exc}", "WARN")
         self.refresh_device_status()
 
     def capture_busy(self) -> bool:
@@ -522,6 +543,7 @@ class HardwareController(QObject):
         camera_fields = {}
         camera_specs = ()
         camera_values = {}
+        camera_actions = ()
         if robot is not None:
             try:
                 robot_fields = dict(robot.status_fields())
@@ -535,6 +557,7 @@ class HardwareController(QObject):
             try:
                 camera_specs = tuple(camera.parameter_specs())
                 camera_values = dict(camera.get_parameter_values())
+                camera_actions = tuple(camera.action_specs())
             except Exception as exc:  # noqa: BLE001
                 camera_fields["parameter_error"] = str(exc)
         self.device_status_changed.emit(
@@ -549,6 +572,7 @@ class HardwareController(QObject):
                 "camera_fields": camera_fields,
                 "camera_parameter_specs": camera_specs,
                 "camera_parameter_values": camera_values,
+                "camera_action_specs": camera_actions,
             }
         )
 
