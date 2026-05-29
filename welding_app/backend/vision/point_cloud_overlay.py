@@ -95,20 +95,8 @@ def transform_capture_to_mujoco_sim(
 
 def format_overlay_log_message(result: PointCloudOverlayResult, *, drawn: int) -> tuple[str, str]:
     """Return ``(message, level)`` for the run log panel."""
-    tcp = result.tcp_pose_mm_deg
-    lo, hi = result.bounds_min_m, result.bounds_max_m
-    warn = ""
-    level = "INFO"
     if drawn == 0:
-        warn = " 警告：本帧未绘制任何点。"
-        level = "WARN"
-    elif drawn < result.point_count:
-        warn = f" 注意：仅绘制 {drawn}/{result.point_count} 点。"
-    msg = (
-        "相机点云叠加：P_B=T_B_E·T_E_C·P_C（与 3d_reconstruction 一致），SDK 基座 mm→m；"
-        "未使用 tcp_calib。有叠加时自动关闭地面反射以免镜像。"
-        f" TCP(mm)={tcp[0]:.1f},{tcp[1]:.1f},{tcp[2]:.1f}；"
-        f"范围 X[{lo[0]:.3f},{hi[0]:.3f}] Y[{lo[1]:.3f},{hi[1]:.3f}] "
-        f"Z[{lo[2]:.3f},{hi[2]:.3f}] m；绘制 {drawn}/{result.point_count} 点。{warn}"
-    )
-    return msg, level
+        return "采集结果叠加失败：没有可显示的数据。", "WARN"
+    if drawn < result.point_count:
+        return "采集结果已叠加到仿真画面，部分数据已自动简化以保证流畅显示。", "INFO"
+    return "采集结果已叠加到仿真画面。", "INFO"

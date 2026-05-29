@@ -531,7 +531,7 @@ class WorkpieceManagerPage(QWidget):
         self._card_by_path.clear()
 
         if not entries:
-            empty = QLabel(f"暂无工件\n请将 .stl 或 .pcd 放入：\n{WORKPIECE_STL_DIR}")
+            empty = QLabel("暂无工件\n请点击「新增」导入工件模型或采集结果。")
             empty.setObjectName("workpieceEmptyLabel")
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
             empty.setWordWrap(True)
@@ -725,7 +725,7 @@ class WorkpieceManagerPage(QWidget):
         self._detail_panel.show()
         self._detail_title.setText(entry.name)
         self._info_name.setText(f"工件名称：{entry.name}")
-        self._info_path.setText(f"文件路径：{entry.path}")
+        self._info_path.setText(f"文件位置：{entry.path}")
         self._info_size.setText(f"格式：{entry.format_label} · {entry.category_label} · {entry.size_label}")
         self._info_time.setText(f"修改时间：{entry.modified_label}")
         self._load_detail_preview(entry)

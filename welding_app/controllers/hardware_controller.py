@@ -252,12 +252,12 @@ class HardwareController(QObject):
             tr = (getattr(r, "last_joint_sdk_trace", None) or "").strip()
             if tr:
                 self._log_panel.append_log(
-                    f"[实机关节·jkrc 诊断] 解析结果全为 0，以下为最近一次读关节时的 SDK 返回摘要（每 5s 最多一条）：{tr}",
+                    f"[关节同步诊断] 读取结果持续为 0，最近一次设备返回摘要：{tr}",
                     "WARN",
                 )
             else:
                 self._log_panel.append_log(
-                    "[实机关节·jkrc 诊断] 解析结果全为 0，且未取到 SDK 摘要（后端可能非节卡或未实现读关节）。",
+                    "[关节同步诊断] 读取结果持续为 0，请检查机器人连接和关节读数权限。",
                     "WARN",
                 )
         if self._joint_mirror_enabled:
@@ -505,7 +505,7 @@ class HardwareController(QObject):
         out_path = GLOBAL_CAMERA_CAPTURE_PCD
         self._capture_tcp_pose_mm_deg = self._last_raw_tcp_pose_mm_deg
         self._capture_busy = True
-        self._log_panel.append_log(f"相机：开始采集点云（覆盖 {out_path.name}）", "INFO")
+        self._log_panel.append_log("相机：开始拍照采集。", "INFO")
         runnable = CameraPointCloudCaptureRunnable(
             self._camera_capture_signals,
             out_path,
@@ -517,7 +517,7 @@ class HardwareController(QObject):
     def _dispatch_camera_capture_result(self, ok: bool, message: str, open_geometry_after: bool) -> None:
         self._capture_busy = False
         if ok:
-            self._log_panel.append_log(f"相机：点云已保存 {message}", "INFO")
+            self._log_panel.append_log("相机：采集完成。", "INFO")
             self.camera_capture_finished.emit(True, message, open_geometry_after)
         else:
             self._log_panel.append_log(f"相机：采集失败 — {message}", "WARN")
@@ -585,7 +585,7 @@ class HardwareController(QObject):
             items=(
                 SystemStatusItem(
                     "bus",
-                    "设备链路",
+                    "设备连接",
                     "正常" if bus_ok else "异常",
                     "ok" if bus_ok else "error",
                 ),
@@ -598,7 +598,7 @@ class HardwareController(QObject):
                 ),
                 SystemStatusItem(
                     "camera",
-                    "全局相机",
+                    "相机",
                     "正常" if camera_ok else "异常",
                     "ok" if camera_ok else "error",
                     bundle.camera.detail,

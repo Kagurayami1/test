@@ -27,7 +27,7 @@ class RceshiVsensorCameraBackend(CameraBackend):
     """Loads ``sdk/cameras/vsensor/VSensorSDK.py`` + ``VSensorSDK.dll``; capture matches HardwareService."""
 
     key = "rceshi_vsensor"
-    label = "VSensor 结构光（与 3d_reconstruction/rceshi 同款 Python 封装）"
+    label = "VSensor 结构光相机"
 
     def __init__(
         self,

@@ -401,13 +401,13 @@ class WeldingMainWindow(QMainWindow):
         self.simulation_panel.show_geometry()
         if not GLOBAL_CAMERA_CAPTURE_PCD.is_file():
             self.log_panel.append_log(
-                "点云视图：尚未保存点云，请先使用「拍照并保存点云」。",
+                "采集结果：暂无数据，请先拍照保存。",
                 "WARN",
             )
             return
         self.geometry_view.load_point_cloud(GLOBAL_CAMERA_CAPTURE_PCD)
-        self.simulation_panel.set_scene_status("点云已加载")
-        self.status_monitor.set_program("点云检查")
+        self.simulation_panel.set_scene_status("采集结果已加载")
+        self.status_monitor.set_program("结果查看")
 
     def _on_camera_capture_requested(self, open_geometry_after: bool) -> None:
         if self.hardware_controller.capture_busy():
@@ -422,34 +422,34 @@ class WeldingMainWindow(QMainWindow):
     def _on_camera_capture_finished(self, ok: bool, message: str, open_geometry_after: bool) -> None:
         self.execution_panel.set_camera_capture_busy(False)
         if not ok:
-            QMessageBox.warning(self, "点云采集", message)
+            QMessageBox.warning(self, "拍照采集", message)
             return
         if open_geometry_after:
             self.simulation_panel.show_geometry()
             self.geometry_view.load_point_cloud(message)
-            self.simulation_panel.set_scene_status("点云已加载")
-            self.status_monitor.set_program("点云检查")
+            self.simulation_panel.set_scene_status("采集结果已加载")
+            self.status_monitor.set_program("结果查看")
         if self.execution_panel.simulation_point_cloud_overlay_enabled():
             self._overlay_camera_point_cloud_in_simulation(message)
-        self.execution_panel.set_status("点云已保存")
+        self.execution_panel.set_status("采集完成")
 
     def _overlay_camera_point_cloud_in_simulation(self, pcd_path: str) -> None:
         if self._point_cloud_overlay_busy:
-            self.log_panel.append_log("相机点云叠加：上一次转换尚未完成，请稍候。", "WARN")
+            self.log_panel.append_log("采集结果叠加：上一次处理尚未完成，请稍候。", "WARN")
             return
         pose = self.hardware_controller.capture_tcp_pose_mm_deg()
         if pose is None:
             pose = self.hardware_controller.last_raw_tcp_pose_mm_deg()
         if pose is None:
             self.log_panel.append_log(
-                "相机点云叠加：尚未收到机器人 TCP 位姿，无法转换到仿真坐标系。",
+                "采集结果叠加：尚未收到机器人位置，无法叠加到仿真画面。",
                 "WARN",
             )
             return
 
         self._point_cloud_overlay_busy = True
-        self.simulation_panel.set_scene_status("点云转换中…")
-        self.execution_panel.set_status("点云转换中…")
+        self.simulation_panel.set_scene_status("采集结果处理中…")
+        self.execution_panel.set_status("采集结果处理中…")
         runnable = PointCloudOverlayRunnable(
             self._overlay_signals,
             pcd_path=Path(pcd_path),
@@ -464,20 +464,20 @@ class WeldingMainWindow(QMainWindow):
     def _on_point_cloud_overlay_finished(self, ok: bool, result: object, message: str) -> None:
         self._point_cloud_overlay_busy = False
         if not ok or result is None:
-            self.log_panel.append_log(f"相机点云叠加：坐标转换失败：{message}", "WARN")
-            self.simulation_panel.set_scene_status("点云叠加失败")
-            self.execution_panel.set_status("点云叠加失败")
+            self.log_panel.append_log(f"采集结果叠加失败：{message}", "WARN")
+            self.simulation_panel.set_scene_status("叠加失败")
+            self.execution_panel.set_status("叠加失败")
             return
 
         self.sim_view.set_camera_point_cloud_overlay(result.points_m, result.colors)
         self.simulation_panel.show_simulation()
         gl = self.sim_view.gl_widget
         drawn = int(getattr(gl, "_last_point_cloud_drawn", 0)) if gl is not None else 0
-        self.simulation_panel.set_scene_status(f"点云叠加 {drawn}/{result.point_count} 点")
-        self.status_monitor.set_program("点云叠加")
+        self.simulation_panel.set_scene_status("采集结果已叠加")
+        self.status_monitor.set_program("结果叠加")
         msg, level = format_overlay_log_message(result, drawn=drawn)
         self.log_panel.append_log(msg, level)
-        self.execution_panel.set_status("点云已叠加")
+        self.execution_panel.set_status("采集结果已叠加")
 
     def _on_device_status_for_execution_panel(self, payload: object) -> None:
         if not isinstance(payload, dict):
@@ -510,7 +510,7 @@ class WeldingMainWindow(QMainWindow):
             self,
             "关于",
             f"{APP_NAME}\n"
-            "集成 MuJoCo 机器人仿真、点云/STL 显示和 TCP 轨迹可视化。",
+            "集成机器人仿真、工件显示、拍照采集和轨迹预览。",
         )
 
     def _load_point_cloud(self) -> None:
@@ -524,8 +524,8 @@ class WeldingMainWindow(QMainWindow):
             return
         self.simulation_panel.show_geometry()
         self.geometry_view.load_point_cloud(path)
-        self.simulation_panel.set_scene_status("点云已加载")
-        self.status_monitor.set_program("点云检查")
+        self.simulation_panel.set_scene_status("采集结果已加载")
+        self.status_monitor.set_program("结果查看")
 
     def _load_stl_model(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -538,14 +538,14 @@ class WeldingMainWindow(QMainWindow):
             return
         self.simulation_panel.show_geometry()
         self.geometry_view.load_stl(path)
-        self.simulation_panel.set_scene_status("STL 已加载")
+        self.simulation_panel.set_scene_status("工件模型已加载")
         self.status_monitor.set_program("模型检查")
 
     def _show_tcp_trajectory(self) -> None:
         points = self.sim_view.tcp_trajectory_points()
         self.simulation_panel.show_geometry()
         self.geometry_view.show_tcp_trajectory(points)
-        self.simulation_panel.set_scene_status(f"TCP 轨迹 {len(points)} 点")
+        self.simulation_panel.set_scene_status("轨迹已生成")
         self.status_monitor.set_program("轨迹预览")
         if len(points):
             p = points[-1]

@@ -41,9 +41,9 @@ class SystemStateOverlay(QFrame):
 
         self._value_labels: dict[str, QLabel] = {}
         for key, name, value, state in [
-            ("bus", "设备链路", "检测中…", "muted"),
+            ("bus", "设备连接", "检测中…", "muted"),
             ("robot", "机器人", "—", "muted"),
-            ("camera", "全局相机", "—", "muted"),
+            ("camera", "相机", "—", "muted"),
             ("welder", "焊机", "未接入", "error"),
             ("local_cam", "局部相机", "未接入", "error"),
             ("torch_clean", "清枪装置", "未接入", "error"),
@@ -116,7 +116,7 @@ class TcpTelemetryOverlay(QFrame):
         self._value_labels = {}
 
         # 第一列标题: TCP
-        tcp_title = QLabel("TCP（轴对齐）")
+        tcp_title = QLabel("TCP 位姿")
         tcp_title.setObjectName("tcpValue")
         layout.addWidget(tcp_title, 0, 0)
 
@@ -158,10 +158,7 @@ class TcpTelemetryOverlay(QFrame):
         ry_deg: float,
         rz_deg: float,
     ) -> None:
-        tip = (
-            "与仿真 TCP→IK 相同轴变换（-X,+Y,-Z mm； -Rx,+Ry,-Rz），非示教器原始数。"
-            "关节镜像时：MuJoCo 几何与实机 DH/工具略有差；TCP 镜像时：关节为 IK 多解不必等于实机读回。"
-        )
+        tip = "当前仿真画面使用的机器人末端位置与姿态。"
         self._value_labels["x"].setText(f"{x_mm:.3f} mm")
         self._value_labels["y"].setText(f"{y_mm:.3f} mm")
         self._value_labels["z"].setText(f"{z_mm:.3f} mm")

@@ -60,8 +60,8 @@ class ParameterPanel(QWidget):
         cell_box = QGroupBox("工站信息")
         cell_form = QFormLayout(cell_box)
         cell_form.addRow("工位", QLabel("WELD-CELL-09"))
-        cell_form.addRow("控制器", QLabel("Simulation / MuJoCo"))
-        cell_form.addRow("坐标单位", QLabel("m / rad"))
+        cell_form.addRow("控制方式", QLabel("仿真控制"))
+        cell_form.addRow("单位", QLabel("米 / 角度"))
         layout.addWidget(cell_box)
         layout.addStretch(1)
         return page

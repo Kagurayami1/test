@@ -131,7 +131,7 @@ class RceshiJakaRobotBackend(RobotBackend):
     """Same usage as ``3d_reconstruction/recon_gui/core/hardware_service.connect_robot`` / ``robot_module``."""
 
     key = "rceshi_jaka"
-    label = "节卡 JAKA（jkrc，与 3d_reconstruction/rceshi 同款资源布局）"
+    label = "节卡 JAKA 机器人"
 
     def __init__(
         self,

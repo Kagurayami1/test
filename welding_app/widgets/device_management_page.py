@@ -249,7 +249,7 @@ class DeviceManagementPage(QWidget):
         ops_layout.addLayout(tile_grid)
 
         return self._scroll_content(
-            _hero_banner("机器人连接与控制", "节卡机械臂 · 连接、上电与使能"),
+            _hero_banner("机器人连接与控制", "管理机器人连接、上电与使能"),
             self._build_robot_status_row(),
             self._build_robot_connection_section(),
             ops_host,
@@ -274,7 +274,7 @@ class DeviceManagementPage(QWidget):
 
         tile_grid = QGridLayout()
         tile_grid.setSpacing(10)
-        apply_tile = _action_tile("下发参数", "将 SDK 参数写入相机", "deviceTileGreen")
+        apply_tile = _action_tile("应用参数", "将当前参数写入相机", "deviceTileGreen")
         apply_tile.clicked.connect(self._emit_camera_parameter_values)
         refresh_tile = _action_tile("刷新状态", "重新读取连接与设备信息", "deviceTileBlue")
         refresh_tile.clicked.connect(self.refreshRequested.emit)
@@ -294,7 +294,7 @@ class DeviceManagementPage(QWidget):
         ops_layout.addLayout(self.camera_action_grid)
 
         return self._scroll_content(
-            _hero_banner("相机连接与控制", "VSensor 结构光 · 设备发现、连接与参数"),
+            _hero_banner("相机连接与控制", "管理相机连接、拍照参数与保护盖"),
             self._build_camera_status_row(),
             self._build_camera_connection_section(),
             ops_host,
@@ -319,7 +319,7 @@ class DeviceManagementPage(QWidget):
         grid.setSpacing(10)
         c1, self.camera_state_label = _icon_status_card("连接状态", "🔗", accent="connect")
         c2, self.camera_endpoint_card_label = _icon_status_card("设备地址", "📡", accent="info")
-        c3, self.camera_index_card_label = _icon_status_card("设备索引", "#", accent="info")
+        c3, self.camera_index_card_label = _icon_status_card("设备序号", "#", accent="info")
         grid.addWidget(c1, stretch=1)
         grid.addWidget(c2, stretch=2)
         grid.addWidget(c3, stretch=1)
@@ -350,12 +350,12 @@ class DeviceManagementPage(QWidget):
         self.robot_ip_edit = QLineEdit(DEFAULT_HARDWARE_ROBOT_IP)
         save_btn = QPushButton("💾")
         save_btn.setFixedSize(36, 34)
-        save_btn.setToolTip("保存 IP 到配置（演示）")
+        save_btn.setToolTip("保存当前 IP")
         save_btn.setObjectName("deviceActionButton")
         ip_row.addWidget(self.robot_ip_edit, stretch=1)
         ip_row.addWidget(save_btn)
 
-        sub_layout.addLayout(_field_row("驱动后端", self.robot_backend_combo))
+        sub_layout.addLayout(_field_row("设备类型", self.robot_backend_combo))
         sub_layout.addLayout(_field_row("机器人 IP", ip_host))
         layout.addWidget(sub)
         return host
@@ -387,8 +387,8 @@ class DeviceManagementPage(QWidget):
         self.camera_index_spin.setValue(DEFAULT_HARDWARE_CAMERA_DEVICE_INDEX)
         self.camera_index_spin.setMaximumWidth(160)
 
-        sub_layout.addLayout(_field_row("驱动后端", self.camera_backend_combo))
-        sub_layout.addLayout(_field_row("设备索引", self.camera_index_spin))
+        sub_layout.addLayout(_field_row("设备类型", self.camera_backend_combo))
+        sub_layout.addLayout(_field_row("设备序号", self.camera_index_spin))
         layout.addWidget(sub)
         return host
 
@@ -397,7 +397,7 @@ class DeviceManagementPage(QWidget):
         layout = QVBoxLayout(host)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
-        layout.addWidget(_section_title("相机 SDK 参数"))
+        layout.addWidget(_section_title("相机参数"))
 
         sub = QFrame()
         sub.setObjectName("deviceSubCard")
@@ -405,7 +405,7 @@ class DeviceManagementPage(QWidget):
         sub_inner.setContentsMargins(12, 12, 12, 12)
         sub_inner.setSpacing(8)
 
-        hint = QLabel("曝光、ROI、滤波等 · 需先连接相机后再下发")
+        hint = QLabel("曝光、范围、滤波等 · 连接相机后可应用")
         hint.setObjectName("deviceHeroSubtitle")
         sub_inner.addWidget(hint)
 
@@ -624,6 +624,6 @@ class DeviceManagementPage(QWidget):
             if widget is not None:
                 widget.deleteLater()
         for index, action in enumerate(actions):
-            tile = _action_tile(action.label, action.description or "执行相机 SDK 动作", "deviceTileBlue")
+            tile = _action_tile(action.label, action.description or "执行相机动作", "deviceTileBlue")
             tile.clicked.connect(lambda _checked=False, key=action.key: self.cameraActionRequested.emit(key))
             self.camera_action_grid.addWidget(tile, index // 3, index % 3)

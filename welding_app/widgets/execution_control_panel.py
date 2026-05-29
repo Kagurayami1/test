@@ -130,32 +130,30 @@ class ExecutionControlPanel(QWidget):
         layout.setContentsMargins(10, 14, 10, 10)
         layout.setSpacing(10)
 
-        self.capture_btn = QPushButton("拍照并保存点云")
+        self.capture_btn = QPushButton("拍照保存")
         self.capture_btn.setObjectName("primaryButton")
         self.capture_btn.setMinimumHeight(38)
         self._set_button_icon(self.capture_btn, "拍照.svg")
         self.capture_btn.setToolTip(
-            "调用已连接的全局相机采集一帧点云，覆盖保存为 "
-            "runtime/captured_point_clouds/global_camera_capture.pcd；"
-            "不切换中间视图（勾选叠加时更新仿真显示）。"
+            "使用已连接的相机采集当前工件数据；勾选叠加时会同步更新仿真画面。"
         )
         self.capture_btn.clicked.connect(lambda: self.cameraCaptureRequested.emit(False))
 
-        self.open_cloud_btn = QPushButton("打开点云视图")
+        self.open_cloud_btn = QPushButton("查看采集结果")
         self.open_cloud_btn.setObjectName("ghostButton")
         self.open_cloud_btn.setMinimumHeight(34)
         self.open_cloud_btn.setToolTip(
-            "切换到中间区域的点云视图，并加载最近一次保存的 global_camera_capture.pcd。"
+            "切换到采集结果视图，并加载最近一次拍照数据。"
         )
         self.open_cloud_btn.clicked.connect(self.openPointCloudViewRequested.emit)
 
-        self.overlay_cloud_check = QCheckBox("叠加到仿真坐标系")
+        self.overlay_cloud_check = QCheckBox("叠加到仿真画面")
         self.overlay_cloud_check.setChecked(True)
         self.overlay_cloud_check.setToolTip(
-            "拍照后使用手眼矩阵和当前机器人 TCP 位姿，将相机点云转换到 MuJoCo 仿真坐标系。"
+            "拍照后将采集结果显示到机器人仿真画面中。"
         )
 
-        self.clear_overlay_btn = QPushButton("清除仿真点云")
+        self.clear_overlay_btn = QPushButton("清除叠加结果")
         self.clear_overlay_btn.setObjectName("ghostButton")
         self.clear_overlay_btn.setMinimumHeight(30)
         self.clear_overlay_btn.clicked.connect(self.clearSimulationPointCloudRequested.emit)
@@ -174,16 +172,15 @@ class ExecutionControlPanel(QWidget):
         if busy:
             self.capture_btn.setText("采集中…")
         else:
-            self.capture_btn.setText("拍照并保存点云")
+            self.capture_btn.setText("拍照保存")
 
     def set_camera_connected(self, connected: bool) -> None:
         if connected:
             self.capture_btn.setToolTip(
-                "调用已连接的全局相机采集一帧点云，覆盖保存为 "
-                "runtime/captured_point_clouds/global_camera_capture.pcd。"
+                "使用已连接的相机采集当前工件数据。"
             )
         else:
-            self.capture_btn.setToolTip("请先在「设备管理」连接全局相机（VSensor）后再拍照。")
+            self.capture_btn.setToolTip("请先在「设备管理」连接相机后再拍照。")
 
     def _build_robot_loader(self) -> QGroupBox:
         box = QGroupBox("仿真模型")
@@ -208,16 +205,13 @@ class ExecutionControlPanel(QWidget):
         root.addLayout(row)
         self.joint_mirror_check = QCheckBox("实机关节同步到仿真")
         self.joint_mirror_check.setToolTip(
-            "用实机各轴角度驱动当前 MuJoCo 模型（节卡 jkrc 等支持关节读回的后端）。"
-            "建议仿真选用与实机一致的机型（如 jaka_A5_rvbust）。"
+            "用真实机器人各轴角度同步仿真姿态。建议选择与现场一致的机器人型号。"
         )
         self.joint_mirror_check.toggled.connect(self._on_joint_mirror_toggled)
         root.addWidget(self.joint_mirror_check)
         self.tcp_mirror_check = QCheckBox("实机 TCP 同步到仿真")
         self.tcp_mirror_check.setToolTip(
-            "用实机末端位姿经 MuJoCo IK 驱动仿真；与「实机关节同步」二选一。\n"
-            "勾选后会先短时自动做关节镜像，待仿真关节与实机读回对齐后再切换为 TCP 驱动（更易收敛）。\n"
-            "模型需含 attachment_site；有 scipy 且自由度≥6 时做 6D 位姿，否则仅跟踪位置。"
+            "用真实机器人末端位姿同步仿真位置；与「实机关节同步」二选一。"
         )
         self.tcp_mirror_check.toggled.connect(self._on_tcp_mirror_toggled)
         root.addWidget(self.tcp_mirror_check)
@@ -226,8 +220,8 @@ class ExecutionControlPanel(QWidget):
     def _build_robot_joint_test(self) -> QGroupBox:
         box = QGroupBox("仿真关节测试")
         box.setToolTip(
-            "仅驱动左侧 MuJoCo：将 6 轴目标角（度）写入模型并切到手动场景。\n"
-            "成功后自动暂停仿真步进以固定姿态（无 mj_step）；点「继续」恢复动力学。\n"
+            "手动调整仿真机器人 6 个关节角度。\n"
+            "成功后仿真会保持当前姿态；点「继续」恢复运行。\n"
             "若已勾选「实机关节同步」或「实机 TCP 同步」，本操作会自动关闭对应同步。\n"
             "请先加载机械臂模型；7 轴模型仅改前 6 轴。"
         )

@@ -7,7 +7,6 @@ from typing import Any, Literal
 
 import numpy as np
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (
     QColorDialog,
@@ -76,6 +75,7 @@ class GeometryView(QWidget):
         super().__init__()
         self._context_menu_enabled = bool(context_menu_enabled)
         self._plotter_ready = False
+        self._plotter_initializing = False
         self._plotter_widget: QWidget | None = None
         self._pv: Any = None
 
@@ -130,31 +130,40 @@ class GeometryView(QWidget):
     def ensure_plotter_ready(self) -> None:
         if self._plotter_ready:
             return
+        if self._plotter_initializing:
+            return
 
-        if self._plotter_placeholder is not None:
-            self._plotter_placeholder.setText("正在初始化 3D 引擎…")
-            QApplication.processEvents()
+        self._plotter_initializing = True
+        try:
+            if self._plotter_placeholder is not None:
+                self._plotter_placeholder.setText("正在初始化 3D 引擎…")
 
-        pv, QtInteractor = _import_pyvista()
-        self._pv = pv
-        plotter = QtInteractor(self)
-        plotter.set_background("#0b0f14", top="#151b22")
-        plotter.enable_trackball_style()
-        plotter.add_axes(line_width=2, labels_off=True)
-        self._add_reference_floor(plotter, pv)
+            pv, QtInteractor = _import_pyvista()
+            self._pv = pv
+            plotter = QtInteractor(self)
+            plotter.set_background("#0b0f14", top="#151b22")
+            plotter.enable_trackball_style()
+            plotter.add_axes(line_width=2, labels_off=True)
+            self._add_reference_floor(plotter, pv)
 
-        placeholder_idx = self._view_stack.indexOf(self._plotter_placeholder)
-        self._view_stack.removeWidget(self._plotter_placeholder)
-        self._plotter_placeholder.deleteLater()
-        self._plotter_placeholder = None  # type: ignore[assignment]
-        self._view_stack.insertWidget(placeholder_idx, plotter)
+            placeholder = self._plotter_placeholder
+            placeholder_idx = self._view_stack.indexOf(placeholder) if placeholder is not None else 0
+            if placeholder_idx < 0:
+                placeholder_idx = 0
+            if placeholder is not None:
+                self._view_stack.removeWidget(placeholder)
+                placeholder.deleteLater()
+                self._plotter_placeholder = None
+            self._view_stack.insertWidget(placeholder_idx, plotter)
 
-        if self._context_menu_enabled:
-            plotter.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            plotter.customContextMenuRequested.connect(self._on_context_menu)
+            if self._context_menu_enabled:
+                plotter.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                plotter.customContextMenuRequested.connect(self._on_context_menu)
 
-        self._plotter_widget = plotter
-        self._plotter_ready = True
+            self._plotter_widget = plotter
+            self._plotter_ready = True
+        finally:
+            self._plotter_initializing = False
 
     def _add_reference_floor(self, plotter: Any, pv: Any) -> None:
         try:
@@ -211,7 +220,7 @@ class GeometryView(QWidget):
 
     def _show_point_cloud_mode(self) -> None:
         if self._last_pcd_path is None:
-            self.logMessage.emit("尚未加载点云，请先拍照或导入 PCD。", "WARN")
+            self.logMessage.emit("尚未加载采集结果，请先拍照或导入文件。", "WARN")
             return
         self._reload_point_cloud()
 
@@ -245,7 +254,7 @@ class GeometryView(QWidget):
             self.logMessage.emit("点云颜色已设置，加载点云后生效。", "INFO")
             return
         self._reload_point_cloud()
-        self.logMessage.emit(f"点云颜色已设为 {hex_color}", "INFO")
+        self.logMessage.emit("显示颜色已更新。", "INFO")
 
     def _reload_point_cloud(self) -> None:
         if self._last_pcd_path is None:
@@ -260,7 +269,7 @@ class GeometryView(QWidget):
     def _show_point_cloud_view(self) -> None:
         if self._plotter_ready:
             self._view_stack.setCurrentWidget(self.plotter)
-        else:
+        elif self._plotter_placeholder is not None:
             self._view_stack.setCurrentWidget(self._plotter_placeholder)
 
     def resizeEvent(self, event) -> None:  # noqa: N802
@@ -322,7 +331,7 @@ class GeometryView(QWidget):
         self._display_mode = "point_cloud"
         self._show_point_cloud_view()
         self.plotter.reset_camera()
-        self.logMessage.emit(f"已加载点云：{Path(path).name}，点数 {len(cloud.points)}", "INFO")
+        self.logMessage.emit("采集结果已加载。", "INFO")
 
     def load_stl(
         self,
@@ -373,12 +382,11 @@ class GeometryView(QWidget):
         self.plotter.reset_camera()
         if translation is not None:
             self.logMessage.emit(
-                f"已加载 STL：{stl_path.name}（已按同主名 PCD/焊缝坐标自动平移 "
-                f"{translation[0]:.1f}, {translation[1]:.1f}, {translation[2]:.1f} mm）",
+                f"工件模型已加载：{stl_path.name}",
                 "INFO",
             )
         else:
-            self.logMessage.emit(f"已加载 STL：{stl_path.name}", "INFO")
+            self.logMessage.emit(f"工件模型已加载：{stl_path.name}", "INFO")
 
     def clear_all_weld_overlays(self) -> None:
         if not self._plotter_ready:

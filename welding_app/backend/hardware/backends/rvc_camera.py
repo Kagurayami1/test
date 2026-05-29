@@ -36,7 +36,7 @@ class RvcCameraBackend(CameraBackend):
     """PyRVC / RVC-M camera backend with point-cloud capture to project PCD."""
 
     key = "rvc"
-    label = "RVC-M 双目相机（PyRVC）"
+    label = "RVC-M 双目相机"
 
     def __init__(
         self,
@@ -246,7 +246,7 @@ class RvcCameraBackend(CameraBackend):
             return ()
         return (
             DeviceActionSpec("toggle_protective_cover", "翻盖开关", "按当前状态打开或关闭翻盖"),
-            DeviceActionSpec("reset_protective_cover", "复位翻盖", "复位 RVC 相机保护盖"),
+            DeviceActionSpec("reset_protective_cover", "复位翻盖", "复位相机保护盖"),
         )
 
     def run_action(self, key: str) -> None:

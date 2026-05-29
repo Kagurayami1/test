@@ -110,7 +110,7 @@ class SimulationView(QWidget):
             self.gl_widget.set_mirror_real_robot(self._mirror_real_robot_desired)
         if log:
             self.logMessage.emit(
-                "已开启实机关节同步到仿真（建议加载与实机一致的机械臂模型，如 jaka_A5 / jaka_A5_rvbust）"
+                "已开启实机关节同步到仿真。"
                 if on
                 else "已关闭实机关节同步",
                 "INFO",
@@ -120,9 +120,7 @@ class SimulationView(QWidget):
         self._mirror_tcp_desired = bool(on)
         if log:
             self.logMessage.emit(
-                "已开启实机 TCP（位姿）同步到仿真：末端需为 attachment_site；"
-                "节卡姿态 R=Rz·Ry·Rx；相对 SDK 对 -X,+Y,-Z(mm) 与 -Rx,+Ry,-Rz(rad) 再乘标定。"
-                "可选 assets/jaka_A5/tcp_calib.json 或 assets/jaka_A5_rvbust/tcp_calib.json。"
+                "已开启实机 TCP 位姿同步到仿真。"
                 if on
                 else "已关闭实机 TCP 同步到仿真",
                 "INFO",
@@ -221,7 +219,7 @@ class SimulationView(QWidget):
             self.gl_widget.set_mirror_real_robot(False)
             self.realRobotMirrorDisabledForSimTest.emit()
             self.logMessage.emit(
-                "已自动关闭「实机关节同步」（否则实机轮询会覆盖仿真目标角，姿态会像下垂）。",
+                "已自动关闭「实机关节同步」，避免覆盖手动测试姿态。",
                 "WARN",
             )
         if self._mirror_tcp_desired:
@@ -229,8 +227,7 @@ class SimulationView(QWidget):
             self.realRobotTcpMirrorDisabledForSimTest.emit()
             self.logMessage.emit("仿真关节测试：已自动关闭「实机 TCP 同步」。", "WARN")
         self.logMessage.emit(
-            f"仿真已运动到目标关节（度）：{', '.join(f'{float(degrees[i]):.2f}' for i in range(6))}"
-            "；已自动暂停仿真以固定姿态（无 mj_step，点「继续」恢复动力学）。",
+            "仿真机器人已运动到目标姿态，并保持当前状态。",
             "INFO",
         )
         self.set_paused(True, log=False)
