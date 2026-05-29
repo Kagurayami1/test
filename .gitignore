@@ -18,8 +18,4 @@ build/
 venv/
 env/
 
-# Vendor native binaries (keep Python shims / README in git)
-sdk/**/*.dll
-sdk/**/*.pyd
-sdk/**/*.so
-sdk/**/*.dylib
+
