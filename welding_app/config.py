@@ -38,26 +38,47 @@ SIMULATION_CPU_MODE = _env_flag("QIYU_SIM_CPU_MODE")
 
 _pc_max_default = "5000" if SIMULATION_CPU_MODE else "12000"
 _pc_read_default = "80000" if SIMULATION_CPU_MODE else "200000"
-# 仿真叠加：先读入 read_max，随机抽稀到 max_points；绘制见 point_cloud_gl（与 MuJoCo 共用核显 OpenGL）
+# 仿真叠加：0 表示读取/显示全部点；绘制见 point_cloud_gl（优先用 GPU VBO，与 MuJoCo 共用 OpenGL 上下文）
 SIMULATION_POINT_CLOUD_MAX_POINTS = int(
-    os.environ.get("QIYU_SIM_POINT_CLOUD_MAX_POINTS", _pc_max_default)
+    os.environ.get("QIYU_SIM_POINT_CLOUD_MAX_POINTS", "0" if not SIMULATION_CPU_MODE else _pc_max_default)
 )
 SIMULATION_POINT_CLOUD_READ_MAX = int(
-    os.environ.get("QIYU_SIM_POINT_CLOUD_READ_MAX", _pc_read_default)
+    os.environ.get("QIYU_SIM_POINT_CLOUD_READ_MAX", "0" if not SIMULATION_CPU_MODE else _pc_read_default)
 )
 SIMULATION_POINT_CLOUD_RADIUS_M = float(os.environ.get("QIYU_SIM_POINT_CLOUD_RADIUS_M", "0.001"))
 SIMULATION_POINT_CLOUD_GL_POINT_SIZE = float(
-    os.environ.get("QIYU_SIM_POINT_CLOUD_GL_POINT_SIZE", "1.5")
+    os.environ.get("QIYU_SIM_POINT_CLOUD_GL_POINT_SIZE", "5.0")
 )
+SIMULATION_POINT_CLOUD_GL_RENDER_MODE = os.environ.get(
+    "QIYU_SIM_POINT_CLOUD_GL_RENDER_MODE",
+    "points",
+).strip().lower()
+SIMULATION_POINT_CLOUD_GL_QUAD_RADIUS_M = float(
+    os.environ.get("QIYU_SIM_POINT_CLOUD_GL_QUAD_RADIUS_M", "0.0018")
+)
+SIMULATION_POINT_CLOUD_GL_HALO_SCALE = float(
+    os.environ.get("QIYU_SIM_POINT_CLOUD_GL_HALO_SCALE", "2.2")
+)
+SIMULATION_POINT_CLOUD_GL_HALO_ALPHA = float(
+    os.environ.get("QIYU_SIM_POINT_CLOUD_GL_HALO_ALPHA", "0.18")
+)
+SIMULATION_POINT_CLOUD_GL_DEPTH_TEST = os.environ.get(
+    "QIYU_SIM_POINT_CLOUD_GL_DEPTH_TEST",
+    "0",
+).strip().lower() not in ("0", "false", "no")
+SIMULATION_POINT_CLOUD_GL_FORCE_SOLID_COLOR = os.environ.get(
+    "QIYU_SIM_POINT_CLOUD_GL_FORCE_SOLID_COLOR",
+    "1",
+).strip().lower() not in ("0", "false", "no")
 # 关闭 GL 时回退 MuJoCo 装饰球（纯 CPU 逐点建 geom，点数必须很少）
 SIMULATION_POINT_CLOUD_MUJOCO_FALLBACK_MAX = int(
     os.environ.get(
         "QIYU_SIM_POINT_CLOUD_MUJOCO_FALLBACK_MAX",
-        "2000" if SIMULATION_CPU_MODE else "3500",
+        "2000" if SIMULATION_CPU_MODE else "25000",
     )
 )
 # CPU 模式仍默认开 GL（与 MuJoCo 共用核显）；仅显式 QIYU_SIM_POINT_CLOUD_USE_GL=0 时改用装饰球
-SIMULATION_POINT_CLOUD_USE_GL = os.environ.get("QIYU_SIM_POINT_CLOUD_USE_GL", "1").strip().lower() not in (
+SIMULATION_POINT_CLOUD_USE_GL = os.environ.get("QIYU_SIM_POINT_CLOUD_USE_GL", "0").strip().lower() not in (
     "0",
     "false",
     "no",
@@ -94,6 +115,10 @@ DEFAULT_SIM_MODEL_KEY = "jaka_A5_rvbust"
 # 真实硬件后端；可用环境变量覆盖，便于替换机器人或相机厂家实现。
 DEFAULT_HARDWARE_ROBOT_BACKEND = os.environ.get("QIYU_ROBOT_BACKEND", "rceshi_jaka")
 DEFAULT_HARDWARE_CAMERA_BACKEND = os.environ.get("QIYU_CAMERA_BACKEND", "rceshi_vsensor")
+DEFAULT_DEVICE_MANAGEMENT_CAMERA_BACKEND = os.environ.get(
+    "QIYU_DEVICE_CAMERA_BACKEND",
+    os.environ.get("QIYU_CAMERA_BACKEND", "rvc"),
+)
 DEFAULT_HARDWARE_ROBOT_IP = os.environ.get("QIYU_ROBOT_IP", "192.168.1.10")
 DEFAULT_HARDWARE_CAMERA_DEVICE_INDEX = int(os.environ.get("QIYU_CAMERA_DEVICE_INDEX", "0"))
 

@@ -399,6 +399,16 @@ class ArmSimulationCore:
                 if self.mirror_real_robot and self._mirror_joint_targets is not None:
                     desired = self._mirror_joint_targets
                     self.control_state.manual_targets[:] = desired
+                    off = self.qpos_offset
+                    v0 = self.qvel_offset
+                    self.data.qpos[off : off + self.num_joints] = desired
+                    self.data.qvel[v0 : v0 + self.num_joints] = 0.0
+                    if self.position_actuators:
+                        self.data.ctrl[: self.num_joints] = desired
+                    else:
+                        self.data.ctrl[: self.num_joints] = 0.0
+                    mujoco.mj_forward(self.model, self.data)
+                    continue
                 else:
                     desired = self.active_scenario.update(
                         self.model.opt.timestep, self.control_state, self.data

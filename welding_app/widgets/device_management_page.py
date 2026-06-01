@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from welding_app.backend.hardware.types import DeviceActionSpec, DeviceParameterSpec
 from welding_app.backend.hardware.factories import list_camera_backends
 from welding_app.config import (
+    DEFAULT_DEVICE_MANAGEMENT_CAMERA_BACKEND,
     DEFAULT_HARDWARE_CAMERA_BACKEND,
     DEFAULT_HARDWARE_CAMERA_DEVICE_INDEX,
     DEFAULT_HARDWARE_ROBOT_BACKEND,
@@ -380,7 +381,7 @@ class DeviceManagementPage(QWidget):
             self.camera_backend_combo.addItem(label, key)
         if not backends:
             self.camera_backend_combo.addItem(DEFAULT_HARDWARE_CAMERA_BACKEND, DEFAULT_HARDWARE_CAMERA_BACKEND)
-        self._set_combo_text(self.camera_backend_combo, DEFAULT_HARDWARE_CAMERA_BACKEND)
+        self._set_combo_text(self.camera_backend_combo, DEFAULT_DEVICE_MANAGEMENT_CAMERA_BACKEND)
 
         self.camera_index_spin = QSpinBox()
         self.camera_index_spin.setRange(0, 32)
@@ -431,7 +432,8 @@ class DeviceManagementPage(QWidget):
         robot_backend = str(payload.get("robot_backend", DEFAULT_HARDWARE_ROBOT_BACKEND))
         camera_backend = str(payload.get("camera_backend", DEFAULT_HARDWARE_CAMERA_BACKEND))
         self._set_combo_text(self.robot_backend_combo, robot_backend)
-        self._set_combo_text(self.camera_backend_combo, camera_backend)
+        if bool(getattr(camera, "ok", False)):
+            self._set_combo_text(self.camera_backend_combo, camera_backend)
 
         self.robot_ip_edit.setText(str(payload.get("robot_ip", self.robot_ip_edit.text())))
         device_index = int(payload.get("camera_device_index", self.camera_index_spin.value()) or 0)

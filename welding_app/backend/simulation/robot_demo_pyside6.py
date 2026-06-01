@@ -297,7 +297,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self.core = ArmSimulationCore(model_path, model_config)
         
         # maxgeom 需足够大：updateScene 填满后若超限会丢弃末尾几何体（障碍物常在 XML 末尾）
-        self.scene = mujoco.MjvScene(self.core.model, maxgeom=10000)
+        self.scene = mujoco.MjvScene(self.core.model, maxgeom=self._scene_maxgeom())
         
         # 延迟创建渲染上下文直到第一次 paintGL
         self.context = None
@@ -355,7 +355,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self.model_key = model_key
         self.core = ArmSimulationCore(model_path, model_config)
         self.core.mirror_real_robot = self._mirror_real_robot_enabled
-        self.scene = mujoco.MjvScene(self.core.model, maxgeom=10000)
+        self.scene = mujoco.MjvScene(self.core.model, maxgeom=self._scene_maxgeom())
         self._enable_ground_reflection()
         # 重新创建渲染上下文（model 变更后必须新建）
         self.context = mujoco.MjrContext(self.core.model, mujoco.mjtFontScale.mjFONTSCALE_150)
@@ -375,6 +375,9 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self._ghost_data = None
         self._goal_drag_data = None
         self._sync_viewport_timers()
+
+    def _scene_maxgeom(self) -> int:
+        return max(10000, int(SIMULATION_POINT_CLOUD_MUJOCO_FALLBACK_MAX) + 10000)
 
     def _reflection_flag_index(self) -> int:
         try:
@@ -478,7 +481,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
                     color_arr = color_arr.astype(np.float32) / 255.0
                 color_values = np.clip(color_arr.astype(np.float32), 0.0, 1.0)
 
-        if len(points) > max_points:
+        max_points = int(max_points)
+        if max_points > 0 and len(points) > max_points:
             step = int(np.ceil(len(points) / max_points))
             points = points[::step]
             if color_values is not None:
@@ -496,12 +500,15 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 color_values,
                 point_size_px=self._gl_point_size_px,
             )
+            self._last_point_cloud_drawn = int(uploaded)
             if uploaded == 0 and len(points) > 0:
                 use_gl = False
                 self._gl_point_cloud_disabled = True
         if not use_gl:
             self._pc_gl.clear()
             self._cap_points_for_mujoco_sphere_fallback()
+            if self.render_timer.isActive():
+                self.render_timer.setInterval(max(self._render_interval_ms, 33))
 
         self._fit_camera_to_points(points)
         self._apply_floor_reflection_policy()
@@ -514,6 +521,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self._last_point_cloud_total = 0
         self._gl_point_cloud_disabled = False
         self._pc_gl.clear()
+        if self.render_timer.isActive():
+            self.render_timer.setInterval(self._render_interval_ms)
         self._apply_floor_reflection_policy()
         self.update()
 
@@ -633,7 +642,11 @@ class MuJoCoGLWidget(QOpenGLWidget):
             and not self._gl_point_cloud_disabled
             and self._pc_gl.count > 0
         ):
-            drawn = self._pc_gl.draw()
+            drawn = self._pc_gl.draw(
+                scene_camera=self.scene.camera[0],
+                viewport_width=width,
+                viewport_height=height,
+            )
             if drawn == 0:
                 self._gl_point_cloud_disabled = True
                 self._cap_points_for_mujoco_sphere_fallback()
@@ -926,6 +939,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
     def _draw_camera_point_cloud(self) -> None:
         if self.camera_point_cloud_points is None or self.scene is None:
             self._last_point_cloud_drawn = 0
+            self._pc_gl.last_render_mode = "none"
             return
         identity = np.eye(3, dtype=np.float64).flatten()
         r, g, b = SIMULATION_POINT_CLOUD_DEFAULT_RGB_01
@@ -957,6 +971,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
             self.scene.ngeom += 1
             drawn += 1
         self._last_point_cloud_drawn = drawn
+        self._pc_gl.last_render_mode = "mujoco-spheres"
+        self._pc_gl.last_render_error = ""
 
     # ==================================================================
     #  Interactive Marker (MoveIt-style Gizmo)

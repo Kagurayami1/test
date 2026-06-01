@@ -52,6 +52,7 @@ def _decode_rgb(values: np.ndarray) -> np.ndarray:
 
 
 def read_pcd(path: str | Path, *, max_points: int = 600_000) -> PcdCloud:
+    cap = int(max_points)
     data = Path(path).read_bytes()
     marker = b"\nDATA "
     idx = data.find(marker)
@@ -80,8 +81,8 @@ def read_pcd(path: str | Path, *, max_points: int = 600_000) -> PcdCloud:
 
     if data_kind == "ascii":
         lines = payload.decode("utf-8", errors="ignore").splitlines()
-        if len(lines) > max_points:
-            step = max(1, len(lines) // max_points)
+        if cap > 0 and len(lines) > cap:
+            step = max(1, len(lines) // cap)
             lines = lines[::step]
         arr = np.loadtxt(lines, dtype=np.float64)
         if arr.ndim == 1:
@@ -104,8 +105,8 @@ def read_pcd(path: str | Path, *, max_points: int = 600_000) -> PcdCloud:
     else:
         raise ValueError(f"Unsupported PCD DATA type: {data_kind}")
 
-    if len(points) > max_points:
-        step = int(np.ceil(len(points) / max_points))
+    if cap > 0 and len(points) > cap:
+        step = int(np.ceil(len(points) / cap))
         points = points[::step]
         if colors is not None:
             colors = colors[::step]

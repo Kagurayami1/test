@@ -476,8 +476,31 @@ class WeldingMainWindow(QMainWindow):
         self.simulation_panel.set_scene_status("采集结果已叠加")
         self.status_monitor.set_program("结果叠加")
         msg, level = format_overlay_log_message(result, drawn=drawn)
+        if drawn == 0 and getattr(result, "point_count", 0) > 0:
+            msg, level = "采集结果已叠加到仿真画面，等待首帧绘制。", "INFO"
         self.log_panel.append_log(msg, level)
+        QTimer.singleShot(250, self._log_sim_point_cloud_render_state)
         self.execution_panel.set_status("采集结果已叠加")
+
+    def _log_sim_point_cloud_render_state(self) -> None:
+        gl = self.sim_view.gl_widget
+        renderer = getattr(gl, "_pc_gl", None) if gl is not None else None
+        if renderer is None:
+            return
+        mode = str(getattr(renderer, "last_render_mode", "unknown"))
+        err = str(getattr(renderer, "last_render_error", ""))
+        total = int(getattr(gl, "_last_point_cloud_total", 0))
+        drawn = int(getattr(gl, "_last_point_cloud_drawn", 0))
+        if err:
+            self.log_panel.append_log(
+                f"仿真点云渲染：mode={mode}, drawn={drawn}/{total}, error={err}",
+                "WARN",
+            )
+        else:
+            self.log_panel.append_log(
+                f"仿真点云渲染：mode={mode}, drawn={drawn}/{total}",
+                "INFO",
+            )
 
     def _on_device_status_for_execution_panel(self, payload: object) -> None:
         if not isinstance(payload, dict):

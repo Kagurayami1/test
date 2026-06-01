@@ -60,7 +60,7 @@ def transform_capture_to_mujoco_sim(
         list(overlay_config.sim_from_base) if overlay_config.sim_from_base else None
     )
 
-    read_cap = int(read_max_points) if read_max_points is not None else max(max_points, 1)
+    read_cap = int(read_max_points) if read_max_points is not None else int(max_points)
     cloud = read_pcd(pcd_path, max_points=read_cap)
     cloud = subsample_pcd_cloud(cloud, max_points)
     camera_points = apply_camera_frame_fixes(cloud.points, overlay_config)
@@ -73,13 +73,20 @@ def transform_capture_to_mujoco_sim(
     )
     points_m = apply_point_cloud_overlay_config(points_m, overlay_config)
 
+    color_source = cloud.colors
+    finite = np.isfinite(points_m).all(axis=1)
+    if not finite.all():
+        points_m = points_m[finite]
+        if color_source is not None and len(color_source) == len(finite):
+            color_source = color_source[finite]
+
     if len(points_m) == 0:
         raise ValueError("Point cloud has no finite points after transform.")
 
     mins = points_m.min(axis=0)
     maxs = points_m.max(axis=0)
     display_colors = resolve_overlay_display_colors(
-        cloud.colors,
+        color_source,
         config=overlay_config,
         n_points=len(points_m),
     )

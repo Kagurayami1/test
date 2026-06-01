@@ -11,8 +11,8 @@ if defined CONDA_PREFIX (
 
 "%PYTHON_EXE%" --version >nul 2>nul
 if errorlevel 1 (
-    echo Python not found. Activate the qiyu conda environment first:
-    echo   conda activate qiyu
+    echo Python not found. Activate the robot-planning-sim conda environment first:
+    echo   conda activate robot-planning-sim
     pause
     exit /b 1
 )
@@ -26,7 +26,7 @@ if errorlevel 1 (
     echo.
     echo Missing one or more required packages in the current Python environment.
     echo Recommended setup:
-    echo   conda activate qiyu
+    echo   conda activate robot-planning-sim
     echo   cd /d %CD%
     echo   start.bat
     pause
@@ -36,7 +36,7 @@ if errorlevel 1 (
 "%PYTHON_EXE%" main.py
 if errorlevel 1 (
     echo.
-    echo Startup failed. Make sure the qiyu conda environment is active.
+    echo Startup failed. Make sure the robot-planning-sim conda environment is active.
     pause
 )
 exit /b %errorlevel%

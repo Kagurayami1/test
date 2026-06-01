@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import time
 from pathlib import Path
 
@@ -42,6 +43,13 @@ from welding_app.widgets.simulation_panel import SimulationPanel
 from welding_app.widgets.status_monitor import StatusMonitor
 
 
+JOINT_MIRROR_ALPHA = 0.35
+JOINT_MIRROR_DEADBAND_RAD = 0.002
+TCP_MIRROR_ALPHA = 0.30
+TCP_MIRROR_POS_DEADBAND_MM = 0.20
+TCP_MIRROR_ROT_DEADBAND_RAD = 0.002
+
+
 class HardwareController(QObject):
     """Owns persistent hardware sessions and keeps related UI panels in sync."""
 
@@ -80,9 +88,13 @@ class HardwareController(QObject):
         self._tcp_warmup = TcpMirrorWarmup()
         self._tcp_warmup_timer: QTimer | None = None
         self._last_joint_rad: tuple[float, ...] | None = None
+        self._filtered_joint_rad: tuple[float, ...] | None = None
+        self._last_applied_joint_rad: tuple[float, ...] | None = None
         self._last_raw_tcp_pose_mm_deg: tuple[float, float, float, float, float, float] | None = None
         self._capture_tcp_pose_mm_deg: tuple[float, float, float, float, float, float] | None = None
         self._last_aligned_tcp_pose_mm_deg: tuple[float, float, float, float, float, float] | None = None
+        self._filtered_tcp_pose_mm_rad: tuple[float, float, float, float, float, float] | None = None
+        self._last_applied_tcp_pose_mm_rad: tuple[float, float, float, float, float, float] | None = None
 
         self._probe_signals = HardwareProbeSignals(self)
         self._probe_signals.finished.connect(
@@ -120,6 +132,8 @@ class HardwareController(QObject):
         if not enabled:
             self._stop_tcp_mirror_warmup(clear_joint_from_warmup=True)
             self._tcp_mirror_enabled = False
+            self._filtered_tcp_pose_mm_rad = None
+            self._last_applied_tcp_pose_mm_rad = None
             self._tcp_poll_thread.set_pose_rad_enabled(False)
             self._tcp_poll_thread.set_joint_poll_enabled(self._joint_mirror_enabled)
             self._simulation_panel.set_real_robot_tcp_mirror_enabled(False, log=True)
@@ -134,9 +148,14 @@ class HardwareController(QObject):
             self.tcp_mirror_warmup_cancelled.emit()
         if enabled:
             self._tcp_mirror_enabled = False
+            self._filtered_tcp_pose_mm_rad = None
+            self._last_applied_tcp_pose_mm_rad = None
             self._simulation_panel.set_real_robot_tcp_mirror_enabled(False, log=True)
             self._tcp_poll_thread.set_pose_rad_enabled(False)
         self._joint_mirror_enabled = bool(enabled)
+        if not self._joint_mirror_enabled:
+            self._filtered_joint_rad = None
+            self._last_applied_joint_rad = None
         self._tcp_poll_thread.set_joint_poll_enabled(self._joint_mirror_enabled)
         self._simulation_panel.set_real_robot_joint_mirror_enabled(self._joint_mirror_enabled, log=True)
         if changed:
@@ -235,8 +254,11 @@ class HardwareController(QObject):
     ) -> None:
         if not self._tcp_mirror_enabled:
             return
+        filtered = self._filter_tcp_pose_mm_rad((x_mm, y_mm, z_mm, rx_rad, ry_rad, rz_rad))
+        if filtered is None:
+            return
         self._simulation_panel.apply_real_robot_tcp_pose_mm_rad(
-            x_mm, y_mm, z_mm, rx_rad, ry_rad, rz_rad
+            *filtered
         )
 
     def _on_real_robot_joints_rad(self, joints: object) -> None:
@@ -261,7 +283,68 @@ class HardwareController(QObject):
                     "WARN",
                 )
         if self._joint_mirror_enabled:
-            self._simulation_panel.apply_real_robot_joint_mirror(vals)
+            filtered = self._filter_joint_mirror(vals)
+            if filtered is not None:
+                self._simulation_panel.apply_real_robot_joint_mirror(filtered)
+
+    def _filter_joint_mirror(self, joints: tuple[float, ...]) -> tuple[float, ...] | None:
+        if self._filtered_joint_rad is None or len(self._filtered_joint_rad) != len(joints):
+            self._filtered_joint_rad = joints
+            self._last_applied_joint_rad = joints
+            return joints
+
+        prev = self._filtered_joint_rad
+        smoothed = tuple(
+            prev[i] + JOINT_MIRROR_ALPHA * self._angular_delta(joints[i], prev[i])
+            for i in range(len(joints))
+        )
+        self._filtered_joint_rad = smoothed
+
+        last = self._last_applied_joint_rad
+        if last is not None and len(last) == len(smoothed):
+            max_delta = max(abs(self._angular_delta(smoothed[i], last[i])) for i in range(len(smoothed)))
+            if max_delta < JOINT_MIRROR_DEADBAND_RAD:
+                return None
+
+        self._last_applied_joint_rad = smoothed
+        return smoothed
+
+    def _filter_tcp_pose_mm_rad(
+        self,
+        pose: tuple[float, float, float, float, float, float],
+    ) -> tuple[float, float, float, float, float, float] | None:
+        if self._filtered_tcp_pose_mm_rad is None:
+            self._filtered_tcp_pose_mm_rad = pose
+            self._last_applied_tcp_pose_mm_rad = pose
+            return pose
+
+        prev = self._filtered_tcp_pose_mm_rad
+        smoothed = (
+            prev[0] + TCP_MIRROR_ALPHA * (pose[0] - prev[0]),
+            prev[1] + TCP_MIRROR_ALPHA * (pose[1] - prev[1]),
+            prev[2] + TCP_MIRROR_ALPHA * (pose[2] - prev[2]),
+            prev[3] + TCP_MIRROR_ALPHA * self._angular_delta(pose[3], prev[3]),
+            prev[4] + TCP_MIRROR_ALPHA * self._angular_delta(pose[4], prev[4]),
+            prev[5] + TCP_MIRROR_ALPHA * self._angular_delta(pose[5], prev[5]),
+        )
+        self._filtered_tcp_pose_mm_rad = smoothed
+
+        last = self._last_applied_tcp_pose_mm_rad
+        if last is not None:
+            max_pos_delta = max(abs(smoothed[i] - last[i]) for i in range(3))
+            max_rot_delta = max(abs(self._angular_delta(smoothed[i], last[i])) for i in range(3, 6))
+            if (
+                max_pos_delta < TCP_MIRROR_POS_DEADBAND_MM
+                and max_rot_delta < TCP_MIRROR_ROT_DEADBAND_RAD
+            ):
+                return None
+
+        self._last_applied_tcp_pose_mm_rad = smoothed
+        return smoothed
+
+    @staticmethod
+    def _angular_delta(target: float, reference: float) -> float:
+        return math.atan2(math.sin(target - reference), math.cos(target - reference))
 
     def _stop_tcp_mirror_warmup(self, *, clear_joint_from_warmup: bool) -> None:
         was = self._tcp_warmup.stop()
@@ -278,9 +361,13 @@ class HardwareController(QObject):
         self._stop_tcp_mirror_warmup(clear_joint_from_warmup=True)
         self._tcp_warmup.stop()
         self._tcp_mirror_enabled = True
+        self._filtered_tcp_pose_mm_rad = None
+        self._last_applied_tcp_pose_mm_rad = None
         self._tcp_poll_thread.set_pose_rad_enabled(True)
         self._simulation_panel.set_real_robot_tcp_mirror_enabled(True, log=True)
         self._joint_mirror_enabled = False
+        self._filtered_joint_rad = None
+        self._last_applied_joint_rad = None
         self._tcp_poll_thread.set_joint_poll_enabled(False)
         self._simulation_panel.set_real_robot_joint_mirror_enabled(False, log=False)
         self._log_panel.append_log(

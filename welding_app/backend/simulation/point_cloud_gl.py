@@ -66,7 +66,7 @@ class SimulationPointCloudGL:
         self._point_size_px = max(1.0, float(point_size_px))
         return int(len(points))
 
-    def draw(self) -> int:
+    def draw(self, *args: object, **kwargs: object) -> int:
         """Draw using the current GL state left by MuJoCo ``mjr_render``."""
         if GL is None or self._points is None or len(self._points) == 0:
             return 0

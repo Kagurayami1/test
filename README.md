@@ -1,4 +1,4 @@
-# 09RobotPlanningSim
+﻿# 09RobotPlanningSim
 
 邦普工业自动化焊接执行软件。项目基于 PySide6 构建桌面端执行界面，集成 MuJoCo 机器人仿真、PyVista 几何显示、PCD/STL 工件预览、TCP 轨迹显示、焊缝任务选择、工艺参数设置、真实机器人/相机接入、运行日志和 IO 状态监控。
 
@@ -16,35 +16,35 @@
 
 ## 快速启动
 
-推荐使用项目已有的 `qiyu` Conda 环境。
+推荐使用项目已有的 `robot-planning-sim` Conda 环境。
 
 ```powershell
-conda activate qiyu
-cd /d D:\qiyu\09RobotPlanningSim
+conda activate robot-planning-sim
+cd /d D:\visiable-weld-robot
 python main.py
 ```
 
 如果不想切换当前 shell 环境，也可以直接通过 `conda run` 启动：
 
 ```powershell
-cd /d D:\qiyu\09RobotPlanningSim
-conda run -n qiyu python main.py
+cd /d D:\visiable-weld-robot
+conda run -n robot-planning-sim python main.py
 ```
 
 也可以使用 Windows 批处理入口：
 
 ```powershell
-conda activate qiyu
-cd /d D:\qiyu\09RobotPlanningSim
+conda activate robot-planning-sim
+cd /d D:\visiable-weld-robot
 .\start.bat
 ```
 
-启动后默认打开主窗口并最大化，默认加载 UR5e 仿真模型。
+启动后默认打开主窗口并最大化，默认加载 JAKA A5 Rvbust 仿真模型。
 
 启动后的默认行为：
 
 - 主窗口默认最大化显示，可通过右上角窗口按钮最小化、最大化/还原、关闭。
-- 默认加载 `ur5e` 仿真模型；可在右侧执行控制中切换 `jaka_A5`、`kuka_iiwa_14` 等模型。
+- 默认加载 `jaka_A5_rvbust` 仿真模型；可在右侧执行控制中切换 `jaka_A5`、`ur5e`、`kuka_iiwa_14` 等模型。
 - 后台会尝试建立机器人和相机常驻连接。
 - 当机器人连接正常后，系统会自动开启“实机关节同步到仿真”，并同步勾选右侧复选框。
 - 如果用户手动取消关节同步，本次启动内不会被健康检查再次自动打开。
@@ -58,7 +58,7 @@ cd /d D:\qiyu\09RobotPlanningSim
 - NumPy：轨迹和点云数据处理
 - scikit-learn：部分规划/几何逻辑的依赖预留
 - scipy：TCP 位姿 IK 中用于姿态求解；缺失时仍可走位置 IK 备用路径
-- 厂家 SDK：JAKA 机器人 SDK、VSensor 相机 SDK 等放在 `sdk/`；RVC-M 相机通过 `qiyu` 环境中的 `PyRVC` 包接入。
+- 厂家 SDK：JAKA 机器人 SDK、VSensor 相机 SDK 等放在 `sdk/`；RVC-M 相机通过 `robot-planning-sim` 环境中的 `PyRVC` 包接入。
 
 依赖声明在 `pyproject.toml`、`requirements.txt` 和 `environment.yml` 中。
 
@@ -166,7 +166,7 @@ main.py
 # 启动前指定默认相机后端
 $env:QIYU_CAMERA_BACKEND="rvc"
 $env:QIYU_CAMERA_DEVICE_INDEX="0"
-conda run -n qiyu python main.py
+conda run -n robot-planning-sim python main.py
 ```
 
 也可以在「设备管理 > 相机 > 驱动后端」下拉框中选择 `RVC-M 双目相机（PyRVC）` 后点击连接。设备管理页只把后端 key 和设备索引交给 `HardwareController`，实际 SDK 细节由 `backend/hardware/backends/` 内的具体后端处理。
@@ -224,7 +224,7 @@ conda run -n qiyu python main.py
 | 文件 | 作用 |
 | --- | --- |
 | `math_utils.py` | 齐次矩阵、外旋 XYZ 欧拉角、点集变换 |
-| `handeye.py` | 读取 `EHMatrix.txt`（16 数）或 `HANDEYE` 配置块 |
+| `handeye.py` | 读取 `assets/calibration/EHMatrix.txt`（16 数）或兼容 `HANDEYE` 配置块 |
 | `camera_frame_display.py` | 将 VSensor 保存的 RGB/灰度/深度图读取为 Qt 可显示图像 |
 | `point_cloud_alignment.py` | `camera_points_to_robot_base`、`camera_points_to_mujoco_sim` |
 | `overlay_config.py` | `assets/calibration/point_cloud_overlay.json` 读写 |
@@ -241,7 +241,7 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 
 **不要用于点云的量**：`tcp_calib.json`、`jaka_tcp_vendor_axes_fix`（仅 TCP→`attachment_site` 同步）。
 
-**仿真显示**（`robot_demo_pyside6.py`）：默认 OpenGL 点绘制（约 1.2 万点）；后台坐标转换；有叠加时关闭地面反射；自动对准点云视距（≥1.8 m）。
+**仿真显示**（`robot_demo_pyside6.py`）：默认 OpenGL/VBO 点绘制，GPU 模式下尽量全量显示；后台坐标转换；有叠加时关闭地面反射；自动对准点云视距（≥1.8 m）。
 
 ## `welding_app/io/` 数据读写
 
@@ -311,7 +311,8 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 
 | 目录 | 主文件 | 说明 |
 | --- | --- | --- |
-| `assets/universal_robots_ur5e/` | `ur5e.xml` | UR5e 六轴机械臂，当前默认加载模型。 |
+| `assets/jaka_A5_rvbust/` | `scene.xml` | JAKA A5 Rvbust 六轴机械臂，当前默认加载模型。 |
+| `assets/universal_robots_ur5e/` | `ur5e.xml` | UR5e 六轴机械臂，可在执行控制面板中切换加载。 |
 | `assets/franka_emika_panda/` | `panda.xml` / `panda_nohand.xml` / `hand.xml` | Franka Panda 七轴机械臂和夹爪。 |
 | `assets/kuka_iiwa_14/` | `iiwa14.xml` | KUKA LBR iiwa 14 七轴机械臂。 |
 | `assets/unitree_go2/` | `scene.xml` / `go2.xml` | Unitree Go2 四足机器人。 |
@@ -346,7 +347,7 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 运行测试：
 
 ```powershell
-cd /d D:\qiyu\09RobotPlanningSim
+cd /d D:\visiable-weld-robot
 pytest
 ```
 
@@ -401,3 +402,4 @@ pytest
 - MuJoCo 机器人模型需要 MJCF/XML，不是普通 CAD 文件。
 - `runtime/`、`__pycache__/`、日志和临时生成文件不要提交到 Git。
 - `legacy_launcher.py` 和 `moveit_gui/` 是兼容/原型模块，主软件入口仍是 `python main.py`。
+
