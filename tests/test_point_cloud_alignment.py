@@ -123,6 +123,47 @@ def test_transform_capture_pipeline(tmp_path):
     np.testing.assert_allclose(result.points_m[0], [1.0, 0.0, 0.0])
 
 
+def test_transform_capture_pipeline_applies_local_yaw_about_cloud_center(tmp_path):
+    handeye = tmp_path / "EHMatrix.txt"
+    handeye.write_text(
+        "\n".join(["1", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1"]),
+        encoding="utf-8",
+    )
+    overlay = tmp_path / "overlay.json"
+    overlay.write_text('{"local_yaw_deg": 90}', encoding="utf-8")
+    pcd = tmp_path / "cap.pcd"
+    pcd.write_text(
+        "\n".join(
+            [
+                "# .PCD v0.7",
+                "FIELDS x y z",
+                "SIZE 4 4 4",
+                "TYPE F F F",
+                "COUNT 1 1 1",
+                "WIDTH 2",
+                "HEIGHT 1",
+                "POINTS 2",
+                "DATA ascii",
+                "1000 0 0",
+                "2000 0 0",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    result = transform_capture_to_mujoco_sim(
+        pcd,
+        robot_tcp_xyzrpy_mm_deg=(0, 0, 0, 0, 0, 0),
+        handeye_path=handeye,
+        overlay_config_path=overlay,
+    )
+
+    assert result.point_count == 2
+    np.testing.assert_allclose(result.points_m[0], [1.5, -0.5, 0.0], atol=1e-12)
+    np.testing.assert_allclose(result.points_m[1], [1.5, 0.5, 0.0], atol=1e-12)
+    np.testing.assert_allclose(result.points_m.mean(axis=0), [1.5, 0.0, 0.0], atol=1e-12)
+
+
 def test_subsample_pcd_cloud_caps_count_and_preserves_colors():
     n = 100
     points = np.arange(n * 3, dtype=float).reshape(n, 3)

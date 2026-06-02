@@ -9,8 +9,11 @@ from pathlib import Path
 import numpy as np
 
 from welding_app.backend.vision.math_utils import project_to_rotation_matrix
-from welding_app.backend.vision.overlay_config import load_point_cloud_overlay_config
-from welding_app.backend.vision.point_cloud_alignment import sim_display_matrix_from_overlay_config
+from welding_app.backend.vision.overlay_config import (
+    local_yaw_rotation_matrix,
+    load_point_cloud_overlay_config,
+    sim_display_homogeneous_matrix,
+)
 from welding_app.config import DEFAULT_HANDEYE_MATRIX_PATH, POINT_CLOUD_OVERLAY_CONFIG_PATH, RUNTIME_ROOT
 from welding_app.io.workpiece_pose_result import (
     LoadedWorkpiecePoseResult,
@@ -139,16 +142,49 @@ def workpiece_transform_matrix_in_mujoco(
     overlay = load_point_cloud_overlay_config(
         overlay_config_path or POINT_CLOUD_OVERLAY_CONFIG_PATH
     )
-    sim_from_base = sim_display_matrix_from_overlay_config(
-        list(overlay.sim_from_base) if overlay.sim_from_base else None
-    )
+    sim_from_base = sim_display_homogeneous_matrix(overlay)
     if sim_from_base is not None:
         matrix = sim_from_base @ matrix
 
     flip = np.diag([overlay.signs[0], overlay.signs[1], overlay.signs[2], 1.0])
     offset = np.eye(4, dtype=float)
     offset[:3, 3] = np.asarray(overlay.offset_m, dtype=float)
-    return offset @ flip @ matrix
+    matrix = offset @ flip @ matrix
+    local_yaw = _local_yaw_transform_for_mesh(pose_result.stl_path, overlay)
+    if local_yaw is not None:
+        matrix = matrix @ local_yaw
+    return matrix
+
+
+def _local_yaw_transform_for_mesh(
+    stl_path: Path,
+    overlay: object,
+) -> np.ndarray | None:
+    rotation = local_yaw_rotation_matrix(overlay)
+    if rotation is None:
+        return None
+
+    center_m = _mesh_center_m(stl_path)
+    transform = np.eye(4, dtype=float)
+    about = np.eye(4, dtype=float)
+    back = np.eye(4, dtype=float)
+    transform[:3, :3] = rotation
+    about[:3, 3] = center_m
+    back[:3, 3] = -center_m
+    return about @ transform @ back
+
+
+def _mesh_center_m(stl_path: Path) -> np.ndarray:
+    try:
+        import pyvista as pv
+
+        mesh = pv.read(str(mesh_path_for_mujoco(stl_path)))
+        points = np.asarray(mesh.points, dtype=float)
+        if points.size and np.isfinite(points).all():
+            return points.mean(axis=0) * 0.001
+    except Exception:
+        pass
+    return np.zeros(3, dtype=float)
 
 
 def _rotation_matrix_to_quat_wxyz(rotation: np.ndarray) -> list[float]:

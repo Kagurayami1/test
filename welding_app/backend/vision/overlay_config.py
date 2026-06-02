@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +22,7 @@ class PointCloudOverlayConfig:
     flip_z: bool = False
     offset_m: tuple[float, float, float] = (0.0, 0.0, 0.0)
     sim_from_base: tuple[tuple[float, float, float, float], ...] | None = None
+    local_yaw_deg: float = 0.0
     use_pcd_color: bool = True
     point_color_rgb: tuple[float, float, float] | None = None
 
@@ -88,8 +90,32 @@ def load_point_cloud_overlay_config(path: str | Path) -> PointCloudOverlayConfig
         flip_z=bool(data.get("flip_z", False)),
         offset_m=tuple(float(v) for v in offset),
         sim_from_base=sim_from_base,
+        local_yaw_deg=float(data.get("local_yaw_deg", 0.0)),
         use_pcd_color=bool(data.get("use_pcd_color", True)),
         point_color_rgb=point_color_rgb,
+    )
+
+
+def sim_display_homogeneous_matrix(config: PointCloudOverlayConfig) -> np.ndarray | None:
+    """Robot-base to simulation display correction, shared by point cloud and STL."""
+    if config.sim_from_base is None:
+        return None
+    return np.asarray(config.sim_from_base, dtype=float).reshape(4, 4)
+
+
+def local_yaw_rotation_matrix(config: PointCloudOverlayConfig) -> np.ndarray | None:
+    """Local Z-axis rotation used when the object center is correct but heading is not."""
+    if math.isclose(config.local_yaw_deg, 0.0, abs_tol=1e-12):
+        return None
+    yaw = math.radians(config.local_yaw_deg)
+    c, s = math.cos(yaw), math.sin(yaw)
+    return np.array(
+        [
+            [c, -s, 0.0],
+            [s, c, 0.0],
+            [0.0, 0.0, 1.0],
+        ],
+        dtype=float,
     )
 
 

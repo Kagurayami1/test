@@ -197,6 +197,43 @@ def test_mujoco_body_pose_uses_transform_4x4_and_overlay_offset(tmp_path: Path) 
     assert np.allclose(world[0], pos_m)
 
 
+def test_mujoco_body_pose_applies_local_yaw_without_moving_origin(tmp_path: Path) -> None:
+    overlay_path = tmp_path / "overlay.json"
+    overlay_path.write_text(json.dumps({"local_yaw_deg": 90}), encoding="utf-8")
+    transform = np.eye(4, dtype=float)
+    transform[:3, 3] = [1000.0, 0.0, 0.0]
+    result = LoadedWorkpiecePoseResult(
+        workpiece_id="WPS-001",
+        workpiece_name="part",
+        stl_path=tmp_path / "part.stl",
+        frame="robot_base",
+        transform_4x4=transform,
+        pos_mm=[1000.0, 0.0, 0.0],
+        quat_wxyz=[1.0, 0.0, 0.0, 0.0],
+        registration=WorkpieceRegistrationMetrics(
+            coarse_method="manual",
+            fine_method="none",
+            fitness=0.0,
+            rmse_mm=0.0,
+            source_point_count=1,
+            sampled_stl_point_count=1,
+            duration_ms=0,
+        ),
+    )
+
+    pos_m, quat_wxyz = mujoco_body_pose_from_pose_result(
+        result,
+        overlay_config_path=overlay_path,
+    )
+
+    np.testing.assert_allclose(pos_m, [1.0, 0.0, 0.0], atol=1e-12)
+    np.testing.assert_allclose(
+        quat_wxyz,
+        [np.sqrt(0.5), 0.0, 0.0, np.sqrt(0.5)],
+        atol=1e-12,
+    )
+
+
 def test_mujoco_body_pose_places_cached_workpiece_vertices_in_sim_frame() -> None:
     import mujoco
     import pyvista as pv

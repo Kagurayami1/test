@@ -13,12 +13,11 @@ from welding_app.backend.vision.overlay_config import (
     apply_camera_frame_fixes,
     apply_point_cloud_overlay_config,
     load_point_cloud_overlay_config,
+    local_yaw_rotation_matrix,
     resolve_overlay_display_colors,
+    sim_display_homogeneous_matrix,
 )
-from welding_app.backend.vision.point_cloud_alignment import (
-    camera_points_to_mujoco_sim,
-    sim_display_matrix_from_overlay_config,
-)
+from welding_app.backend.vision.point_cloud_alignment import camera_points_to_mujoco_sim
 from welding_app.io.pcd import PcdCloud, read_pcd, subsample_pcd_cloud
 
 
@@ -56,9 +55,7 @@ def transform_capture_to_mujoco_sim(
     """
     handeye = load_handeye_matrix(handeye_path)
     overlay_config = load_point_cloud_overlay_config(overlay_config_path)
-    sim_from_base = sim_display_matrix_from_overlay_config(
-        list(overlay_config.sim_from_base) if overlay_config.sim_from_base else None
-    )
+    sim_from_base = sim_display_homogeneous_matrix(overlay_config)
 
     read_cap = int(read_max_points) if read_max_points is not None else int(max_points)
     cloud = read_pcd(pcd_path, max_points=read_cap)
@@ -72,6 +69,7 @@ def transform_capture_to_mujoco_sim(
         sim_from_robot_base=sim_from_base,
     )
     points_m = apply_point_cloud_overlay_config(points_m, overlay_config)
+    points_m = _apply_local_yaw_about_centroid(points_m, overlay_config)
 
     color_source = cloud.colors
     finite = np.isfinite(points_m).all(axis=1)
@@ -98,6 +96,17 @@ def transform_capture_to_mujoco_sim(
         bounds_min_m=(float(mins[0]), float(mins[1]), float(mins[2])),
         bounds_max_m=(float(maxs[0]), float(maxs[1]), float(maxs[2])),
     )
+
+
+def _apply_local_yaw_about_centroid(
+    points_m: np.ndarray,
+    config: PointCloudOverlayConfig,
+) -> np.ndarray:
+    rotation = local_yaw_rotation_matrix(config)
+    if rotation is None or len(points_m) == 0:
+        return points_m
+    center = np.nanmean(points_m, axis=0)
+    return (np.asarray(points_m, dtype=float) - center) @ rotation.T + center
 
 
 def format_overlay_log_message(result: PointCloudOverlayResult, *, drawn: int) -> tuple[str, str]:
