@@ -24,7 +24,16 @@ class ResultPanel(QGroupBox):
         self.matrix_text.setPlainText("\n".join(lines))
 
     def set_metrics(self, result: RegistrationStepResult) -> None:
+        flip_hint = ""
+        if result.rotation_trace < 0.0:
+            flip_hint = "\n⚠ 旋转接近 180°，预览若看似贴合，导出到仿真可能上下颠倒。"
+        if result.global_fitness < 0.35:
+            flip_hint += "\n⚠ global fitness 偏低，导出前请确认预览完全重合。"
         self.metrics_label.setText(
-            f"{result.method}: fitness={result.fitness:.4f}, "
-            f"rmse={result.rmse_mm:.4f} mm, time={result.duration_ms} ms"
+            f"{result.method}\n"
+            f"inlier: fitness={result.fitness:.4f}, rmse={result.rmse_mm:.3f} mm\n"
+            f"global: fitness={result.global_fitness:.4f}, rmse={result.global_rmse_mm:.3f} mm\n"
+            f"up_align={result.up_alignment:.3f}, rot_trace={result.rotation_trace:.3f}\n"
+            f"time={result.duration_ms} ms"
+            f"{flip_hint}"
         )

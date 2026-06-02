@@ -15,6 +15,7 @@ def load_stl_mesh(path: Path) -> o3d.geometry.TriangleMesh:
     if mesh.is_empty() or len(mesh.triangles) == 0:
         raise ValueError(f"STL mesh is empty or unsupported: {path}")
     mesh.compute_vertex_normals()
+    mesh.compute_triangle_normals()
     return mesh
 
 
@@ -27,6 +28,71 @@ def sample_stl_surface_points(path: Path, point_count: int = 80_000) -> np.ndarr
     if points.shape[0] == 0:
         raise ValueError(f"STL sampling produced no points: {path}")
     return points
+
+
+def sample_stl_top_visible_points(
+    path: Path,
+    point_count: int = 80_000,
+    *,
+    min_normal_z: float = 0.2,
+) -> np.ndarray:
+    """Sample STL points biased toward CAD +Z faces (visible in top-down capture)."""
+    if point_count <= 0:
+        raise ValueError("point_count must be positive.")
+    mesh = load_stl_mesh(path)
+    points = _sample_weighted_triangles(
+        mesh,
+        point_count=int(point_count),
+        weights=_triangle_top_visibility_weights(mesh, min_normal_z=min_normal_z),
+    )
+    if points.shape[0] == 0:
+        return sample_stl_surface_points(path, point_count=point_count)
+    return points
+
+
+def _triangle_top_visibility_weights(mesh: o3d.geometry.TriangleMesh, *, min_normal_z: float) -> np.ndarray:
+    triangles = np.asarray(mesh.triangles, dtype=int)
+    vertices = np.asarray(mesh.vertices, dtype=float)
+    normals = np.asarray(mesh.triangle_normals, dtype=float)
+    if triangles.shape[0] == 0:
+        return np.zeros(0, dtype=float)
+
+    v0 = vertices[triangles[:, 0]]
+    v1 = vertices[triangles[:, 1]]
+    v2 = vertices[triangles[:, 2]]
+    areas = 0.5 * np.linalg.norm(np.cross(v1 - v0, v2 - v0), axis=1)
+    facing = np.clip(normals[:, 2], 0.0, 1.0)
+    weights = areas * np.where(facing >= min_normal_z, facing, 0.05 * facing)
+    weights = np.maximum(weights, 1e-12)
+    return weights
+
+
+def _sample_weighted_triangles(
+    mesh: o3d.geometry.TriangleMesh,
+    *,
+    point_count: int,
+    weights: np.ndarray,
+) -> np.ndarray:
+    triangles = np.asarray(mesh.triangles, dtype=int)
+    vertices = np.asarray(mesh.vertices, dtype=float)
+    if triangles.shape[0] == 0 or weights.shape[0] != triangles.shape[0]:
+        return np.zeros((0, 3), dtype=float)
+
+    probs = weights / float(np.sum(weights))
+    tri_indices = np.random.default_rng(0).choice(triangles.shape[0], size=point_count, replace=True, p=probs)
+    tri_vertices = vertices[triangles[tri_indices]]
+    r1 = np.random.default_rng(1).random(point_count)
+    r2 = np.random.default_rng(2).random(point_count)
+    sqrt_r1 = np.sqrt(r1)
+    u = 1.0 - sqrt_r1
+    v = sqrt_r1 * (1.0 - r2)
+    w = sqrt_r1 * r2
+    points = (
+        tri_vertices[:, 0, :] * u[:, None]
+        + tri_vertices[:, 1, :] * v[:, None]
+        + tri_vertices[:, 2, :] * w[:, None]
+    )
+    return np.asarray(points, dtype=float)
 
 
 def _load_stl_mesh_with_pyvista(path: Path) -> o3d.geometry.TriangleMesh:

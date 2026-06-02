@@ -39,6 +39,22 @@ class RegistrationPanel(QWidget):
         input_layout.addRow(self.btn_stl, self.stl_path)
         layout.addWidget(input_group)
 
+        tcp_group = QGroupBox("采集时刻 TCP（相机系点云→基座）")
+        tcp_layout = QFormLayout(tcp_group)
+        self.tcp_x = self._spin(-5000.0, 5000.0, " mm")
+        self.tcp_y = self._spin(-5000.0, 5000.0, " mm")
+        self.tcp_z = self._spin(-5000.0, 5000.0, " mm")
+        self.tcp_rx = self._spin(-180.0, 180.0, " deg")
+        self.tcp_ry = self._spin(-180.0, 180.0, " deg")
+        self.tcp_rz = self._spin(-180.0, 180.0, " deg")
+        tcp_layout.addRow("X", self.tcp_x)
+        tcp_layout.addRow("Y", self.tcp_y)
+        tcp_layout.addRow("Z", self.tcp_z)
+        tcp_layout.addRow("Rx", self.tcp_rx)
+        tcp_layout.addRow("Ry", self.tcp_ry)
+        tcp_layout.addRow("Rz", self.tcp_rz)
+        layout.addWidget(tcp_group)
+
         manual_group = QGroupBox("手动初值")
         manual_layout = QFormLayout(manual_group)
         self.tx = self._spin(-5000.0, 5000.0, " mm")
@@ -86,6 +102,16 @@ class RegistrationPanel(QWidget):
             float(self.rx.value()),
             float(self.ry.value()),
             float(self.rz.value()),
+        )
+
+    def capture_tcp_values(self) -> tuple[float, float, float, float, float, float]:
+        return (
+            float(self.tcp_x.value()),
+            float(self.tcp_y.value()),
+            float(self.tcp_z.value()),
+            float(self.tcp_rx.value()),
+            float(self.tcp_ry.value()),
+            float(self.tcp_rz.value()),
         )
 
     def set_status(self, message: str) -> None:

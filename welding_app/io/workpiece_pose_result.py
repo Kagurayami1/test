@@ -1,14 +1,24 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from welding_app.backend.vision.handeye import load_handeye_matrix
+from welding_app.backend.vision.math_utils import homogeneous_from_xyzrpy
+from welding_app.backend.vision.overlay_config import (
+    camera_flip_homogeneous_matrix,
+    load_point_cloud_overlay_config,
+)
+from welding_app.config import DEFAULT_HANDEYE_MATRIX_PATH, POINT_CLOUD_OVERLAY_CONFIG_PATH
+
 
 SUPPORTED_SCHEMA_VERSION = 1
+SUPPORTED_FRAMES = frozenset({"camera", "robot_base"})
 
 
 @dataclass(frozen=True)
@@ -32,6 +42,8 @@ class LoadedWorkpiecePoseResult:
     pos_mm: list[float]
     quat_wxyz: list[float]
     registration: WorkpieceRegistrationMetrics
+    capture_tcp_xyzrpy_mm_deg: tuple[float, float, float, float, float, float] | None = None
+    mesh_scale_signs: tuple[float, float, float] = (1.0, 1.0, 1.0)
 
 
 def load_workpiece_pose_result(path: Path) -> LoadedWorkpiecePoseResult:
@@ -48,8 +60,10 @@ def load_workpiece_pose_result(path: Path) -> LoadedWorkpiecePoseResult:
         raise ValueError(f"Unsupported pose result schema_version: {schema_version}")
 
     frame = str(_required(data, "frame"))
-    if frame != "robot_base":
-        raise ValueError("Pose result frame must be robot_base.")
+    if frame not in SUPPORTED_FRAMES:
+        raise ValueError(f"Pose result frame must be one of: {sorted(SUPPORTED_FRAMES)}.")
+
+    capture_tcp = _optional_tcp_pose(data.get("capture_tcp_xyzrpy_mm_deg"))
 
     stl_path = Path(str(_required(data, "stl_path")))
     if not stl_path.is_file():
@@ -72,7 +86,97 @@ def load_workpiece_pose_result(path: Path) -> LoadedWorkpiecePoseResult:
         pos_mm=pos_mm,
         quat_wxyz=quat_wxyz,
         registration=registration,
+        capture_tcp_xyzrpy_mm_deg=capture_tcp,
     )
+
+
+def resolve_pose_result_to_robot_base(
+    pose_result: LoadedWorkpiecePoseResult,
+    *,
+    handeye_path: Path | str | None = None,
+    capture_tcp_xyzrpy_mm_deg: tuple[float, float, float, float, float, float] | None = None,
+    overlay_config_path: Path | str | None = None,
+) -> LoadedWorkpiecePoseResult:
+    """Map STL pose into robot base frame, applying hand-eye when source is camera.
+
+    When ``frame`` is ``camera``, applies the same ``camera_flip_*`` as point cloud
+    overlay (from ``point_cloud_overlay.json``) before hand-eye::
+
+        P_B = T_B_E @ T_E_C @ T_cam_flip @ T_stl_cam @ P_stl
+    """
+    if pose_result.frame == "robot_base":
+        return pose_result
+
+    tcp = capture_tcp_xyzrpy_mm_deg or pose_result.capture_tcp_xyzrpy_mm_deg
+    if tcp is None:
+        raise ValueError(
+            "Camera-frame pose result requires capture_tcp_xyzrpy_mm_deg "
+            "(SDK raw TCP at capture time, mm + deg)."
+        )
+
+    handeye = load_handeye_matrix(handeye_path or DEFAULT_HANDEYE_MATRIX_PATH)
+    overlay = load_point_cloud_overlay_config(
+        overlay_config_path or POINT_CLOUD_OVERLAY_CONFIG_PATH
+    )
+    cam_flip = camera_flip_homogeneous_matrix(overlay)
+    t_b_e = homogeneous_from_xyzrpy(tcp, angle_unit="deg")
+    transform = (
+        t_b_e
+        @ handeye
+        @ cam_flip
+        @ np.asarray(pose_result.transform_4x4, dtype=float)
+    )
+    transform, mesh_scale_signs = _properize_reflection_for_mujoco_mesh(
+        transform,
+        overlay.camera_signs,
+    )
+    if not _is_valid_rigid_transform(transform):
+        raise ValueError("Composed STL→robot_base transform is not a valid rigid transform.")
+
+    pos_mm, quat_wxyz = _matrix_to_pos_quat_wxyz(transform)
+    return LoadedWorkpiecePoseResult(
+        workpiece_id=pose_result.workpiece_id,
+        workpiece_name=pose_result.workpiece_name,
+        stl_path=pose_result.stl_path,
+        frame="robot_base",
+        transform_4x4=transform,
+        pos_mm=pos_mm,
+        quat_wxyz=quat_wxyz,
+        registration=pose_result.registration,
+        capture_tcp_xyzrpy_mm_deg=tcp,
+        mesh_scale_signs=mesh_scale_signs,
+    )
+
+
+def _properize_reflection_for_mujoco_mesh(
+    matrix: np.ndarray,
+    reflection_axes: np.ndarray,
+) -> tuple[np.ndarray, tuple[float, float, float]]:
+    """Convert an improper rigid map into a proper body transform + mesh axis mirror.
+
+    ``camera_flip_*`` is a reflection in camera frame. Composed with hand-eye it can
+    yield det(R) < 0, which cannot be represented by a MuJoCo body quaternion alone.
+    The reflection is absorbed into ``mesh scale`` sign(s) instead.
+    """
+    result = np.asarray(matrix, dtype=float).copy()
+    rotation = result[:3, :3]
+    mesh_signs = np.ones(3, dtype=float)
+    if np.linalg.det(rotation) >= 0.0:
+        return result, (1.0, 1.0, 1.0)
+
+    axes = np.asarray(reflection_axes, dtype=float).reshape(3)
+    flipped = False
+    for axis in (2, 1, 0):
+        if axes[axis] < 0.0:
+            rotation[:, axis] *= -1.0
+            mesh_signs[axis] *= -1.0
+            flipped = True
+            break
+    if not flipped:
+        rotation[:, 2] *= -1.0
+        mesh_signs[2] *= -1.0
+    result[:3, :3] = rotation
+    return result, (float(mesh_signs[0]), float(mesh_signs[1]), float(mesh_signs[2]))
 
 
 def _required(data: dict[str, Any], key: str) -> Any:
@@ -88,6 +192,62 @@ def _float_list(value: Any, field: str, length: int) -> list[float]:
     if not np.isfinite(values).all():
         raise ValueError(f"Pose result {field} contains non-finite values.")
     return values
+
+
+def _optional_tcp_pose(value: Any) -> tuple[float, float, float, float, float, float] | None:
+    if value is None:
+        return None
+    values = _float_list(value, "capture_tcp_xyzrpy_mm_deg", 6)
+    return (
+        float(values[0]),
+        float(values[1]),
+        float(values[2]),
+        float(values[3]),
+        float(values[4]),
+        float(values[5]),
+    )
+
+
+def _matrix_to_pos_quat_wxyz(matrix: np.ndarray) -> tuple[list[float], list[float]]:
+    arr = np.asarray(matrix, dtype=float)
+    pos = [float(v) for v in arr[:3, 3].tolist()]
+    quat = _rotation_matrix_to_quat_wxyz(arr[:3, :3])
+    return pos, quat
+
+
+def _rotation_matrix_to_quat_wxyz(rotation: np.ndarray) -> list[float]:
+    r = np.asarray(rotation, dtype=float)
+    trace = float(np.trace(r))
+    if trace > 0.0:
+        s = math.sqrt(trace + 1.0) * 2.0
+        w = 0.25 * s
+        x = (r[2, 1] - r[1, 2]) / s
+        y = (r[0, 2] - r[2, 0]) / s
+        z = (r[1, 0] - r[0, 1]) / s
+    elif r[0, 0] > r[1, 1] and r[0, 0] > r[2, 2]:
+        s = math.sqrt(1.0 + r[0, 0] - r[1, 1] - r[2, 2]) * 2.0
+        w = (r[2, 1] - r[1, 2]) / s
+        x = 0.25 * s
+        y = (r[0, 1] + r[1, 0]) / s
+        z = (r[0, 2] + r[2, 0]) / s
+    elif r[1, 1] > r[2, 2]:
+        s = math.sqrt(1.0 + r[1, 1] - r[0, 0] - r[2, 2]) * 2.0
+        w = (r[0, 2] - r[2, 0]) / s
+        x = (r[0, 1] + r[1, 0]) / s
+        y = 0.25 * s
+        z = (r[1, 2] + r[2, 1]) / s
+    else:
+        s = math.sqrt(1.0 + r[2, 2] - r[0, 0] - r[1, 1]) * 2.0
+        w = (r[1, 0] - r[0, 1]) / s
+        x = (r[0, 2] + r[2, 0]) / s
+        y = (r[1, 2] + r[2, 1]) / s
+        z = 0.25 * s
+
+    quat = np.array([w, x, y, z], dtype=float)
+    quat /= max(float(np.linalg.norm(quat)), 1e-12)
+    if quat[0] < 0.0:
+        quat *= -1.0
+    return [float(v) for v in quat.tolist()]
 
 
 def _registration_metrics(value: Any) -> WorkpieceRegistrationMetrics:

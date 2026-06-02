@@ -5,7 +5,12 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMainWindow, QMessageBox, QWidget
 
-from registration_app.config import DEFAULT_RESULT_PATH, DEFAULT_STL_SAMPLE_POINTS
+from registration_app.config import (
+    DEFAULT_RESULT_PATH,
+    DEFAULT_STL_SAMPLE_POINTS,
+    TOP_DOWN_REGISTRATION,
+    TOP_DOWN_STL_MIN_NORMAL_Z,
+)
 from registration_app.models import RegistrationMetrics, WorkpiecePoseResult
 from registration_app.services.coordinate_transform import validate_rigid_transform
 from registration_app.services.point_cloud_filter import TARGET_FILTER_CONFIG, filter_registration_points
@@ -16,7 +21,7 @@ from registration_app.services.registration_pipeline import (
     run_fine_registration,
 )
 from registration_app.services.result_exporter import save_pose_result
-from registration_app.services.stl_sampling import sample_stl_surface_points
+from registration_app.services.stl_sampling import sample_stl_surface_points, sample_stl_top_visible_points
 from registration_app.widgets.point_cloud_view import PointCloudView
 from registration_app.widgets.registration_panel import RegistrationPanel
 from registration_app.widgets.result_panel import ResultPanel
@@ -65,8 +70,18 @@ class MainWindow(QMainWindow):
     def _load_stl(self, path: str) -> None:
         try:
             self.stl_path = Path(path)
-            self.sampled_stl_points = sample_stl_surface_points(self.stl_path, DEFAULT_STL_SAMPLE_POINTS)
-            self.panel.set_status(f"已采样 STL：{len(self.sampled_stl_points)} 点")
+            if TOP_DOWN_REGISTRATION:
+                self.sampled_stl_points = sample_stl_top_visible_points(
+                    self.stl_path,
+                    DEFAULT_STL_SAMPLE_POINTS,
+                    min_normal_z=TOP_DOWN_STL_MIN_NORMAL_Z,
+                )
+                self.panel.set_status(
+                    f"已采样 STL（俯视顶面优先）：{len(self.sampled_stl_points)} 点"
+                )
+            else:
+                self.sampled_stl_points = sample_stl_surface_points(self.stl_path, DEFAULT_STL_SAMPLE_POINTS)
+                self.panel.set_status(f"已采样 STL：{len(self.sampled_stl_points)} 点")
             self._refresh_view()
         except Exception as exc:
             QMessageBox.critical(self, "STL 加载失败", str(exc))
@@ -90,7 +105,13 @@ class MainWindow(QMainWindow):
             self.current_transform = self.coarse_result.transform
             self.results.set_transform(self.current_transform)
             self.results.set_metrics(self.coarse_result)
-            self.panel.set_status("粗配准完成")
+            if self.coarse_result.global_fitness < 0.35:
+                self.panel.set_status(
+                    f"粗配准完成，但全局 fitness={self.coarse_result.global_fitness:.2f} 偏低，"
+                    "建议调整手动初值后再精配准。"
+                )
+            else:
+                self.panel.set_status("粗配准完成")
             self._refresh_view()
         except Exception as exc:
             QMessageBox.critical(self, "粗配准失败", str(exc))
@@ -104,12 +125,18 @@ class MainWindow(QMainWindow):
                 self.target_points,
                 self.current_transform,
                 max_correspondence_distance_mm=5.0,
-                use_point_to_plane=False,
+                use_point_to_plane=True,
             )
             self.current_transform = self.fine_result.transform
             self.results.set_transform(self.current_transform)
             self.results.set_metrics(self.fine_result)
-            self.panel.set_status("精配准完成")
+            if self.fine_result.global_fitness < 0.5:
+                self.panel.set_status(
+                    f"精配准完成，但全局 fitness={self.fine_result.global_fitness:.2f} 偏低，"
+                    "请检查预览是否重合后再导出。"
+                )
+            else:
+                self.panel.set_status("精配准完成")
             self._refresh_view()
         except Exception as exc:
             QMessageBox.critical(self, "精配准失败", str(exc))
@@ -122,6 +149,20 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "位姿无效", "当前变换矩阵不是合法刚体变换。")
             return
 
+        metrics_source = self.fine_result or self.coarse_result
+        if metrics_source is not None and metrics_source.global_fitness < 0.5:
+            reply = QMessageBox.warning(
+                self,
+                "配准质量偏低",
+                f"全局 fitness={metrics_source.global_fitness:.2f}，"
+                f"global rmse={metrics_source.global_rmse_mm:.1f} mm。\n"
+                "预览中若 STL 与点云未重合，导出后在仿真中也会错位。仍要导出吗？",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+
         path, _ = QFileDialog.getSaveFileName(
             self,
             "导出配准结果",
@@ -130,7 +171,6 @@ class MainWindow(QMainWindow):
         )
         if not path:
             return
-        metrics_source = self.fine_result or self.coarse_result
         if metrics_source is None:
             metrics = RegistrationMetrics(
                 coarse_method="manual",
@@ -150,6 +190,8 @@ class MainWindow(QMainWindow):
                 source_point_count=len(self.target_points),
                 sampled_stl_point_count=len(self.sampled_stl_points),
                 duration_ms=metrics_source.duration_ms,
+                global_fitness=metrics_source.global_fitness,
+                global_rmse_mm=metrics_source.global_rmse_mm,
             )
         result = WorkpiecePoseResult(
             workpiece_id=self.stl_path.stem,
@@ -157,6 +199,8 @@ class MainWindow(QMainWindow):
             stl_path=self.stl_path,
             transform_4x4=self.current_transform,
             metrics=metrics,
+            frame="camera",
+            capture_tcp_xyzrpy_mm_deg=self.panel.capture_tcp_values(),
         )
         try:
             out = save_pose_result(result, Path(path))

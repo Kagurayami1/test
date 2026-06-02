@@ -17,7 +17,10 @@ from PySide6.QtWidgets import (
 )
 
 from welding_app.backend.vision.point_cloud_overlay import format_overlay_log_message
-from welding_app.io.workpiece_pose_result import load_workpiece_pose_result
+from welding_app.io.workpiece_pose_result import (
+    load_workpiece_pose_result,
+    resolve_pose_result_to_robot_base,
+)
 from welding_app.config import (
     APP_LOGO_PATH,
     APP_NAME,
@@ -583,16 +586,47 @@ class WeldingMainWindow(QMainWindow):
         if not path:
             return
         try:
-            result = load_workpiece_pose_result(Path(path))
+            loaded = load_workpiece_pose_result(Path(path))
+            capture_tcp = self._resolve_workpiece_capture_tcp(loaded)
+            result = resolve_pose_result_to_robot_base(
+                loaded,
+                handeye_path=DEFAULT_HANDEYE_MATRIX_PATH,
+                capture_tcp_xyzrpy_mm_deg=capture_tcp,
+                overlay_config_path=POINT_CLOUD_OVERLAY_CONFIG_PATH,
+            )
         except Exception as exc:
             QMessageBox.critical(self, "加载配准工件失败", str(exc))
             self.log_panel.append_log(f"加载配准工件失败：{exc}", "ERROR")
             return
 
+        if loaded.frame == "camera" and loaded.capture_tcp_xyzrpy_mm_deg is None:
+            self.log_panel.append_log(
+                "配准 JSON 未含采集 TCP，已使用当前/最近一次采集 TCP 做手眼转换。",
+                "WARN",
+            )
+
         self.sim_view.set_registered_workpiece_pose_result(result)
         self.simulation_panel.show_simulation()
         self.simulation_panel.set_scene_status("配准工件已加载")
         self.status_monitor.set_program("配准工件")
+
+    def _resolve_workpiece_capture_tcp(
+        self,
+        result,
+    ) -> tuple[float, float, float, float, float, float] | None:
+        if result.capture_tcp_xyzrpy_mm_deg is not None:
+            return result.capture_tcp_xyzrpy_mm_deg
+        if result.frame != "camera":
+            return None
+        pose = self.hardware_controller.capture_tcp_pose_mm_deg()
+        if pose is None:
+            pose = self.hardware_controller.last_raw_tcp_pose_mm_deg()
+        if pose is None:
+            raise ValueError(
+                "配准结果坐标系为 camera，但 JSON 未包含 capture_tcp_xyzrpy_mm_deg，"
+                "且当前没有可用的采集/实机 TCP 位姿。"
+            )
+        return pose
 
     def _clear_registered_workpiece_pose(self) -> None:
         self.sim_view.clear_registered_workpiece_pose_result()

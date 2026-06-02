@@ -26,14 +26,16 @@ def test_save_pose_result_writes_schema_v1(tmp_path: Path) -> None:
             sampled_stl_point_count=8,
             duration_ms=10,
         ),
+        capture_tcp_xyzrpy_mm_deg=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
     )
 
     out_path = save_pose_result(result, tmp_path / "pose.json")
 
     data = json.loads(out_path.read_text(encoding="utf-8"))
     assert data["schema_version"] == 1
-    assert data["frame"] == "robot_base"
+    assert data["frame"] == "camera"
     assert data["workpiece_id"] == "WPS-001"
+    assert data["capture_tcp_xyzrpy_mm_deg"] == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     assert data["pos_mm"] == [0.0, 0.0, 0.0]
     assert data["quat_wxyz"] == [1.0, 0.0, 0.0, 0.0]
     assert data["registration"]["fitness"] == 1.0

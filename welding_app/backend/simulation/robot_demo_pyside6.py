@@ -376,6 +376,72 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self._goal_drag_data = None
         self._sync_viewport_timers()
 
+    def reload_model_preserve_pose(self, model_path, model_config, model_key) -> None:
+        """重载 MJCF（如注入配准工件）时保留当前关节位姿与相机视角。"""
+        if self.core is None:
+            self.initialize_simulation(model_path, model_config, model_key)
+            return
+
+        core = self.core
+        saved_qpos = core.data.qpos.copy()
+        saved_qvel = core.data.qvel.copy()
+        saved_scenario = core.active_name
+        saved_paused = core.control_state.paused
+        saved_mirror_targets = (
+            core._mirror_joint_targets.copy()
+            if core._mirror_joint_targets is not None
+            else None
+        )
+        saved_camera = (
+            float(self.camera.distance),
+            float(self.camera.azimuth),
+            float(self.camera.elevation),
+            np.asarray(self.camera.lookat, dtype=np.float64).copy(),
+        )
+
+        self.model_key = model_key
+        self.core = ArmSimulationCore(model_path, model_config)
+        self.core.mirror_real_robot = self._mirror_real_robot_enabled
+        self.scene = mujoco.MjvScene(self.core.model, maxgeom=self._scene_maxgeom())
+        self._enable_ground_reflection()
+        if self.context is not None:
+            self.context = mujoco.MjrContext(self.core.model, mujoco.mjtFontScale.mjFONTSCALE_150)
+            self._last_viewport_size = (0, 0)
+
+        core = self.core
+        nq = min(len(saved_qpos), len(core.data.qpos))
+        nv = min(len(saved_qvel), len(core.data.qvel))
+        core.data.qpos[:nq] = saved_qpos[:nq]
+        core.data.qvel[:nv] = saved_qvel[:nv]
+        mujoco.mj_forward(core.model, core.data)
+
+        off = core.qpos_offset
+        nj = core.num_joints
+        joint_targets = core.data.qpos[off : off + nj].copy()
+        core.control_state.manual_targets = joint_targets
+        core.control_state.paused = saved_paused
+        if saved_mirror_targets is not None and len(saved_mirror_targets) == nj:
+            core._mirror_joint_targets = saved_mirror_targets.copy()
+        if core.position_actuators:
+            core.data.ctrl[:nj] = joint_targets
+
+        if saved_scenario in core.scenarios:
+            core.set_scenario(saved_scenario)
+            core.data.qpos[:nq] = saved_qpos[:nq]
+            core.data.qvel[:nv] = saved_qvel[:nv]
+            core.control_state.manual_targets = joint_targets
+            mujoco.mj_forward(core.model, core.data)
+
+        dist, azimuth, elevation, lookat = saved_camera
+        self.camera.distance = dist
+        self.camera.azimuth = azimuth
+        self.camera.elevation = elevation
+        self.camera.lookat[:] = lookat
+        self._ghost_data = None
+        self._goal_drag_data = None
+        self._sync_viewport_timers()
+        self.update()
+
     def _scene_maxgeom(self) -> int:
         return max(10000, int(SIMULATION_POINT_CLOUD_MUJOCO_FALLBACK_MAX) + 10000)
 

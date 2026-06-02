@@ -58,21 +58,26 @@ class SimulationView(QWidget):
     def _ensure_gl_widget(self):
         return self.gl_widget
 
-    def load_model(self, model_key: str) -> None:
+    def load_model(self, model_key: str) -> bool:
         from welding_app.backend.simulation.interactive_arm_demo import AVAILABLE_MODELS
 
         try:
             config = AVAILABLE_MODELS[model_key]
         except KeyError:
             self.logMessage.emit(f"未知机器人模型：{model_key}", "ERROR")
-            return
+            return False
 
         model_path = self.asset_root / config["xml_file"]
         try:
             gl_widget = self._ensure_gl_widget()
             xml_path = self._resolve_model_xml(model_path, model_key)
+            same_model_reload = (
+                gl_widget.core is not None and self.current_model_key == model_key
+            )
             if gl_widget.core is None:
                 gl_widget.initialize_simulation(xml_path, config, model_key)
+            elif same_model_reload:
+                gl_widget.reload_model_preserve_pose(xml_path, config, model_key)
             else:
                 gl_widget.switch_model(xml_path, config, model_key)
             self.current_model_key = model_key
@@ -80,9 +85,12 @@ class SimulationView(QWidget):
             gl_widget.setFocus()
             gl_widget.set_mirror_real_robot(self._mirror_real_robot_desired)
             self.modelLoaded.emit(model_key)
-            self.logMessage.emit(f"已加载机器人模型：{model_key}", "INFO")
+            if not same_model_reload:
+                self.logMessage.emit(f"已加载机器人模型：{model_key}", "INFO")
+            return True
         except Exception as exc:
             self.logMessage.emit(f"加载模型失败：{exc}", "ERROR")
+            return False
 
     def _resolve_model_xml(self, model_path: Path, model_key: str) -> Path:
         from welding_app.backend.simulation.scene_floor_runtime import resolve_model_xml_with_scene_floor
@@ -101,10 +109,11 @@ class SimulationView(QWidget):
         if self.current_model_key is None:
             self.logMessage.emit("配准工件位姿已加载，机器人模型加载后显示。", "INFO")
             return
-        self.load_model(self.current_model_key)
+        if not self.load_model(self.current_model_key):
+            return
         self.logMessage.emit(
             f"配准工件已加载：{pose_result.workpiece_name} "
-            f"rmse={pose_result.registration.rmse_mm:.3f} mm",
+            f"rmse={pose_result.registration.rmse_mm:.3f} mm（已保持当前机器人位姿）",
             "INFO",
         )
 

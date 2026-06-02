@@ -47,6 +47,15 @@ class PointCloudOverlayConfig:
         )
 
 
+def camera_flip_homogeneous_matrix(config: PointCloudOverlayConfig) -> np.ndarray:
+    """4×4 axis flip in camera frame (same as ``apply_camera_frame_fixes``)."""
+    matrix = np.eye(4, dtype=float)
+    matrix[0, 0] = config.camera_signs[0]
+    matrix[1, 1] = config.camera_signs[1]
+    matrix[2, 2] = config.camera_signs[2]
+    return matrix
+
+
 def load_point_cloud_overlay_config(path: str | Path) -> PointCloudOverlayConfig:
     config_path = Path(path)
     if not config_path.exists():

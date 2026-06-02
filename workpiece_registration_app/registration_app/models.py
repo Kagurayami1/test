@@ -15,6 +15,8 @@ class RegistrationMetrics:
     source_point_count: int
     sampled_stl_point_count: int
     duration_ms: int
+    global_fitness: float = 0.0
+    global_rmse_mm: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -24,4 +26,5 @@ class WorkpiecePoseResult:
     stl_path: Path
     transform_4x4: np.ndarray
     metrics: RegistrationMetrics
-    frame: str = "robot_base"
+    frame: str = "camera"
+    capture_tcp_xyzrpy_mm_deg: tuple[float, float, float, float, float, float] | None = None
