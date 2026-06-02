@@ -7,6 +7,7 @@ import numpy as np
 import open3d as o3d
 
 from registration_app.services.coordinate_transform import validate_rigid_transform
+from registration_app.services.point_cloud_filter import DEFAULT_FILTER_CONFIG, filter_registration_points
 from registration_app.services.point_cloud_io import filter_finite_points, points_to_open3d_cloud
 
 
@@ -24,8 +25,8 @@ def run_centroid_coarse_registration(
     target_points: np.ndarray,
 ) -> RegistrationStepResult:
     start = time.perf_counter()
-    source = _validated_points(source_points, "source_points")
-    target = _validated_points(target_points, "target_points")
+    source = filter_registration_points(_validated_points(source_points, "source_points"), DEFAULT_FILTER_CONFIG)
+    target = filter_registration_points(_validated_points(target_points, "target_points"), DEFAULT_FILTER_CONFIG)
     transform = np.eye(4, dtype=float)
     transform[:3, 3] = target.mean(axis=0) - source.mean(axis=0)
     duration_ms = int((time.perf_counter() - start) * 1000)
@@ -47,8 +48,8 @@ def run_fine_registration(
     use_point_to_plane: bool = False,
 ) -> RegistrationStepResult:
     start = time.perf_counter()
-    source_np = _validated_points(source_points, "source_points")
-    target_np = _validated_points(target_points, "target_points")
+    source_np = filter_registration_points(_validated_points(source_points, "source_points"), DEFAULT_FILTER_CONFIG)
+    target_np = filter_registration_points(_validated_points(target_points, "target_points"), DEFAULT_FILTER_CONFIG)
     init = np.asarray(initial_transform, dtype=float)
     if not validate_rigid_transform(init):
         raise ValueError("initial_transform must be a valid 4x4 rigid transform.")
