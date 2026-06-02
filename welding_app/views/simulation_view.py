@@ -4,7 +4,9 @@ import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
+from welding_app.backend.simulation.workpiece_pose_runtime import resolve_model_xml_with_workpiece_pose
 from welding_app.config import ASSET_ROOT
+from welding_app.io.workpiece_pose_result import LoadedWorkpiecePoseResult
 
 
 class SimulationView(QWidget):
@@ -20,6 +22,7 @@ class SimulationView(QWidget):
         super().__init__()
         self.asset_root = ASSET_ROOT
         self.current_model_key: str | None = None
+        self._registered_workpiece_pose: LoadedWorkpiecePoseResult | None = None
         self._mirror_real_robot_desired = False
         self._mirror_tcp_desired = False
 
@@ -57,7 +60,6 @@ class SimulationView(QWidget):
 
     def load_model(self, model_key: str) -> None:
         from welding_app.backend.simulation.interactive_arm_demo import AVAILABLE_MODELS
-        from welding_app.backend.simulation.scene_floor_runtime import resolve_model_xml_with_scene_floor
 
         try:
             config = AVAILABLE_MODELS[model_key]
@@ -68,7 +70,7 @@ class SimulationView(QWidget):
         model_path = self.asset_root / config["xml_file"]
         try:
             gl_widget = self._ensure_gl_widget()
-            xml_path = resolve_model_xml_with_scene_floor(model_path, model_key)
+            xml_path = self._resolve_model_xml(model_path, model_key)
             if gl_widget.core is None:
                 gl_widget.initialize_simulation(xml_path, config, model_key)
             else:
@@ -81,6 +83,39 @@ class SimulationView(QWidget):
             self.logMessage.emit(f"已加载机器人模型：{model_key}", "INFO")
         except Exception as exc:
             self.logMessage.emit(f"加载模型失败：{exc}", "ERROR")
+
+    def _resolve_model_xml(self, model_path: Path, model_key: str) -> Path:
+        from welding_app.backend.simulation.scene_floor_runtime import resolve_model_xml_with_scene_floor
+
+        xml_path = resolve_model_xml_with_scene_floor(model_path, model_key)
+        if self._registered_workpiece_pose is not None:
+            xml_path = resolve_model_xml_with_workpiece_pose(
+                xml_path,
+                model_key,
+                self._registered_workpiece_pose,
+            )
+        return xml_path
+
+    def set_registered_workpiece_pose_result(self, pose_result: LoadedWorkpiecePoseResult) -> None:
+        self._registered_workpiece_pose = pose_result
+        if self.current_model_key is None:
+            self.logMessage.emit("配准工件位姿已加载，机器人模型加载后显示。", "INFO")
+            return
+        self.load_model(self.current_model_key)
+        self.logMessage.emit(
+            f"配准工件已加载：{pose_result.workpiece_name} "
+            f"rmse={pose_result.registration.rmse_mm:.3f} mm",
+            "INFO",
+        )
+
+    def clear_registered_workpiece_pose_result(self) -> None:
+        if self._registered_workpiece_pose is None:
+            self.logMessage.emit("当前没有已加载的配准工件。", "INFO")
+            return
+        self._registered_workpiece_pose = None
+        if self.current_model_key is not None:
+            self.load_model(self.current_model_key)
+        self.logMessage.emit("已清除仿真中的配准工件。", "INFO")
 
     def set_viewport_rendering_enabled(self, enabled: bool) -> None:
         if self.gl_widget is not None:

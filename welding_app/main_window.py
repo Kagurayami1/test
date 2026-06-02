@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from welding_app.backend.vision.point_cloud_overlay import format_overlay_log_message
+from welding_app.io.workpiece_pose_result import load_workpiece_pose_result
 from welding_app.config import (
     APP_LOGO_PATH,
     APP_NAME,
@@ -177,6 +178,12 @@ class WeldingMainWindow(QMainWindow):
         )
         self.execution_panel.clearSimulationPointCloudRequested.connect(
             self.sim_view.clear_camera_point_cloud_overlay
+        )
+        self.simulation_panel.loadRegisteredWorkpieceRequested.connect(
+            self._load_registered_workpiece_pose
+        )
+        self.simulation_panel.clearRegisteredWorkpieceRequested.connect(
+            self._clear_registered_workpiece_pose
         )
         self.hardware_controller.camera_capture_finished.connect(
             self._on_camera_capture_finished
@@ -563,6 +570,33 @@ class WeldingMainWindow(QMainWindow):
         self.geometry_view.load_stl(path)
         self.simulation_panel.set_scene_status("工件模型已加载")
         self.status_monitor.set_program("模型检查")
+
+    def _load_registered_workpiece_pose(self) -> None:
+        default_path = Path("runtime") / "workpiece_registration" / "latest_workpiece_pose.json"
+        start_path = str(default_path if default_path.exists() else Path.cwd())
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "选择配准工件结果 JSON",
+            start_path,
+            "JSON (*.json);;All Files (*.*)",
+        )
+        if not path:
+            return
+        try:
+            result = load_workpiece_pose_result(Path(path))
+        except Exception as exc:
+            QMessageBox.critical(self, "加载配准工件失败", str(exc))
+            self.log_panel.append_log(f"加载配准工件失败：{exc}", "ERROR")
+            return
+
+        self.sim_view.set_registered_workpiece_pose_result(result)
+        self.simulation_panel.show_simulation()
+        self.simulation_panel.set_scene_status("配准工件已加载")
+        self.status_monitor.set_program("配准工件")
+
+    def _clear_registered_workpiece_pose(self) -> None:
+        self.sim_view.clear_registered_workpiece_pose_result()
+        self.simulation_panel.set_scene_status("配准工件已清除")
 
     def _show_tcp_trajectory(self) -> None:
         points = self.sim_view.tcp_trajectory_points()

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -211,6 +211,9 @@ class ViewportShell(QFrame):
 
 
 class SimulationPanel(QWidget):
+    loadRegisteredWorkpieceRequested = Signal()
+    clearRegisteredWorkpieceRequested = Signal()
+
     def __init__(self, sim_view: SimulationView, geometry_view: GeometryView) -> None:
         super().__init__()
         self.setObjectName("canvasPanel")
@@ -239,6 +242,14 @@ class SimulationPanel(QWidget):
         self._view_button_group.idClicked.connect(self._on_view_switch_clicked)
         switch_layout.addWidget(self.simulation_view_button)
         switch_layout.addWidget(self.geometry_view_button)
+        self.load_registered_workpiece_button = self._make_view_switch_button("加载配准工件")
+        self.load_registered_workpiece_button.setCheckable(False)
+        self.clear_registered_workpiece_button = self._make_view_switch_button("清除配准工件")
+        self.clear_registered_workpiece_button.setCheckable(False)
+        self.load_registered_workpiece_button.clicked.connect(self.loadRegisteredWorkpieceRequested)
+        self.clear_registered_workpiece_button.clicked.connect(self.clearRegisteredWorkpieceRequested)
+        switch_layout.addWidget(self.load_registered_workpiece_button)
+        switch_layout.addWidget(self.clear_registered_workpiece_button)
         switch_layout.addStretch(1)
         root.addWidget(switch_bar)
 
