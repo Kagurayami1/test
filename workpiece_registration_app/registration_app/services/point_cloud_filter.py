@@ -14,9 +14,14 @@ class PointCloudFilterConfig:
     nb_neighbors: int = 24
     std_ratio: float = 2.0
     max_points: int = 160_000
+    remove_dominant_plane: bool = False
+    plane_distance_mm: float = 0.8
+    min_plane_points: int = 120
+    max_plane_removal_ratio: float = 0.985
 
 
 DEFAULT_FILTER_CONFIG = PointCloudFilterConfig()
+TARGET_FILTER_CONFIG = PointCloudFilterConfig(remove_dominant_plane=True, min_plane_points=80)
 
 
 def filter_registration_points(
@@ -30,6 +35,9 @@ def filter_registration_points(
     cloud = points_to_open3d_cloud(filtered)
     if config.voxel_size_mm > 0.0:
         cloud = cloud.voxel_down_sample(float(config.voxel_size_mm))
+
+    if config.remove_dominant_plane:
+        cloud = _remove_dominant_plane(cloud, config)
 
     if len(cloud.points) >= max(config.nb_neighbors + 2, 8):
         cloud, keep = cloud.remove_statistical_outlier(
@@ -46,3 +54,27 @@ def filter_registration_points(
     if out.shape[0] == 0:
         raise ValueError("Point cloud is empty after filtering.")
     return out
+
+
+def _remove_dominant_plane(
+    cloud: o3d.geometry.PointCloud,
+    config: PointCloudFilterConfig,
+) -> o3d.geometry.PointCloud:
+    point_count = len(cloud.points)
+    if point_count < max(config.min_plane_points, 3):
+        return cloud
+    try:
+        _, inliers = cloud.segment_plane(
+            distance_threshold=max(float(config.plane_distance_mm), 1e-6),
+            ransac_n=3,
+            num_iterations=800,
+        )
+    except RuntimeError:
+        return cloud
+    if len(inliers) < config.min_plane_points:
+        return cloud
+    removal_ratio = len(inliers) / max(point_count, 1)
+    if removal_ratio >= config.max_plane_removal_ratio:
+        return cloud
+    filtered = cloud.select_by_index(inliers, invert=True)
+    return filtered if len(filtered.points) > 0 else cloud

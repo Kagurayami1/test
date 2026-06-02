@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMainWindow, QMessageBox
 from registration_app.config import DEFAULT_RESULT_PATH, DEFAULT_STL_SAMPLE_POINTS
 from registration_app.models import RegistrationMetrics, WorkpiecePoseResult
 from registration_app.services.coordinate_transform import validate_rigid_transform
-from registration_app.services.point_cloud_filter import DEFAULT_FILTER_CONFIG, filter_registration_points
+from registration_app.services.point_cloud_filter import TARGET_FILTER_CONFIG, filter_registration_points
 from registration_app.services.point_cloud_io import load_point_cloud_points
 from registration_app.services.registration_pipeline import (
     RegistrationStepResult,
@@ -54,7 +54,7 @@ class MainWindow(QMainWindow):
     def _load_point_cloud(self, path: str) -> None:
         try:
             raw_points = load_point_cloud_points(Path(path), voxel_size_mm=0.0)
-            self.target_points = filter_registration_points(raw_points, DEFAULT_FILTER_CONFIG)
+            self.target_points = filter_registration_points(raw_points, TARGET_FILTER_CONFIG)
             self.panel.set_status(
                 f"已加载点云：{len(self.target_points)} 点，已过滤无效点/离群点"
             )

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from registration_app.services.registration_pipeline import run_fine_registration
+from registration_app.services.registration_pipeline import run_centroid_coarse_registration, run_fine_registration
 
 
 def test_run_fine_registration_recovers_simple_translation() -> None:
@@ -71,3 +71,22 @@ def test_run_fine_registration_filters_far_outliers_before_icp() -> None:
     )
 
     np.testing.assert_allclose(result.transform[:3, 3], [3.0, -2.0, 1.0], atol=0.3)
+
+
+def test_run_coarse_registration_ignores_background_plane_centroid() -> None:
+    xs, ys, zs = np.meshgrid(
+        np.linspace(0.0, 8.0, 4),
+        np.linspace(0.0, 8.0, 4),
+        np.linspace(2.0, 8.0, 3),
+        indexing="ij",
+    )
+    source_points = np.column_stack((xs.ravel(), ys.ravel(), zs.ravel()))
+    expected_translation = np.array([20.0, -15.0, 5.0])
+    target_part = source_points + expected_translation
+    px, py = np.meshgrid(np.linspace(-80.0, 80.0, 16), np.linspace(-80.0, 80.0, 16), indexing="ij")
+    background = np.column_stack((px.ravel(), py.ravel(), np.zeros(px.size)))
+    target_points = np.vstack((target_part, background))
+
+    result = run_centroid_coarse_registration(source_points, target_points)
+
+    np.testing.assert_allclose(result.transform[:3, 3], expected_translation, atol=1.0)
