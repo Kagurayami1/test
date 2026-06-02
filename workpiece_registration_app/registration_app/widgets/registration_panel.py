@@ -57,8 +57,8 @@ class RegistrationPanel(QWidget):
 
         action_group = QGroupBox("配准")
         action_layout = QVBoxLayout(action_group)
-        self.status = QLabel("请先选择点云和 STL")
-        self.btn_coarse = QPushButton("粗配准")
+        self.status = QLabel("请先选择点云和 STL；不会手动初值也可以直接点自动粗配准")
+        self.btn_coarse = QPushButton("自动粗配准")
         self.btn_fine = QPushButton("精配准 ICP")
         self.btn_export = QPushButton("导出结果 JSON")
         row = QHBoxLayout()

@@ -7,7 +7,7 @@ import numpy as np
 import open3d as o3d
 
 from registration_app.services.coordinate_transform import validate_rigid_transform
-from registration_app.services.point_cloud_io import points_to_open3d_cloud
+from registration_app.services.point_cloud_io import filter_finite_points, points_to_open3d_cloud
 
 
 @dataclass(frozen=True)
@@ -85,11 +85,9 @@ def run_fine_registration(
 
 
 def _validated_points(points: np.ndarray, name: str) -> np.ndarray:
-    arr = np.asarray(points, dtype=float)
-    if arr.ndim != 2 or arr.shape[1] != 3 or arr.shape[0] == 0:
+    arr = filter_finite_points(points)
+    if arr.shape[0] == 0:
         raise ValueError(f"{name} must have shape (N, 3) and not be empty.")
-    if not np.isfinite(arr).all():
-        raise ValueError(f"{name} contains non-finite values.")
     return arr
 
 

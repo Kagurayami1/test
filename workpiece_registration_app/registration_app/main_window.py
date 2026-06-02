@@ -53,7 +53,7 @@ class MainWindow(QMainWindow):
     def _load_point_cloud(self, path: str) -> None:
         try:
             self.target_points = load_point_cloud_points(Path(path), voxel_size_mm=0.0)
-            self.panel.set_status(f"已加载点云：{len(self.target_points)} 点")
+            self.panel.set_status(f"已加载点云：{len(self.target_points)} 个有效点，已自动过滤 NaN/Inf")
             self._refresh_view()
         except Exception as exc:
             QMessageBox.critical(self, "点云加载失败", str(exc))
