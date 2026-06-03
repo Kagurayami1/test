@@ -5,6 +5,8 @@ from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RESULT_PATH = REPOSITORY_ROOT / "runtime" / "workpiece_registration" / "latest_workpiece_pose.json"
+PROFILE_DIR = REPOSITORY_ROOT / "workpiece_registration_app" / "configs" / "registration_profiles"
+DEFAULT_PROFILE_PATH = PROFILE_DIR / "default.json"
 DEFAULT_STL_SAMPLE_POINTS = 80_000
 DEFAULT_DISPLAY_POINTS = 120_000
 

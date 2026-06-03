@@ -6,6 +6,7 @@ from registration_app.services.registration_pipeline import (
     evaluate_registration_global,
     run_centroid_coarse_registration,
     run_fine_registration,
+    run_local_roi_registration,
 )
 
 
@@ -132,3 +133,35 @@ def test_evaluate_registration_global_detects_large_misalignment() -> None:
     bad_fit, _ = evaluate_registration_global(source, target, bad, max_correspondence_distance_mm=5.0)
     assert good_fit > 0.9
     assert bad_fit < 0.1
+
+
+def test_local_roi_registration_refines_small_residual_with_background() -> None:
+    xs, ys, zs = np.meshgrid(
+        np.linspace(0.0, 40.0, 9),
+        np.linspace(0.0, 25.0, 6),
+        np.linspace(0.0, 6.0, 3),
+        indexing="ij",
+    )
+    source = np.column_stack((xs.ravel(), ys.ravel(), zs.ravel()))
+    expected = np.eye(4)
+    expected[:3, 3] = [30.0, -12.0, 4.0]
+    target_part = source + expected[:3, 3]
+    bx, by = np.meshgrid(np.linspace(-200.0, 200.0, 20), np.linspace(-200.0, 200.0, 20), indexing="ij")
+    background = np.column_stack((bx.ravel(), by.ravel(), np.full(bx.size, -40.0)))
+    target = np.vstack((target_part, background))
+    initial = expected.copy()
+    initial[:3, 3] += [2.2, -1.6, 0.8]
+
+    result = run_local_roi_registration(
+        source,
+        target,
+        initial,
+        roi_distance_mm=8.0,
+        max_correspondence_distance_mm=3.0,
+        use_point_to_plane=False,
+        icp_max_iteration=120,
+        already_prepared=True,
+    )
+
+    np.testing.assert_allclose(result.transform[:3, 3], expected[:3, 3], atol=0.6)
+    assert result.global_fitness > 0.9

@@ -114,7 +114,7 @@ DEFAULT_SIM_MODEL_KEY = "jaka_A5_rvbust"
 
 # 真实硬件后端；可用环境变量覆盖，便于替换机器人或相机厂家实现。
 DEFAULT_HARDWARE_ROBOT_BACKEND = os.environ.get("QIYU_ROBOT_BACKEND", "rceshi_jaka")
-DEFAULT_HARDWARE_CAMERA_BACKEND = os.environ.get("QIYU_CAMERA_BACKEND", "rceshi_vsensor")
+DEFAULT_HARDWARE_CAMERA_BACKEND = os.environ.get("QIYU_CAMERA_BACKEND", "rvc")
 DEFAULT_DEVICE_MANAGEMENT_CAMERA_BACKEND = os.environ.get(
     "QIYU_DEVICE_CAMERA_BACKEND",
     os.environ.get("QIYU_CAMERA_BACKEND", "rvc"),

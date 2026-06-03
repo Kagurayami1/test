@@ -34,22 +34,76 @@ class RegistrationStepResult:
     rotation_trace: float = 3.0
 
 
+def prepare_registration_points(
+    source_points: np.ndarray,
+    target_points: np.ndarray,
+    *,
+    source_config: PointCloudFilterConfig = DEFAULT_FILTER_CONFIG,
+    target_config: PointCloudFilterConfig = TARGET_FILTER_CONFIG,
+    top_down_registration: bool = TOP_DOWN_REGISTRATION,
+    top_layer_grid_mm: float = TOP_DOWN_LAYER_GRID_MM,
+    top_layer_z_band_mm: float = TOP_DOWN_LAYER_Z_BAND_MM,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Filter source (STL sample) and target (scan) clouds for registration."""
+    return _prepare_registration_points(
+        source_points,
+        target_points,
+        source_config=source_config,
+        target_config=target_config,
+        top_down_registration=top_down_registration,
+        top_layer_grid_mm=top_layer_grid_mm,
+        top_layer_z_band_mm=top_layer_z_band_mm,
+    )
+
+
 def run_centroid_coarse_registration(
     source_points: np.ndarray,
     target_points: np.ndarray,
+    *,
+    already_prepared: bool = False,
+    use_feature_registration: bool = True,
+    feature_voxel_ratio: float = 0.022,
+    ransac_iterations: int = 120_000,
+    ransac_confidence_checks: int = 800,
+    top_down_registration: bool = TOP_DOWN_REGISTRATION,
+    top_layer_grid_mm: float = TOP_DOWN_LAYER_GRID_MM,
+    top_layer_z_band_mm: float = TOP_DOWN_LAYER_Z_BAND_MM,
 ) -> RegistrationStepResult:
     start = time.perf_counter()
-    source, target = _prepare_registration_points(source_points, target_points)
+    if already_prepared:
+        source = _validated_points(source_points, "source_points")
+        target = _validated_points(target_points, "target_points")
+    else:
+        source, target = _prepare_registration_points(source_points, target_points)
     model_scale = _model_scale_mm(source, target)
     eval_dist = _evaluation_distance_mm(model_scale)
 
     candidates: list[tuple[np.ndarray, str]] = []
-    feature_transform, feature_method = _try_feature_coarse_registration(source, target, model_scale)
-    if feature_transform is not None:
-        candidates.append((feature_transform, feature_method))
+    if use_feature_registration:
+        feature_transform, feature_method = _try_feature_coarse_registration(
+            source,
+            target,
+            model_scale,
+            feature_voxel_ratio=feature_voxel_ratio,
+            ransac_iterations=ransac_iterations,
+            ransac_confidence_checks=ransac_confidence_checks,
+            top_down_registration=top_down_registration,
+            top_layer_grid_mm=top_layer_grid_mm,
+            top_layer_z_band_mm=top_layer_z_band_mm,
+        )
+        if feature_transform is not None:
+            candidates.append((feature_transform, feature_method))
     candidates.append((_centroid_transform(source, target), "centroid"))
 
-    best = _pick_best_candidate(source, target, candidates, eval_dist)
+    best = _pick_best_candidate(
+        source,
+        target,
+        candidates,
+        eval_dist,
+        top_down_registration=top_down_registration,
+        top_layer_grid_mm=top_layer_grid_mm,
+        top_layer_z_band_mm=top_layer_z_band_mm,
+    )
     duration_ms = int((time.perf_counter() - start) * 1000)
     return RegistrationStepResult(
         transform=best.transform,
@@ -71,9 +125,18 @@ def run_fine_registration(
     *,
     max_correspondence_distance_mm: float = 3.0,
     use_point_to_plane: bool = True,
+    already_prepared: bool = False,
+    icp_max_iteration: int = 80,
+    top_down_registration: bool = TOP_DOWN_REGISTRATION,
+    top_layer_grid_mm: float = TOP_DOWN_LAYER_GRID_MM,
+    top_layer_z_band_mm: float = TOP_DOWN_LAYER_Z_BAND_MM,
 ) -> RegistrationStepResult:
     start = time.perf_counter()
-    source, target = _prepare_registration_points(source_points, target_points)
+    if already_prepared:
+        source = _validated_points(source_points, "source_points")
+        target = _validated_points(target_points, "target_points")
+    else:
+        source, target = _prepare_registration_points(source_points, target_points)
     init = np.asarray(initial_transform, dtype=float)
     if not validate_rigid_transform(init):
         raise ValueError("initial_transform must be a valid 4x4 rigid transform.")
@@ -91,6 +154,9 @@ def run_fine_registration(
         inlier_fitness=0.0,
         inlier_rmse_mm=float("inf"),
         eval_distance_mm=eval_dist,
+        top_down_registration=top_down_registration,
+        top_layer_grid_mm=top_layer_grid_mm,
+        top_layer_z_band_mm=top_layer_z_band_mm,
     )
     for candidate_init, seed_label in seeded_candidates:
         refined = _multi_scale_icp(
@@ -102,6 +168,7 @@ def run_fine_registration(
             use_point_to_plane=use_point_to_plane,
             anchor_transform=init,
             limit_anchor_drift=not _is_identity_transform(init),
+            icp_max_iteration=icp_max_iteration,
         )
         method = f"{refined.method}+{seed_label}" if seed_label else refined.method
         scored = _score_registration(
@@ -113,6 +180,9 @@ def run_fine_registration(
             inlier_fitness=refined.fitness,
             inlier_rmse_mm=refined.rmse_mm,
             eval_distance_mm=eval_dist,
+            top_down_registration=top_down_registration,
+            top_layer_grid_mm=top_layer_grid_mm,
+            top_layer_z_band_mm=top_layer_z_band_mm,
         )
         if best is None or _is_better_registration(
             scored.global_fitness,
@@ -142,15 +212,79 @@ def run_fine_registration(
     )
 
 
+def run_local_roi_registration(
+    source_points: np.ndarray,
+    target_points: np.ndarray,
+    initial_transform: np.ndarray,
+    *,
+    roi_distance_mm: float = 10.0,
+    max_correspondence_distance_mm: float = 2.0,
+    use_point_to_plane: bool = True,
+    already_prepared: bool = False,
+    icp_max_iteration: int = 120,
+    top_down_registration: bool = TOP_DOWN_REGISTRATION,
+    top_layer_grid_mm: float = TOP_DOWN_LAYER_GRID_MM,
+    top_layer_z_band_mm: float = TOP_DOWN_LAYER_Z_BAND_MM,
+) -> RegistrationStepResult:
+    start = time.perf_counter()
+    if already_prepared:
+        source = _validated_points(source_points, "source_points")
+        target = _validated_points(target_points, "target_points")
+    else:
+        source, target = _prepare_registration_points(source_points, target_points)
+    init = np.asarray(initial_transform, dtype=float)
+    if not validate_rigid_transform(init):
+        raise ValueError("initial_transform must be a valid 4x4 rigid transform.")
+
+    roi_source, roi_target = _local_roi_points(source, target, init, float(roi_distance_mm))
+    if roi_source.shape[0] < 8 or roi_target.shape[0] < 8:
+        raise ValueError("Local ROI has too few points for refinement.")
+
+    model_scale = _model_scale_mm(roi_source, roi_target)
+    refined = _multi_scale_icp(
+        roi_source,
+        roi_target,
+        init,
+        model_scale=model_scale,
+        finest_distance_mm=max(float(max_correspondence_distance_mm), 0.5),
+        use_point_to_plane=use_point_to_plane,
+        anchor_transform=init,
+        limit_anchor_drift=True,
+        icp_max_iteration=icp_max_iteration,
+    )
+    eval_dist = max(float(max_correspondence_distance_mm), 0.5)
+    scored = _score_registration(
+        source,
+        target,
+        refined.transform,
+        method=f"local_roi+{refined.method}",
+        duration_ms=int((time.perf_counter() - start) * 1000),
+        inlier_fitness=refined.fitness,
+        inlier_rmse_mm=refined.rmse_mm,
+        eval_distance_mm=eval_dist,
+        top_down_registration=top_down_registration,
+        top_layer_grid_mm=top_layer_grid_mm,
+        top_layer_z_band_mm=top_layer_z_band_mm,
+    )
+    return scored
+
+
 def _try_feature_coarse_registration(
     source_points: np.ndarray,
     target_points: np.ndarray,
     model_scale: float,
+    *,
+    feature_voxel_ratio: float,
+    ransac_iterations: int,
+    ransac_confidence_checks: int,
+    top_down_registration: bool,
+    top_layer_grid_mm: float,
+    top_layer_z_band_mm: float,
 ) -> tuple[np.ndarray | None, str]:
     if source_points.shape[0] < 20 or target_points.shape[0] < 20:
         return None, ""
 
-    base_voxel = float(np.clip(model_scale * 0.022, 1.5, 12.0))
+    base_voxel = float(np.clip(model_scale * max(float(feature_voxel_ratio), 1e-4), 1.5, 12.0))
     best: RegistrationStepResult | None = None
     eval_dist = _evaluation_distance_mm(model_scale)
 
@@ -168,6 +302,8 @@ def _try_feature_coarse_registration(
                 source_fpfh,
                 target_fpfh,
                 distance,
+                ransac_iterations=max(int(ransac_iterations), 100),
+                ransac_confidence_checks=max(int(ransac_confidence_checks), 10),
             ):
                 refined = _multi_scale_icp(
                     source_points,
@@ -188,6 +324,9 @@ def _try_feature_coarse_registration(
                     inlier_fitness=refined.fitness,
                     inlier_rmse_mm=refined.rmse_mm,
                     eval_distance_mm=eval_dist,
+                    top_down_registration=top_down_registration,
+                    top_layer_grid_mm=top_layer_grid_mm,
+                    top_layer_z_band_mm=top_layer_z_band_mm,
                 )
                 if best is None or _is_better_registration(
                     scored.global_fitness,
@@ -218,6 +357,7 @@ def _multi_scale_icp(
     use_point_to_plane: bool,
     anchor_transform: np.ndarray | None = None,
     limit_anchor_drift: bool = False,
+    icp_max_iteration: int = 80,
 ) -> RegistrationStepResult:
     current = np.asarray(initial_transform, dtype=float).copy()
     schedule = _icp_distance_schedule(model_scale, finest_distance_mm)
@@ -250,6 +390,7 @@ def _multi_scale_icp(
             distance_mm=distance_mm,
             model_scale=model_scale,
             estimation=estimation,
+            max_iteration=icp_max_iteration,
         )
         if result is None and point_to_plane:
             result = _run_icp_step(
@@ -259,6 +400,7 @@ def _multi_scale_icp(
                 distance_mm=distance_mm,
                 model_scale=model_scale,
                 estimation=o3d.pipelines.registration.TransformationEstimationPointToPoint(),
+                max_iteration=icp_max_iteration,
             )
             method = "icp_point_to_point"
         if result is None:
@@ -295,6 +437,10 @@ def _pick_best_candidate(
     target_points: np.ndarray,
     candidates: list[tuple[np.ndarray, str]],
     eval_distance_mm: float,
+    *,
+    top_down_registration: bool,
+    top_layer_grid_mm: float,
+    top_layer_z_band_mm: float,
 ) -> RegistrationStepResult:
     best: RegistrationStepResult | None = None
     for transform, label in candidates:
@@ -309,6 +455,9 @@ def _pick_best_candidate(
             inlier_fitness=0.0,
             inlier_rmse_mm=float("inf"),
             eval_distance_mm=eval_distance_mm,
+            top_down_registration=top_down_registration,
+            top_layer_grid_mm=top_layer_grid_mm,
+            top_layer_z_band_mm=top_layer_z_band_mm,
         )
         if best is None or _is_better_registration(
             scored.global_fitness,
@@ -333,6 +482,9 @@ def _pick_best_candidate(
             inlier_fitness=0.0,
             inlier_rmse_mm=float("inf"),
             eval_distance_mm=eval_distance_mm,
+            top_down_registration=top_down_registration,
+            top_layer_grid_mm=top_layer_grid_mm,
+            top_layer_z_band_mm=top_layer_z_band_mm,
         )
     return best
 
@@ -347,12 +499,18 @@ def _score_registration(
     inlier_fitness: float,
     inlier_rmse_mm: float,
     eval_distance_mm: float,
+    top_down_registration: bool,
+    top_layer_grid_mm: float,
+    top_layer_z_band_mm: float,
 ) -> RegistrationStepResult:
     global_fitness, global_rmse_mm = evaluate_registration_global(
         source_points,
         target_points,
         transform,
         max_correspondence_distance_mm=eval_distance_mm,
+        top_down_registration=top_down_registration,
+        top_layer_grid_mm=top_layer_grid_mm,
+        top_layer_z_band_mm=top_layer_z_band_mm,
     )
     rotation = np.asarray(transform, dtype=float)[:3, :3]
     return RegistrationStepResult(
@@ -375,12 +533,19 @@ def evaluate_registration_global(
     *,
     max_correspondence_distance_mm: float = 5.0,
     evaluation_sample: int = 8000,
+    top_down_registration: bool = TOP_DOWN_REGISTRATION,
+    top_layer_grid_mm: float = TOP_DOWN_LAYER_GRID_MM,
+    top_layer_z_band_mm: float = TOP_DOWN_LAYER_Z_BAND_MM,
 ) -> tuple[float, float]:
     """Return (fraction of source points within threshold, rmse_mm over inliers)."""
     source = _validated_points(source_points, "source_points")
     target = _validated_points(target_points, "target_points")
-    if TOP_DOWN_REGISTRATION:
-        target = _top_down_target_eval_points(target)
+    if top_down_registration:
+        target = _top_down_target_eval_points(
+            target,
+            grid_mm=top_layer_grid_mm,
+            z_band_mm=top_layer_z_band_mm,
+        )
     if source.shape[0] > evaluation_sample:
         indices = np.linspace(0, source.shape[0] - 1, evaluation_sample, dtype=int)
         source = source[indices]
@@ -493,6 +658,9 @@ def _feature_registration_candidates(
     source_fpfh: o3d.pipelines.registration.Feature,
     target_fpfh: o3d.pipelines.registration.Feature,
     distance_mm: float,
+    *,
+    ransac_iterations: int,
+    ransac_confidence_checks: int,
 ) -> list[tuple[np.ndarray, str]]:
     candidates: list[tuple[np.ndarray, str]] = []
     try:
@@ -525,7 +693,10 @@ def _feature_registration_candidates(
                 o3d.pipelines.registration.CorrespondenceCheckerBasedOnDistance(float(distance_mm)),
                 o3d.pipelines.registration.CorrespondenceCheckerBasedOnEdgeLength(0.85),
             ],
-            o3d.pipelines.registration.RANSACConvergenceCriteria(120_000, 800),
+            o3d.pipelines.registration.RANSACConvergenceCriteria(
+                int(ransac_iterations),
+                int(ransac_confidence_checks),
+            ),
         )
         transform = np.asarray(ransac.transformation, dtype=float)
         if validate_rigid_transform(transform):
@@ -599,37 +770,49 @@ def _estimate_visible_up_axis(points: np.ndarray) -> np.ndarray:
 def _prepare_registration_points(
     source_points: np.ndarray,
     target_points: np.ndarray,
+    *,
+    source_config: PointCloudFilterConfig = DEFAULT_FILTER_CONFIG,
+    target_config: PointCloudFilterConfig = TARGET_FILTER_CONFIG,
+    top_down_registration: bool = TOP_DOWN_REGISTRATION,
+    top_layer_grid_mm: float = TOP_DOWN_LAYER_GRID_MM,
+    top_layer_z_band_mm: float = TOP_DOWN_LAYER_Z_BAND_MM,
 ) -> tuple[np.ndarray, np.ndarray]:
-    source = filter_registration_points(_validated_points(source_points, "source_points"), DEFAULT_FILTER_CONFIG)
-    target_config = TARGET_FILTER_CONFIG
-    if TOP_DOWN_REGISTRATION:
-        target_config = PointCloudFilterConfig(
-            voxel_size_mm=TARGET_FILTER_CONFIG.voxel_size_mm,
-            nb_neighbors=TARGET_FILTER_CONFIG.nb_neighbors,
-            std_ratio=TARGET_FILTER_CONFIG.std_ratio,
-            max_points=TARGET_FILTER_CONFIG.max_points,
-            remove_dominant_plane=TARGET_FILTER_CONFIG.remove_dominant_plane,
-            plane_distance_mm=TARGET_FILTER_CONFIG.plane_distance_mm,
-            min_plane_points=TARGET_FILTER_CONFIG.min_plane_points,
-            max_plane_removal_ratio=TARGET_FILTER_CONFIG.max_plane_removal_ratio,
+    source = filter_registration_points(_validated_points(source_points, "source_points"), source_config)
+    effective_target_config = target_config
+    if top_down_registration:
+        effective_target_config = PointCloudFilterConfig(
+            voxel_size_mm=target_config.voxel_size_mm,
+            nb_neighbors=target_config.nb_neighbors,
+            std_ratio=target_config.std_ratio,
+            max_points=target_config.max_points,
+            remove_dominant_plane=target_config.remove_dominant_plane,
+            plane_distance_mm=target_config.plane_distance_mm,
+            min_plane_points=target_config.min_plane_points,
+            max_plane_removal_ratio=target_config.max_plane_removal_ratio,
             extract_top_visible_layer=True,
-            top_layer_grid_mm=TOP_DOWN_LAYER_GRID_MM,
-            top_layer_z_band_mm=TOP_DOWN_LAYER_Z_BAND_MM,
-            filter_camera_facing_normals=False,
+            top_layer_grid_mm=top_layer_grid_mm,
+            top_layer_z_band_mm=top_layer_z_band_mm,
+            filter_camera_facing_normals=target_config.filter_camera_facing_normals,
+            camera_facing_normal_z_max=target_config.camera_facing_normal_z_max,
         )
-    target = filter_registration_points(_validated_points(target_points, "target_points"), target_config)
+    target = filter_registration_points(_validated_points(target_points, "target_points"), effective_target_config)
     return source, target
 
 
-def _top_down_target_eval_points(target_points: np.ndarray) -> np.ndarray:
+def _top_down_target_eval_points(
+    target_points: np.ndarray,
+    *,
+    grid_mm: float,
+    z_band_mm: float,
+) -> np.ndarray:
     from registration_app.services.point_cloud_filter import extract_top_visible_layer, looks_like_top_down_scan
 
     if not looks_like_top_down_scan(target_points):
         return target_points
     top = extract_top_visible_layer(
         target_points,
-        grid_mm=TOP_DOWN_LAYER_GRID_MM,
-        z_band_mm=TOP_DOWN_LAYER_Z_BAND_MM,
+        grid_mm=grid_mm,
+        z_band_mm=z_band_mm,
     )
     return top if top.shape[0] >= 8 else target_points
 
@@ -659,6 +842,38 @@ def _apply_transform(points: np.ndarray, transform: np.ndarray) -> np.ndarray:
     return (np.asarray(transform, dtype=float) @ homogeneous.T).T[:, :3]
 
 
+def _local_roi_points(
+    source_points: np.ndarray,
+    target_points: np.ndarray,
+    transform: np.ndarray,
+    roi_distance_mm: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    distance = max(float(roi_distance_mm), 0.5)
+    transformed_source = _apply_transform(source_points, transform)
+    source_cloud = points_to_open3d_cloud(transformed_source)
+    target_cloud = points_to_open3d_cloud(target_points)
+    source_tree = o3d.geometry.KDTreeFlann(source_cloud)
+    target_tree = o3d.geometry.KDTreeFlann(target_cloud)
+
+    target_keep: list[int] = []
+    for index, point in enumerate(target_points):
+        _, _, dist2 = source_tree.search_knn_vector_3d(point, 1)
+        if dist2 and float(dist2[0]) <= distance * distance:
+            target_keep.append(index)
+
+    source_keep: list[int] = []
+    for index, point in enumerate(transformed_source):
+        _, _, dist2 = target_tree.search_knn_vector_3d(point, 1)
+        if dist2 and float(dist2[0]) <= distance * distance:
+            source_keep.append(index)
+
+    if len(source_keep) < 8:
+        source_keep = list(range(source_points.shape[0]))
+    if len(target_keep) < 8:
+        target_keep = list(range(target_points.shape[0]))
+    return source_points[np.asarray(source_keep, dtype=int)], target_points[np.asarray(target_keep, dtype=int)]
+
+
 def _centroid_seed(source_points: np.ndarray, target_points: np.ndarray, initial_transform: np.ndarray) -> np.ndarray:
     source_h = np.column_stack((source_points, np.ones(source_points.shape[0], dtype=float)))
     seeded_source = (initial_transform @ source_h.T).T[:, :3]
@@ -683,6 +898,7 @@ def _run_icp_step(
     distance_mm: float,
     model_scale: float,
     estimation: object,
+    max_iteration: int,
 ) -> object | None:
     try:
         result = o3d.pipelines.registration.registration_icp(
@@ -691,7 +907,9 @@ def _run_icp_step(
             max_correspondence_distance=float(distance_mm),
             init=current,
             estimation_method=estimation,
-            criteria=o3d.pipelines.registration.ICPConvergenceCriteria(max_iteration=80),
+            criteria=o3d.pipelines.registration.ICPConvergenceCriteria(
+                max_iteration=max(int(max_iteration), 1),
+            ),
         )
     except Exception:
         return None

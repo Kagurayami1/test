@@ -1,0 +1,62 @@
+{
+  "name": "default",
+  "target_filter": {
+    "voxel_size_mm": 0.5,
+    "nb_neighbors": 24,
+    "std_ratio": 2.0,
+    "max_points": 160000,
+    "remove_dominant_plane": true,
+    "plane_distance_mm": 0.8,
+    "min_plane_points": 80,
+    "max_plane_removal_ratio": 0.985,
+    "extract_top_visible_layer": true,
+    "top_layer_grid_mm": 3.0,
+    "top_layer_z_band_mm": 4.0,
+    "filter_camera_facing_normals": false,
+    "camera_facing_normal_z_max": -0.35
+  },
+  "stl_filter": {
+    "voxel_size_mm": 0.5,
+    "nb_neighbors": 24,
+    "std_ratio": 2.0,
+    "max_points": 160000,
+    "remove_dominant_plane": false,
+    "plane_distance_mm": 0.8,
+    "min_plane_points": 120,
+    "max_plane_removal_ratio": 0.985,
+    "extract_top_visible_layer": false,
+    "top_layer_grid_mm": 3.0,
+    "top_layer_z_band_mm": 4.0,
+    "filter_camera_facing_normals": false,
+    "camera_facing_normal_z_max": -0.35
+  },
+  "stl_sampling": {
+    "point_count": 80000,
+    "top_down_enabled": true,
+    "top_min_normal_z": 0.2
+  },
+  "registration": {
+    "top_down_registration": true,
+    "top_layer_grid_mm": 3.0,
+    "top_layer_z_band_mm": 4.0,
+    "fine_max_correspondence_distance_mm": 5.0,
+    "fine_use_point_to_plane": true,
+    "coarse_use_feature_registration": true,
+    "coarse_feature_voxel_ratio": 0.022,
+    "coarse_ransac_iterations": 120000,
+    "coarse_ransac_confidence_checks": 800,
+    "icp_max_iteration": 80,
+    "local_roi_distance_mm": 10.0,
+    "local_roi_correspondence_distance_mm": 2.0,
+    "local_roi_icp_iteration": 120,
+    "second_local_roi_distance_mm": 5.0,
+    "second_local_roi_correspondence_distance_mm": 1.2,
+    "second_local_roi_icp_iteration": 120
+  },
+  "display": {
+    "max_display_points": 120000,
+    "target_point_size": 3.0,
+    "stl_point_size": 4.0,
+    "mesh_opacity": 0.45
+  }
+}

@@ -1,4 +1,4 @@
-name: robot-planning-sim
+gtiname: robot-planning-sim
 channels:
   - conda-forge
   - defaults
