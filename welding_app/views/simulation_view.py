@@ -238,6 +238,25 @@ class SimulationView(QWidget):
         self.gl_widget.clear_camera_point_cloud_overlay()
         self.logMessage.emit("已清除仿真中的相机点云叠加", "INFO")
 
+    def set_weld_line_overlay(
+        self,
+        lines_m: list[np.ndarray],
+        *,
+        log: bool = True,
+    ) -> None:
+        if self.gl_widget is None or self.gl_widget.core is None:
+            return
+        self.gl_widget.set_weld_line_overlay(lines_m)
+        if log:
+            self.logMessage.emit(f"已显示 {len(lines_m)} 条焊缝线", "INFO")
+
+    def clear_weld_line_overlay(self, *, log: bool = True) -> None:
+        if self.gl_widget is None:
+            return
+        self.gl_widget.clear_weld_line_overlay()
+        if log:
+            self.logMessage.emit("已清除仿真焊缝线", "INFO")
+
     def apply_simulation_joint_targets_degrees(self, degrees: object) -> None:
         """仿真测试：将当前已加载模型的关节设为目标角（度），仅前 6 轴与界面一致。"""
         import math

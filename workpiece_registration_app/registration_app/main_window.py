@@ -8,6 +8,7 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMainWindow, QMessageBox, QWidget
 
 from registration_app.config import (
+    DEFAULT_COARSE_MATRIX_PATH,
     DEFAULT_PROFILE_PATH,
     DEFAULT_RESULT_PATH,
 )
@@ -33,6 +34,7 @@ from registration_app.services.registration_pipeline import (
 from registration_app.services.result_exporter import save_pose_result
 from registration_app.services.registration_profile import RegistrationProfile, load_profile, save_profile
 from registration_app.services.stl_sampling import sample_stl_surface_points, sample_stl_top_visible_points
+from registration_app.services.transform_cache import load_transform_cache, save_transform_cache
 from registration_app.widgets.point_cloud_view import PointCloudView
 from registration_app.widgets.registration_panel import RegistrationPanel
 from registration_app.widgets.result_panel import ResultPanel
@@ -55,6 +57,7 @@ class MainWindow(QMainWindow):
         self.prepared_target_points: np.ndarray | None = None
         self.stl_path: Path | None = None
         self.current_transform = np.eye(4, dtype=float)
+        self.last_coarse_transform: np.ndarray | None = None
         self.coarse_result: RegistrationStepResult | None = None
         self.fine_result: RegistrationStepResult | None = None
         self.capture_tcp_xyzrpy_mm_deg: tuple[float, float, float, float, float, float] | None = None
@@ -86,6 +89,9 @@ class MainWindow(QMainWindow):
         self.panel.fineRequested.connect(self._run_fine)
         self.panel.localRoiRequested.connect(self._run_local_roi)
         self.panel.secondLocalRoiRequested.connect(self._run_second_local_roi)
+        self.panel.coarseMatrixSaveRequested.connect(self._save_coarse_matrix)
+        self.panel.coarseMatrixLoadRequested.connect(self._load_coarse_matrix)
+        self.panel.initialMatrixClearRequested.connect(self._clear_initial_matrix)
         self.panel.exportRequested.connect(self._export_result)
         self.panel.profileLoadRequested.connect(self._load_profile)
         self.panel.profileSaveRequested.connect(self._save_profile)
@@ -341,6 +347,7 @@ class MainWindow(QMainWindow):
             self.coarse_result = result
             self.fine_result = None
             self.current_transform = result.transform
+            self.last_coarse_transform = result.transform.copy()
             self.results.set_transform(self.current_transform)
             self.results.set_metrics(result)
             if result.global_fitness < 0.35:
@@ -391,6 +398,54 @@ class MainWindow(QMainWindow):
             self._refresh_view(reset_camera=False)
 
         self._run_background("精配准", task, on_success)
+
+    def _save_coarse_matrix(self) -> None:
+        source = self.last_coarse_transform if self.last_coarse_transform is not None else self.current_transform
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "保存粗配准矩阵",
+            str(DEFAULT_COARSE_MATRIX_PATH),
+            "JSON (*.json)",
+        )
+        if not path:
+            return
+        try:
+            out = save_transform_cache(source, Path(path), label="coarse")
+            self.panel.set_status(f"粗配准矩阵已保存：{out}")
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.critical(self, "保存粗配准矩阵失败", str(exc))
+
+    def _load_coarse_matrix(self) -> None:
+        start_path = str(DEFAULT_COARSE_MATRIX_PATH if DEFAULT_COARSE_MATRIX_PATH.exists() else DEFAULT_COARSE_MATRIX_PATH.parent)
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "加载粗配准矩阵",
+            start_path,
+            "JSON (*.json);;All Files (*.*)",
+        )
+        if not path:
+            return
+        try:
+            cache = load_transform_cache(Path(path))
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.critical(self, "加载粗配准矩阵失败", str(exc))
+            return
+        self.current_transform = cache.transform_4x4.copy()
+        self.last_coarse_transform = cache.transform_4x4.copy()
+        self.coarse_result = None
+        self.fine_result = None
+        self.results.set_transform(self.current_transform)
+        self.panel.set_status(f"已加载粗配准矩阵：{cache.path}，可以继续精配准。")
+        self._refresh_view(reset_camera=False)
+
+    def _clear_initial_matrix(self) -> None:
+        self.current_transform = np.eye(4, dtype=float)
+        self.last_coarse_transform = None
+        self.coarse_result = None
+        self.fine_result = None
+        self.results.set_transform(self.current_transform)
+        self.panel.set_status("当前初值已清空为单位矩阵。")
+        self._refresh_view(reset_camera=False)
 
     def _run_local_roi(self) -> None:
         reg = self.profile.registration
@@ -534,6 +589,7 @@ class MainWindow(QMainWindow):
     def _invalidate_registration_results(self) -> None:
         self.coarse_result = None
         self.fine_result = None
+        self.last_coarse_transform = None
 
     def _run_background(self, label: str, fn: Callable[[], T], on_success: Callable[[T], None]) -> None:
         if self._worker is not None and self._worker.isRunning():

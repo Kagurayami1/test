@@ -42,6 +42,9 @@ class RegistrationPanel(QWidget):
     fineRequested = Signal()
     localRoiRequested = Signal()
     secondLocalRoiRequested = Signal()
+    coarseMatrixSaveRequested = Signal()
+    coarseMatrixLoadRequested = Signal()
+    initialMatrixClearRequested = Signal()
     exportRequested = Signal()
     profileLoadRequested = Signal(str)
     profileSaveRequested = Signal()
@@ -233,12 +236,20 @@ class RegistrationPanel(QWidget):
         self.btn_second_local_roi = QPushButton("二次局部精配准")
         roi_row.addWidget(self.btn_local_roi)
         roi_row.addWidget(self.btn_second_local_roi)
+        matrix_row = QHBoxLayout()
+        self.btn_save_coarse_matrix = QPushButton("保存粗配准矩阵")
+        self.btn_load_coarse_matrix = QPushButton("加载粗配准矩阵")
+        matrix_row.addWidget(self.btn_save_coarse_matrix)
+        matrix_row.addWidget(self.btn_load_coarse_matrix)
+        self.btn_clear_initial_matrix = QPushButton("清空当前初值")
         self.btn_export = QPushButton("导出结果 JSON")
         self.status = QLabel("请先连接设备并拍照采集点云。")
         self.status.setObjectName("stepStatus")
         self.status.setWordWrap(True)
         action_layout.addLayout(row)
         action_layout.addLayout(roi_row)
+        action_layout.addLayout(matrix_row)
+        action_layout.addWidget(self.btn_clear_initial_matrix)
         action_layout.addWidget(self.btn_export)
         action_layout.addWidget(self.status)
         layout.addWidget(action_group)
@@ -255,6 +266,9 @@ class RegistrationPanel(QWidget):
         self.btn_fine.clicked.connect(self.fineRequested)
         self.btn_local_roi.clicked.connect(self.localRoiRequested)
         self.btn_second_local_roi.clicked.connect(self.secondLocalRoiRequested)
+        self.btn_save_coarse_matrix.clicked.connect(self.coarseMatrixSaveRequested)
+        self.btn_load_coarse_matrix.clicked.connect(self.coarseMatrixLoadRequested)
+        self.btn_clear_initial_matrix.clicked.connect(self.initialMatrixClearRequested)
         self.btn_export.clicked.connect(self.exportRequested)
         self._buttons = (
             self.btn_connect,
@@ -268,6 +282,9 @@ class RegistrationPanel(QWidget):
             self.btn_fine,
             self.btn_local_roi,
             self.btn_second_local_roi,
+            self.btn_save_coarse_matrix,
+            self.btn_load_coarse_matrix,
+            self.btn_clear_initial_matrix,
             self.btn_export,
         )
         return tab

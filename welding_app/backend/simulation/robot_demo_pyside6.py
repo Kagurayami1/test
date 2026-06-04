@@ -51,6 +51,7 @@ from .tcp_sync.site_ik import (
     solve_site_position_ik,
 )
 from welding_app.backend.simulation.point_cloud_gl import SimulationPointCloudGL
+from welding_app.backend.simulation.line_overlay_gl import SimulationLineOverlayGL
 from welding_app.config import (
     DEFAULT_SIM_MODEL_KEY,
     SIMULATION_GL_WIDGET_INTERVAL_MS,
@@ -243,6 +244,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self.path_markers: list = []
         self.camera_point_cloud_points: np.ndarray | None = None
         self.camera_point_cloud_colors: np.ndarray | None = None
+        self.weld_line_overlay: list[np.ndarray] = []
+        self._weld_line_gl = SimulationLineOverlayGL()
         self._pc_gl = SimulationPointCloudGL()
         self._use_gl_point_cloud = bool(SIMULATION_POINT_CLOUD_USE_GL)
         self._gl_point_cloud_disabled = False
@@ -460,7 +463,11 @@ class MuJoCoGLWidget(QOpenGLWidget):
         """有相机点云叠加时关闭地面反射，避免 Z>0 的点云在地面下出现镜像副本。"""
         if self.scene is None:
             return
-        show_reflection = self._floor_reflection_enabled and self.camera_point_cloud_points is None
+        has_overlay = (
+            self.camera_point_cloud_points is not None
+            or bool(self.weld_line_overlay)
+        )
+        show_reflection = self._floor_reflection_enabled and not has_overlay
         self.scene.flags[self._reflection_flag_index()] = 1 if show_reflection else 0
 
     def _fit_camera_to_points(self, points_m: np.ndarray) -> None:
@@ -592,6 +599,26 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self._apply_floor_reflection_policy()
         self.update()
 
+    def set_weld_line_overlay(self, lines_m: list[np.ndarray]) -> None:
+        clean: list[np.ndarray] = []
+        for line in lines_m:
+            points = np.asarray(line, dtype=np.float64)
+            if points.ndim != 2 or points.shape[1] != 3:
+                continue
+            points = points[np.isfinite(points).all(axis=1)]
+            if len(points) >= 2:
+                clean.append(points.copy())
+        self.weld_line_overlay = clean
+        self._weld_line_gl.upload(clean, line_width_px=5.0)
+        self._apply_floor_reflection_policy()
+        self.update()
+
+    def clear_weld_line_overlay(self) -> None:
+        self.weld_line_overlay = []
+        self._weld_line_gl.clear()
+        self._apply_floor_reflection_policy()
+        self.update()
+
     def _cap_points_for_mujoco_sphere_fallback(self) -> None:
         """MuJoCo decor spheres are CPU-heavy; keep a low cap when GL is off."""
         points = self.camera_point_cloud_points
@@ -700,6 +727,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self._draw_drag_highlight()
         if not self._use_gl_point_cloud or self._gl_point_cloud_disabled:
             self._draw_camera_point_cloud()
+        self._draw_weld_line_overlay()
         self._apply_floor_reflection_policy()
         viewport = mujoco.MjrRect(0, 0, width, height)
         mujoco.mjr_render(viewport, self.scene, self.context)
@@ -719,6 +747,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 self.update()
             else:
                 self._last_point_cloud_drawn = drawn
+        if self._weld_line_gl.count > 0:
+            self._weld_line_gl.draw()
         self._draw_overlays(width, height)
         
     def resizeGL(self, w: int, h: int):
@@ -1000,6 +1030,32 @@ class MuJoCoGLWidget(QOpenGLWidget):
                     prev,
                     draw_pos)
                 sg.rgba[:] = [0.1, 0.7 * (1 - t), 0.3 + 0.6 * t, 0.55]
+                self.scene.ngeom += 1
+
+    def _draw_weld_line_overlay(self) -> None:
+        if not self.weld_line_overlay or self.scene is None:
+            return
+        color = np.array([1.0, 0.72, 0.05, 1.0], dtype=np.float32)
+        radius = 0.002
+        for line in self.weld_line_overlay:
+            points = np.asarray(line, dtype=np.float64)
+            for start, end in zip(points[:-1], points[1:]):
+                if self.scene.ngeom >= self.scene.maxgeom:
+                    return
+                if not np.isfinite(start).all() or not np.isfinite(end).all():
+                    continue
+                if np.linalg.norm(end - start) < 1e-7:
+                    continue
+                geom = self.scene.geoms[self.scene.ngeom]
+                mujoco.mjv_connector(
+                    geom,
+                    mujoco.mjtGeom.mjGEOM_CAPSULE,
+                    radius,
+                    start,
+                    end,
+                )
+                geom.rgba[:] = color
+                geom.emission = 0.25
                 self.scene.ngeom += 1
 
     def _draw_camera_point_cloud(self) -> None:

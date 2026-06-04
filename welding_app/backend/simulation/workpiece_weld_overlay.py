@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+import numpy as np
+
+from welding_app.backend.simulation.workpiece_pose_runtime import (
+    workpiece_transform_matrix_in_mujoco,
+)
+from welding_app.io.workpiece_alignment import stl_alignment_offset_mm, stl_axis_bounds
+from welding_app.io.welds_catalog import WeldSeamDef
+from welding_app.io.workpiece_pose_result import LoadedWorkpiecePoseResult
+
+
+def transform_weld_points_to_sim(
+    points_mm: np.ndarray,
+    body_transform_m: np.ndarray,
+    *,
+    mesh_scale_signs: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    stl_alignment_offset_mm: np.ndarray | None = None,
+    visibility_offset_m: np.ndarray | None = None,
+) -> np.ndarray:
+    points = np.asarray(points_mm, dtype=float)
+    if points.ndim != 2 or points.shape[1] != 3:
+        raise ValueError("Weld points must be an Nx3 array.")
+
+    transform = np.asarray(body_transform_m, dtype=float)
+    if transform.shape != (4, 4):
+        raise ValueError("Body transform must be a 4x4 matrix.")
+
+    finite = np.isfinite(points).all(axis=1)
+    points = points[finite]
+    if len(points) < 2:
+        return np.empty((0, 3), dtype=float)
+
+    if stl_alignment_offset_mm is not None:
+        offset = np.asarray(stl_alignment_offset_mm, dtype=float).reshape(3)
+        points = points - offset
+
+    signs = np.asarray(mesh_scale_signs, dtype=float).reshape(3)
+    local_m = points * signs * 0.001
+    if visibility_offset_m is not None:
+        local_m = local_m + np.asarray(visibility_offset_m, dtype=float).reshape(3)
+    homogeneous = np.c_[local_m, np.ones(len(local_m), dtype=float)]
+    transformed = (transform @ homogeneous.T).T[:, :3]
+    return transformed[np.isfinite(transformed).all(axis=1)]
+
+
+def outward_visibility_offset_m(
+    local_points_mm: np.ndarray,
+    mesh_center_mm: np.ndarray,
+    *,
+    mesh_scale_signs: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    distance_m: float = 0.001,
+) -> np.ndarray:
+    points = np.asarray(local_points_mm, dtype=float)
+    center = np.asarray(mesh_center_mm, dtype=float).reshape(3)
+    if points.ndim != 2 or points.shape[1] != 3 or len(points) == 0:
+        return np.zeros(3, dtype=float)
+
+    signs = np.asarray(mesh_scale_signs, dtype=float).reshape(3)
+    line_center_m = points.mean(axis=0) * signs * 0.001
+    mesh_center_m = center * signs * 0.001
+    direction = line_center_m - mesh_center_m
+    norm = float(np.linalg.norm(direction))
+    if not np.isfinite(norm) or norm < 1e-9:
+        return np.zeros(3, dtype=float)
+    return direction / norm * float(distance_m)
+
+
+def _mesh_center_mm(stl_path) -> np.ndarray:
+    try:
+        mins, maxs = stl_axis_bounds(stl_path)
+        return (mins + maxs) * 0.5
+    except Exception:
+        return np.zeros(3, dtype=float)
+
+
+def weld_lines_by_id_for_pose_result(
+    pose_result: LoadedWorkpiecePoseResult,
+    seams: Iterable[WeldSeamDef],
+) -> dict[str, np.ndarray]:
+    body_transform_m = workpiece_transform_matrix_in_mujoco(pose_result)
+    stl_offset = stl_alignment_offset_mm(pose_result.stl_path)
+    mesh_center = _mesh_center_mm(pose_result.stl_path)
+    result: dict[str, np.ndarray] = {}
+    for seam in seams:
+        local_points = np.asarray(seam.points, dtype=float)
+        if stl_offset is not None:
+            local_points = local_points - np.asarray(stl_offset, dtype=float).reshape(3)
+        visibility_offset = outward_visibility_offset_m(
+            local_points,
+            mesh_center,
+            mesh_scale_signs=pose_result.mesh_scale_signs,
+        )
+        line = transform_weld_points_to_sim(
+            seam.points,
+            body_transform_m,
+            mesh_scale_signs=pose_result.mesh_scale_signs,
+            stl_alignment_offset_mm=stl_offset,
+            visibility_offset_m=visibility_offset,
+        )
+        if len(line) >= 2:
+            result[seam.weld_id] = line
+    return result

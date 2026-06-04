@@ -18,8 +18,12 @@ from PySide6.QtWidgets import (
 
 from welding_app.backend.vision.point_cloud_overlay import format_overlay_log_message
 from welding_app.io.workpiece_pose_result import (
+    LoadedWorkpiecePoseResult,
     load_workpiece_pose_result,
     resolve_pose_result_to_robot_base,
+)
+from welding_app.backend.simulation.workpiece_weld_overlay import (
+    weld_lines_by_id_for_pose_result,
 )
 from welding_app.config import (
     APP_LOGO_PATH,
@@ -53,6 +57,8 @@ from welding_app.widgets.top_navigation_bar import TopNavigationBar
 from welding_app.widgets.user_info_dialog import UserInfoDialog
 from welding_app.widgets.icon_utils import app_logo_pixmap
 from welding_app.widgets.weld_task_panel import WeldTaskPanel
+from welding_app.widgets.registered_workpiece_weld_tasks import weld_tasks_for_registered_workpiece
+from welding_app.io.welds_catalog import load_welds_for_workpiece
 
 
 class WeldingMainWindow(QMainWindow):
@@ -85,6 +91,7 @@ class WeldingMainWindow(QMainWindow):
         self._page_stub_indices: dict[str, int] = {}
         self._device_page_signals_connected = False
         self._workpiece_page_signals_connected = False
+        self._registered_weld_lines_by_id: dict[str, object] = {}
         self.log_panel = LogPanel()
         self.status_monitor = StatusMonitor()
         self.bottom_monitor = BottomMonitorPanel(self.log_panel)
@@ -119,14 +126,14 @@ class WeldingMainWindow(QMainWindow):
         layout.addWidget(self.pages, stretch=1)
         self.setCentralWidget(root)
 
-        execution_page = TaskExecutionPage(
+        self.execution_page = TaskExecutionPage(
             self.task_panel,
             self.simulation_panel,
             self.execution_panel,
             self.bottom_monitor,
         )
-        self._page_widgets["execution"] = execution_page
-        self.pages.addWidget(execution_page)
+        self._page_widgets["execution"] = self.execution_page
+        self.pages.addWidget(self.execution_page)
 
         for page_key in self._LAZY_PAGE_KEYS:
             stub = QWidget()
@@ -159,6 +166,9 @@ class WeldingMainWindow(QMainWindow):
         self.top_nav.maximizeRequested.connect(self._toggle_maximized)
         self.top_nav.closeRequested.connect(self.close)
         self.task_panel.taskSelected.connect(self._on_task_selected)
+        self.task_panel.checkedWeldsChanged.connect(
+            self._on_weld_task_checks_changed
+        )
 
         self.execution_panel.loadRobotRequested.connect(self.sim_view.load_model)
         self.execution_panel.resetRequested.connect(self.sim_view.reset_simulation)
@@ -606,9 +616,49 @@ class WeldingMainWindow(QMainWindow):
             )
 
         self.sim_view.set_registered_workpiece_pose_result(result)
+        self._load_registered_workpiece_weld_tasks(result)
         self.simulation_panel.show_simulation()
         self.simulation_panel.set_scene_status("配准工件已加载")
         self.status_monitor.set_program("配准工件")
+
+    def _load_registered_workpiece_weld_tasks(
+        self,
+        pose_result: LoadedWorkpiecePoseResult,
+    ) -> None:
+        stl_path = pose_result.stl_path
+        tasks = weld_tasks_for_registered_workpiece(stl_path)
+        seams = load_welds_for_workpiece(stl_path) or []
+        self._registered_weld_lines_by_id = weld_lines_by_id_for_pose_result(
+            pose_result,
+            seams,
+        )
+        if not tasks:
+            self.task_panel.set_tasks([])
+            self.sim_view.clear_weld_line_overlay(log=False)
+            self.log_panel.append_log(
+                f"未找到配准工件焊缝文件：{stl_path.with_suffix('.welds.json').name}",
+                "WARN",
+            )
+            return
+        self.task_panel.set_tasks(tasks)
+        self.execution_page.expand_task_panel()
+        self._refresh_registered_weld_overlay()
+        self.log_panel.append_log(f"已加载配准工件焊缝任务：{len(tasks)} 条", "INFO")
+
+    def _on_weld_task_checks_changed(self, _seam_ids: object) -> None:
+        self._refresh_registered_weld_overlay()
+
+    def _refresh_registered_weld_overlay(self) -> None:
+        if not self._registered_weld_lines_by_id:
+            self.sim_view.clear_weld_line_overlay(log=False)
+            return
+        selected = set(self.task_panel.checked_seam_ids())
+        lines = [
+            line
+            for seam_id, line in self._registered_weld_lines_by_id.items()
+            if seam_id in selected
+        ]
+        self.sim_view.set_weld_line_overlay(lines, log=False)
 
     def _resolve_workpiece_capture_tcp(
         self,
@@ -630,6 +680,9 @@ class WeldingMainWindow(QMainWindow):
 
     def _clear_registered_workpiece_pose(self) -> None:
         self.sim_view.clear_registered_workpiece_pose_result()
+        self.sim_view.clear_weld_line_overlay(log=False)
+        self._registered_weld_lines_by_id = {}
+        self.task_panel.set_tasks([])
         self.simulation_panel.set_scene_status("配准工件已清除")
 
     def _show_tcp_trajectory(self) -> None:

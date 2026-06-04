@@ -83,11 +83,15 @@ class TaskExecutionPage(QWidget):
         execution_panel.setFixedWidth(312)
         root.addLayout(left_center_column, stretch=1)
         root.addWidget(execution_panel)
+        self._collapse_task_panel()
 
     def _collapse_task_panel(self) -> None:
         self._task_panel.hide()
         self._expand_slot.show()
         self._expand_btn.show()
+
+    def expand_task_panel(self) -> None:
+        self._expand_task_panel()
 
     def _expand_task_panel(self) -> None:
         self._expand_slot.hide()

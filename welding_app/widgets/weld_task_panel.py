@@ -78,6 +78,7 @@ class WeldTaskTableHorizontalHeader(QHeaderView):
 
 class WeldTaskPanel(QWidget):
     taskSelected = Signal(str)
+    checkedWeldsChanged = Signal(object)
     collapseRequested = Signal()
     PROCESS_OPTIONS = ["WPS-001", "WPS-002", "WPS-003", "WPS-004", "WPS-005"]
 
@@ -160,16 +161,7 @@ class WeldTaskPanel(QWidget):
         summary_layout.addWidget(self.progress)
         root.addWidget(summary)
 
-        self.set_tasks([
-            WeldTask("001", True, "执行中", "WPS-001"),
-            WeldTask("002", False, "待执行", "WPS-001"),
-            WeldTask("003", False, "待执行", "WPS-002"),
-            WeldTask("004", False, "已完成", "WPS-002"),
-            WeldTask("005", False, "已完成", "WPS-003"),
-            WeldTask("006", False, "异常", "WPS-003"),
-            WeldTask("007", False, "待执行", "WPS-004"),
-            WeldTask("008", False, "待执行", "WPS-004"),
-        ])
+        self.set_tasks([])
 
     def resizeEvent(self, event) -> None:  # noqa: N802
         super().resizeEvent(event)
@@ -225,6 +217,16 @@ class WeldTaskPanel(QWidget):
             self.table.setColumnWidth(1, 56)
         if tasks:
             self._emit_task_for_row(0)
+        self.checkedWeldsChanged.emit(self.checked_seam_ids())
+
+    def checked_seam_ids(self) -> list[str]:
+        result: list[str] = []
+        for row in range(self.table.rowCount()):
+            checkbox = self._checkbox_at(row)
+            item = self.table.item(row, 1)
+            if checkbox is not None and checkbox.isChecked() and item is not None:
+                result.append(item.text())
+        return result
 
     @staticmethod
     def _checkbox_cell(checkbox: QCheckBox) -> QWidget:
@@ -246,6 +248,7 @@ class WeldTaskPanel(QWidget):
         self._sync_select_all_checkbox()
         self._update_selected_count()
         self._emit_task_for_row(row)
+        self.checkedWeldsChanged.emit(self.checked_seam_ids())
 
     def _on_cell_clicked(self, row: int, column: int) -> None:
         if row < 0:
@@ -263,6 +266,7 @@ class WeldTaskPanel(QWidget):
                 checkbox.blockSignals(False)
         self._sync_select_all_checkbox()
         self._update_selected_count()
+        self.checkedWeldsChanged.emit(self.checked_seam_ids())
 
     def _sync_select_all_checkbox(self) -> None:
         total = self.table.rowCount()
