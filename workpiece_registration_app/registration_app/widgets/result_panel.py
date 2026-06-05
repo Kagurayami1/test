@@ -104,7 +104,7 @@ class ResultPanel(QWidget):
 
         matrix_row = QHBoxLayout()
         self.btn_save_coarse_matrix = QPushButton("保存粗配准矩阵")
-        self.btn_load_coarse_matrix = QPushButton("加载粗配准矩阵")
+        self.btn_load_coarse_matrix = QPushButton("加载默认粗配准矩阵")
         matrix_row.addWidget(self.btn_save_coarse_matrix)
         matrix_row.addWidget(self.btn_load_coarse_matrix)
         layout.addLayout(matrix_row)

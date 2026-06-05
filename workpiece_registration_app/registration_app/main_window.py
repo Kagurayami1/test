@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from registration_app.config import (
     DEFAULT_COARSE_MATRIX_PATH,
+    DEFAULT_INITIAL_COARSE_MATRIX_PATH,
     DEFAULT_PROFILE_PATH,
     DEFAULT_RESULT_PATH,
 )
@@ -544,15 +545,19 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "保存粗配准矩阵失败", str(exc))
 
     def _load_coarse_matrix(self) -> None:
-        start_path = str(DEFAULT_COARSE_MATRIX_PATH if DEFAULT_COARSE_MATRIX_PATH.exists() else DEFAULT_COARSE_MATRIX_PATH.parent)
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            "加载粗配准矩阵",
-            start_path,
-            "JSON (*.json);;All Files (*.*)",
-        )
-        if not path:
-            return
+        # 直接加载默认粗配准初值矩阵，无需再弹出文件选择对话框；缺失时才回退到选择。
+        if DEFAULT_INITIAL_COARSE_MATRIX_PATH.is_file():
+            path = str(DEFAULT_INITIAL_COARSE_MATRIX_PATH)
+        else:
+            start_path = str(DEFAULT_COARSE_MATRIX_PATH if DEFAULT_COARSE_MATRIX_PATH.exists() else DEFAULT_COARSE_MATRIX_PATH.parent)
+            path, _ = QFileDialog.getOpenFileName(
+                self,
+                "加载粗配准矩阵",
+                start_path,
+                "JSON (*.json);;All Files (*.*)",
+            )
+            if not path:
+                return
         try:
             cache = load_transform_cache(Path(path))
         except Exception as exc:  # noqa: BLE001

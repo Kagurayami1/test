@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from registration_app.config import DEFAULT_STL_PATH
 from registration_app.services.registration_profile import (
     DisplayProfile,
     FilterProfile,
@@ -213,7 +214,7 @@ class RegistrationPanel(QWidget):
         self.stl_path.setReadOnly(True)
         self.stl_path.setPlaceholderText("选择待配准的 STL 工件模型")
         self.stl_path.setMinimumHeight(34)
-        self.btn_stl = QPushButton("选择 STL")
+        self.btn_stl = QPushButton("加载默认 STL")
         stl_layout.addWidget(self.stl_path)
         stl_layout.addWidget(self.btn_stl)
         layout.addWidget(stl_group)
@@ -466,12 +467,19 @@ class RegistrationPanel(QWidget):
             self.profileChanged.emit()
 
     def _choose_stl(self) -> None:
+        # 直接加载默认 STL，无需再弹出文件选择对话框；默认文件缺失时才回退到选择。
+        if DEFAULT_STL_PATH.is_file():
+            self._set_stl_path(str(DEFAULT_STL_PATH))
+            return
         path, _ = QFileDialog.getOpenFileName(self, "选择 STL", "", "STL (*.stl);;All Files (*)")
         if path:
-            self.stl_path.setText(path)
-            self.stl_path.setToolTip(path)
-            self.stl_path.setCursorPosition(0)
-            self.stlSelected.emit(path)
+            self._set_stl_path(path)
+
+    def _set_stl_path(self, path: str) -> None:
+        self.stl_path.setText(path)
+        self.stl_path.setToolTip(path)
+        self.stl_path.setCursorPosition(0)
+        self.stlSelected.emit(path)
 
     def _choose_profile(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "加载参数方案", "", "JSON (*.json);;All Files (*)")
