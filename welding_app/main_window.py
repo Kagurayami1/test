@@ -92,6 +92,7 @@ class WeldingMainWindow(QMainWindow):
         self._device_page_signals_connected = False
         self._workpiece_page_signals_connected = False
         self._registered_weld_lines_by_id: dict[str, object] = {}
+        self._registered_weld_display_lines_by_id: dict[str, object] = {}
         self.log_panel = LogPanel()
         self.status_monitor = StatusMonitor()
         self.bottom_monitor = BottomMonitorPanel(self.log_panel)
@@ -543,10 +544,25 @@ class WeldingMainWindow(QMainWindow):
         super().closeEvent(event)
 
     def _run_simulation_preview(self) -> None:
-        self.sim_view.run_weld_preview()
+        seam_ids = self.task_panel.checked_seam_ids()
+        if not seam_ids:
+            self.log_panel.append_log("未选中焊缝任务，仿真运行已取消。", "WARN")
+            self.simulation_panel.set_scene_status("等待选择焊缝")
+            return
+        seam_id = seam_ids[0]
+        line = self._registered_weld_lines_by_id.get(seam_id)
+        if line is None:
+            self.log_panel.append_log(f"选中焊缝 {seam_id} 尚未加载到仿真坐标，无法运行。", "WARN")
+            self.simulation_panel.set_scene_status("焊缝未加载")
+            return
+        if len(seam_ids) > 1:
+            self.log_panel.append_log(f"已选择 {len(seam_ids)} 条焊缝，最小版先运行第一条：{seam_id}", "INFO")
+        if not self.sim_view.run_weld_line_preview(line):
+            self.simulation_panel.set_scene_status("焊缝仿真失败")
+            return
         self.simulation_panel.show_simulation()
-        self.simulation_panel.set_scene_status("轨迹仿真")
-        self.status_monitor.set_program("轨迹仿真")
+        self.simulation_panel.set_scene_status("焊缝轨迹仿真")
+        self.status_monitor.set_program("焊缝轨迹仿真")
 
     def _show_about(self) -> None:
         QMessageBox.information(
@@ -631,6 +647,11 @@ class WeldingMainWindow(QMainWindow):
         self._registered_weld_lines_by_id = weld_lines_by_id_for_pose_result(
             pose_result,
             seams,
+            visibility_offset_distance_m=0.0,
+        )
+        self._registered_weld_display_lines_by_id = weld_lines_by_id_for_pose_result(
+            pose_result,
+            seams,
         )
         if not tasks:
             self.task_panel.set_tasks([])
@@ -649,13 +670,13 @@ class WeldingMainWindow(QMainWindow):
         self._refresh_registered_weld_overlay()
 
     def _refresh_registered_weld_overlay(self) -> None:
-        if not self._registered_weld_lines_by_id:
+        if not self._registered_weld_display_lines_by_id:
             self.sim_view.clear_weld_line_overlay(log=False)
             return
         selected = set(self.task_panel.checked_seam_ids())
         lines = [
             line
-            for seam_id, line in self._registered_weld_lines_by_id.items()
+            for seam_id, line in self._registered_weld_display_lines_by_id.items()
             if seam_id in selected
         ]
         self.sim_view.set_weld_line_overlay(lines, log=False)
@@ -682,6 +703,7 @@ class WeldingMainWindow(QMainWindow):
         self.sim_view.clear_registered_workpiece_pose_result()
         self.sim_view.clear_weld_line_overlay(log=False)
         self._registered_weld_lines_by_id = {}
+        self._registered_weld_display_lines_by_id = {}
         self.task_panel.set_tasks([])
         self.simulation_panel.set_scene_status("配准工件已清除")
 

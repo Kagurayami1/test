@@ -308,6 +308,30 @@ class SimulationView(QWidget):
         except Exception as exc:
             self.logMessage.emit(f"轨迹仿真启动失败：{exc}", "ERROR")
 
+    def run_weld_line_preview(self, line_m: np.ndarray) -> bool:
+        if self.gl_widget is None or self.gl_widget.core is None:
+            self.logMessage.emit("尚未加载机器人，无法执行焊缝仿真", "WARN")
+            return False
+        if self.gl_widget.core.mirror_real_robot:
+            self._mirror_real_robot_desired = False
+            self.gl_widget.set_mirror_real_robot(False)
+            self.realRobotMirrorDisabledForSimTest.emit()
+            self.logMessage.emit("焊缝仿真：已自动关闭实机关节同步，避免覆盖仿真轨迹。", "WARN")
+        if self._mirror_tcp_desired:
+            self._mirror_tcp_desired = False
+            self.realRobotTcpMirrorDisabledForSimTest.emit()
+            self.logMessage.emit("焊缝仿真：已自动关闭实机 TCP 同步，避免覆盖仿真轨迹。", "WARN")
+        try:
+            ok, message = self.gl_widget.run_weld_line_preview(line_m)
+        except Exception as exc:  # noqa: BLE001
+            self.logMessage.emit(f"焊缝仿真启动失败：{exc}", "ERROR")
+            return False
+        if ok:
+            self.set_paused(False, log=False)
+            self.simulationPauseStateChanged.emit(False)
+        self.logMessage.emit(message, "INFO" if ok else "WARN")
+        return ok
+
     def tcp_trajectory_points(self, *, count: int = 80) -> np.ndarray:
         if self.gl_widget is None or self.gl_widget.core is None:
             return self._fallback_trajectory()

@@ -32,7 +32,7 @@ def test_inject_tool_tcp_marker_adds_site_to_matching_link6_model(tmp_path) -> N
     assert link6 is not None
     site = link6.find("site[@name='tool_tcp_site']")
     assert site is not None
-    assert site.get("pos") == "-0.000170 0.000501 -0.188467"
+    assert site.get("pos") == "-0.000170 0.001501 -0.188467"
     assert link6.find("geom[@name='tool_tcp_marker']") is None
     assert link6.find("geom[@name='link6_axis_x_marker']") is None
 

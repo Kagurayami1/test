@@ -5,7 +5,9 @@ import numpy as np
 from welding_app.backend.simulation.workpiece_weld_overlay import (
     outward_visibility_offset_m,
     transform_weld_points_to_sim,
+    weld_lines_by_id_for_pose_result,
 )
+from welding_app.io.welds_catalog import WeldSeamDef
 
 
 def test_transform_weld_points_to_sim_uses_meters_and_body_pose() -> None:
@@ -56,3 +58,38 @@ def test_outward_visibility_offset_follows_line_side_of_mesh_center() -> None:
     assert bottom_offset[2] < 0.0
     np.testing.assert_allclose(np.linalg.norm(top_offset), 0.001)
     np.testing.assert_allclose(np.linalg.norm(bottom_offset), 0.001)
+
+
+class _PoseResult:
+    stl_path = None
+    mesh_scale_signs = (1.0, 1.0, 1.0)
+
+
+def test_weld_lines_can_be_generated_without_visibility_offset(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "welding_app.backend.simulation.workpiece_weld_overlay.stl_alignment_offset_mm",
+        lambda _path: None,
+    )
+    monkeypatch.setattr(
+        "welding_app.backend.simulation.workpiece_weld_overlay._mesh_center_mm",
+        lambda _path: np.array([0.0, 0.0, 0.0]),
+    )
+    monkeypatch.setattr(
+        "welding_app.backend.simulation.workpiece_weld_overlay.workpiece_transform_matrix_in_mujoco",
+        lambda _pose_result: np.eye(4, dtype=float),
+    )
+    seam = WeldSeamDef(
+        weld_id="W0001",
+        label="W0001",
+        points=[[10.0, 0.0, -20.0], [20.0, 0.0, -20.0]],
+    )
+
+    display = weld_lines_by_id_for_pose_result(_PoseResult(), [seam])
+    raw = weld_lines_by_id_for_pose_result(
+        _PoseResult(),
+        [seam],
+        visibility_offset_distance_m=0.0,
+    )
+
+    assert display["W0001"][0, 2] < raw["W0001"][0, 2]
+    np.testing.assert_allclose(raw["W0001"], [[0.01, 0.0, -0.02], [0.02, 0.0, -0.02]])

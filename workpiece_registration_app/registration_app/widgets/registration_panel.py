@@ -214,7 +214,7 @@ class RegistrationPanel(QWidget):
         self.stl_path.setReadOnly(True)
         self.stl_path.setPlaceholderText("选择待配准的 STL 工件模型")
         self.stl_path.setMinimumHeight(34)
-        self.btn_stl = QPushButton("加载默认 STL")
+        self.btn_stl = QPushButton("加载 STL")
         stl_layout.addWidget(self.stl_path)
         stl_layout.addWidget(self.btn_stl)
         layout.addWidget(stl_group)

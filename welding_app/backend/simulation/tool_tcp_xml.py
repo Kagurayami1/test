@@ -6,7 +6,9 @@ from pathlib import Path
 from welding_app.config import PATCHED_MODEL_DIR
 
 _SUPPORTED_MODELS = {"jaka_A5_rvbust"}
-_TOOL_TCP_POS_M = (-0.000170, 0.000501, -0.188467)
+# Controller TCP calibration: X=-0.170 mm, Y=1.501 mm.
+# Z remains aligned to the visual Rvbust Link_6 torch tip in the MuJoCo Link_6 frame.
+_TOOL_TCP_POS_M = (-0.000170, 0.001501, -0.188467)
 _TOOL_TCP_NAMES = {
     "tool_tcp_site",
     "tool_tcp_marker",

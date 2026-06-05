@@ -79,6 +79,8 @@ def _mesh_center_mm(stl_path) -> np.ndarray:
 def weld_lines_by_id_for_pose_result(
     pose_result: LoadedWorkpiecePoseResult,
     seams: Iterable[WeldSeamDef],
+    *,
+    visibility_offset_distance_m: float = 0.001,
 ) -> dict[str, np.ndarray]:
     body_transform_m = workpiece_transform_matrix_in_mujoco(pose_result)
     stl_offset = stl_alignment_offset_mm(pose_result.stl_path)
@@ -88,11 +90,14 @@ def weld_lines_by_id_for_pose_result(
         local_points = np.asarray(seam.points, dtype=float)
         if stl_offset is not None:
             local_points = local_points - np.asarray(stl_offset, dtype=float).reshape(3)
-        visibility_offset = outward_visibility_offset_m(
-            local_points,
-            mesh_center,
-            mesh_scale_signs=pose_result.mesh_scale_signs,
-        )
+        visibility_offset = None
+        if visibility_offset_distance_m > 0.0:
+            visibility_offset = outward_visibility_offset_m(
+                local_points,
+                mesh_center,
+                mesh_scale_signs=pose_result.mesh_scale_signs,
+                distance_m=visibility_offset_distance_m,
+            )
         line = transform_weld_points_to_sim(
             seam.points,
             body_transform_m,
