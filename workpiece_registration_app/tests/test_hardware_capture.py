@@ -18,6 +18,10 @@ class FakeRobot:
     def get_tcp_pose(self) -> Pose6:
         return Pose6(100.0, 200.0, 300.0, 0.0, math.pi / 4.0, math.pi / 2.0)
 
+    def move_tcp_pose_mm_deg(self, pose, *, speed_mm_s=None) -> None:
+        self.moved_pose = tuple(float(v) for v in pose)
+        self.moved_speed = speed_mm_s
+
 
 class FakeCamera:
     def __init__(self) -> None:
@@ -58,6 +62,16 @@ def test_capture_shared_point_cloud_and_tcp_requires_connected_devices(tmp_path,
         assert "机器人" in str(exc)
     else:
         raise AssertionError("expected disconnected robot to fail")
+
+
+def test_move_robot_to_default_capture_pose_uses_connected_robot(monkeypatch) -> None:
+    robot = FakeRobot()
+    monkeypatch.setattr(hardware_capture, "get_persistent_robot", lambda: robot)
+
+    pose = hardware_capture.move_robot_to_default_capture_pose()
+
+    assert pose == hardware_capture.DEFAULT_CAPTURE_POSE_MM_DEG
+    assert robot.moved_pose == hardware_capture.DEFAULT_CAPTURE_POSE_MM_DEG
 
 
 def test_connect_default_hardware_uses_probe_detail_for_failures(monkeypatch) -> None:

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from welding_app.domain.weld_task import WeldTask
 from welding_app.io.welds_catalog import load_welds_for_workpiece
-from welding_app.widgets.weld_task_panel import WeldTask
 
 
 def weld_tasks_for_registered_workpiece(stl_path: Path) -> list[WeldTask]:

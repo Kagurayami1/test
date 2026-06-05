@@ -20,7 +20,7 @@ from welding_app.io.welds_catalog import (
     load_welds_for_workpiece,
     welds_json_path_for_workpiece,
 )
-from welding_app.io.workpiece_geometry import load_workpiece_geometry
+from welding_app.widgets.workpiece_geometry_loader import load_workpiece_geometry
 from welding_app.views.geometry_view import GeometryView
 
 

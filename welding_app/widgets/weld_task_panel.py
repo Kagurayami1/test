@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from PySide6.QtCore import QRect, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -19,13 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-
-@dataclass(frozen=True)
-class WeldTask:
-    seam_id: str
-    selected: bool
-    status: str
-    process_no: str
+from welding_app.domain.weld_task import WeldTask
 
 
 class WeldTaskTableHorizontalHeader(QHeaderView):

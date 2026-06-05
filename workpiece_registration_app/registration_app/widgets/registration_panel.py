@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QTabWidget,
     QVBoxLayout,
@@ -32,20 +33,13 @@ from registration_app.services.registration_profile import (
 
 class RegistrationPanel(QWidget):
     connectHardwareRequested = Signal()
+    moveToCapturePoseRequested = Signal()
     captureRequested = Signal()
     stlSelected = Signal(str)
     preprocessCloudRequested = Signal()
     sampleStlRequested = Signal()
     preprocessStlRequested = Signal()
     prepareRegistrationRequested = Signal()
-    coarseRequested = Signal()
-    fineRequested = Signal()
-    localRoiRequested = Signal()
-    secondLocalRoiRequested = Signal()
-    coarseMatrixSaveRequested = Signal()
-    coarseMatrixLoadRequested = Signal()
-    initialMatrixClearRequested = Signal()
-    exportRequested = Signal()
     profileLoadRequested = Signal(str)
     profileSaveRequested = Signal()
     profileSaveAsRequested = Signal(str)
@@ -55,8 +49,9 @@ class RegistrationPanel(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("registrationPanel")
-        self.setMinimumWidth(370)
-        self.setMaximumWidth(430)
+        self.setMinimumWidth(280)
+        self.setMaximumWidth(360)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         self._updating_profile = False
 
         layout = QVBoxLayout(self)
@@ -78,10 +73,11 @@ class RegistrationPanel(QWidget):
         self._apply_style()
 
     def set_status(self, message: str) -> None:
-        self.status.setText(message)
+        self.status_message = message
 
     def set_device_status(self, message: str, *, ok: bool | None = None) -> None:
         self.device_status.setText(message)
+        self.device_status.setToolTip(message)
         state = "unknown" if ok is None else "ok" if ok else "bad"
         self.device_status.setProperty("state", state)
         self.device_status.style().unpolish(self.device_status)
@@ -89,6 +85,8 @@ class RegistrationPanel(QWidget):
 
     def set_capture_path(self, path: str) -> None:
         self.capture_path.setText(path)
+        self.capture_path.setToolTip(path)
+        self.capture_path.setCursorPosition(0)
 
     def set_tcp_pose(self, pose: Iterable[float]) -> None:
         values = tuple(float(v) for v in pose)
@@ -99,6 +97,8 @@ class RegistrationPanel(QWidget):
             f"X {values[0]:.3f}, Y {values[1]:.3f}, Z {values[2]:.3f}, "
             f"Rx {values[3]:.3f}, Ry {values[4]:.3f}, Rz {values[5]:.3f}"
         )
+        self.tcp_pose.setToolTip(self.tcp_pose.text())
+        self.tcp_pose.setCursorPosition(0)
 
     def set_busy(self, busy: bool) -> None:
         for button in self._buttons:
@@ -175,22 +175,27 @@ class RegistrationPanel(QWidget):
         )
 
     def _build_workflow_tab(self) -> QWidget:
-        tab = QWidget()
-        tab.setObjectName("workflowTab")
-        layout = QVBoxLayout(tab)
+        body = QWidget()
+        body.setObjectName("workflowBody")
+        layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 10, 0, 0)
         layout.setSpacing(12)
 
         hardware_group, hardware_layout = self._section("01", "设备与采集")
         self.device_status = QLabel("未连接")
         self.device_status.setObjectName("statusPill")
+        self.device_status.setWordWrap(True)
+        self.device_status.setMinimumHeight(36)
         self.capture_path = QLineEdit()
         self.capture_path.setReadOnly(True)
         self.capture_path.setPlaceholderText("拍照后自动写入共享点云文件")
+        self.capture_path.setMinimumHeight(34)
         self.tcp_pose = QLineEdit()
         self.tcp_pose.setReadOnly(True)
         self.tcp_pose.setPlaceholderText("拍照时自动读取机器人 TCP")
+        self.tcp_pose.setMinimumHeight(34)
         self.btn_connect = QPushButton("连接机器人与相机")
+        self.btn_move_capture_pose = QPushButton("运动到拍照位置")
         self.btn_capture = QPushButton("拍照采集点云")
         self.btn_capture.setObjectName("primaryButton")
         hardware_layout.addWidget(self.device_status)
@@ -199,6 +204,7 @@ class RegistrationPanel(QWidget):
         hardware_layout.addWidget(self._caption("采集时刻 TCP (mm, deg)"))
         hardware_layout.addWidget(self.tcp_pose)
         hardware_layout.addWidget(self.btn_connect)
+        hardware_layout.addWidget(self.btn_move_capture_pose)
         hardware_layout.addWidget(self.btn_capture)
         layout.addWidget(hardware_group)
 
@@ -206,6 +212,7 @@ class RegistrationPanel(QWidget):
         self.stl_path = QLineEdit()
         self.stl_path.setReadOnly(True)
         self.stl_path.setPlaceholderText("选择待配准的 STL 工件模型")
+        self.stl_path.setMinimumHeight(34)
         self.btn_stl = QPushButton("选择 STL")
         stl_layout.addWidget(self.stl_path)
         stl_layout.addWidget(self.btn_stl)
@@ -225,69 +232,27 @@ class RegistrationPanel(QWidget):
             prepare_layout.addWidget(button)
         layout.addWidget(prepare_group)
 
-        action_group, action_layout = self._section("04", "配准与输出")
-        row = QHBoxLayout()
-        self.btn_coarse = QPushButton("自动粗配准")
-        self.btn_fine = QPushButton("精配准 ICP")
-        row.addWidget(self.btn_coarse)
-        row.addWidget(self.btn_fine)
-        roi_row = QHBoxLayout()
-        self.btn_local_roi = QPushButton("局部 ROI 精配准")
-        self.btn_second_local_roi = QPushButton("二次局部精配准")
-        roi_row.addWidget(self.btn_local_roi)
-        roi_row.addWidget(self.btn_second_local_roi)
-        matrix_row = QHBoxLayout()
-        self.btn_save_coarse_matrix = QPushButton("保存粗配准矩阵")
-        self.btn_load_coarse_matrix = QPushButton("加载粗配准矩阵")
-        matrix_row.addWidget(self.btn_save_coarse_matrix)
-        matrix_row.addWidget(self.btn_load_coarse_matrix)
-        self.btn_clear_initial_matrix = QPushButton("清空当前初值")
-        self.btn_export = QPushButton("导出结果 JSON")
-        self.status = QLabel("请先连接设备并拍照采集点云。")
-        self.status.setObjectName("stepStatus")
-        self.status.setWordWrap(True)
-        action_layout.addLayout(row)
-        action_layout.addLayout(roi_row)
-        action_layout.addLayout(matrix_row)
-        action_layout.addWidget(self.btn_clear_initial_matrix)
-        action_layout.addWidget(self.btn_export)
-        action_layout.addWidget(self.status)
-        layout.addWidget(action_group)
         layout.addStretch(1)
 
         self.btn_connect.clicked.connect(self.connectHardwareRequested)
+        self.btn_move_capture_pose.clicked.connect(self.moveToCapturePoseRequested)
         self.btn_capture.clicked.connect(self.captureRequested)
         self.btn_stl.clicked.connect(self._choose_stl)
         self.btn_preprocess_cloud.clicked.connect(self.preprocessCloudRequested)
         self.btn_sample_stl.clicked.connect(self.sampleStlRequested)
         self.btn_preprocess_stl.clicked.connect(self.preprocessStlRequested)
         self.btn_prepare_registration.clicked.connect(self.prepareRegistrationRequested)
-        self.btn_coarse.clicked.connect(self.coarseRequested)
-        self.btn_fine.clicked.connect(self.fineRequested)
-        self.btn_local_roi.clicked.connect(self.localRoiRequested)
-        self.btn_second_local_roi.clicked.connect(self.secondLocalRoiRequested)
-        self.btn_save_coarse_matrix.clicked.connect(self.coarseMatrixSaveRequested)
-        self.btn_load_coarse_matrix.clicked.connect(self.coarseMatrixLoadRequested)
-        self.btn_clear_initial_matrix.clicked.connect(self.initialMatrixClearRequested)
-        self.btn_export.clicked.connect(self.exportRequested)
         self._buttons = (
             self.btn_connect,
+            self.btn_move_capture_pose,
             self.btn_capture,
             self.btn_stl,
             self.btn_preprocess_cloud,
             self.btn_sample_stl,
             self.btn_preprocess_stl,
             self.btn_prepare_registration,
-            self.btn_coarse,
-            self.btn_fine,
-            self.btn_local_roi,
-            self.btn_second_local_roi,
-            self.btn_save_coarse_matrix,
-            self.btn_load_coarse_matrix,
-            self.btn_clear_initial_matrix,
-            self.btn_export,
         )
-        return tab
+        return body
 
     def _build_profile_tab(self) -> QWidget:
         scroll = QScrollArea()
@@ -504,6 +469,8 @@ class RegistrationPanel(QWidget):
         path, _ = QFileDialog.getOpenFileName(self, "选择 STL", "", "STL (*.stl);;All Files (*)")
         if path:
             self.stl_path.setText(path)
+            self.stl_path.setToolTip(path)
+            self.stl_path.setCursorPosition(0)
             self.stlSelected.emit(path)
 
     def _choose_profile(self) -> None:
@@ -521,7 +488,7 @@ class RegistrationPanel(QWidget):
         frame.setObjectName("panelSection")
         layout = QVBoxLayout(frame)
         layout.setContentsMargins(14, 12, 14, 14)
-        layout.setSpacing(8)
+        layout.setSpacing(10)
         header = QHBoxLayout()
         badge = QLabel(number)
         badge.setObjectName("sectionBadge")
@@ -562,7 +529,7 @@ class RegistrationPanel(QWidget):
                 color: #d7edf7;
                 border-right: 1px solid #16405c;
             }
-            QWidget#workflowTab,
+            QWidget#workflowBody,
             QWidget#profileScrollBody {
                 background: #07131b;
                 color: #d7edf7;
@@ -632,19 +599,12 @@ class RegistrationPanel(QWidget):
                 color: #7fa6ba;
                 font-size: 11px;
             }
-            QLabel#stepStatus {
-                color: #9fc6d7;
-                background: #061018;
-                border: 1px solid #132f42;
-                border-radius: 5px;
-                padding: 8px;
-            }
             QLabel#statusPill {
                 color: #ffd27a;
                 background: #1b1608;
                 border: 1px solid #604b12;
                 border-radius: 5px;
-                padding: 7px 9px;
+                padding: 8px 10px;
                 font-weight: 700;
             }
             QLabel#statusPill[state="ok"] {
@@ -662,9 +622,9 @@ class RegistrationPanel(QWidget):
                 background: #03101a;
                 border: 1px solid #1b4d6b;
                 border-radius: 4px;
-                padding: 5px 28px 5px 7px;
+                padding: 7px 28px 7px 8px;
                 selection-background-color: #168bd0;
-                min-height: 20px;
+                min-height: 24px;
             }
             QSpinBox::up-button,
             QSpinBox::down-button,
@@ -730,8 +690,9 @@ class RegistrationPanel(QWidget):
                 background: #0b2a3e;
                 border: 1px solid #246488;
                 border-radius: 5px;
-                padding: 7px 8px;
+                padding: 8px 10px;
                 font-weight: 600;
+                min-height: 18px;
             }
             QPushButton:hover {
                 background: #103a55;

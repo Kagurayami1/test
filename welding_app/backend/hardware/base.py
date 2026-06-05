@@ -39,6 +39,16 @@ class RobotBackend(ABC):
         """Optional motion API; default raises to signal unsupported stub."""
         raise NotImplementedError(f"{type(self).__name__} 未实现关节运动接口")
 
+    def move_tcp_pose_mm_deg(
+        self,
+        pose_mm_deg: Sequence[float],
+        *,
+        speed_mm_s: float | None = None,
+    ) -> None:
+        """Optional Cartesian TCP motion API; pose is X/Y/Z mm + Rx/Ry/Rz degrees."""
+        _ = pose_mm_deg, speed_mm_s
+        raise NotImplementedError(f"{type(self).__name__} 未实现 TCP 位姿运动接口")
+
     def status_fields(self) -> Mapping[str, Any]:
         """Optional status fields for device management screens."""
         return {"connected": self.is_connected()}

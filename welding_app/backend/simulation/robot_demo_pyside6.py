@@ -19,14 +19,14 @@ import numpy as np
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QSlider, QLabel, QGroupBox, QComboBox, QFrame,
-    QSizePolicy, QGridLayout, QSpacerItem, QMessageBox,
+    QSizePolicy, QGridLayout, QMessageBox,
     QScrollArea, QDoubleSpinBox, QListWidget, QListWidgetItem,
     QDialog,
 )
-from PySide6.QtCore import Qt, QTimer, Signal, Slot, QSize, QThread
+from PySide6.QtCore import Qt, QTimer, Signal, QSize, QThread
 from PySide6.QtGui import (
     QAction, QActionGroup, QKeySequence,
-    QFont, QPalette, QColor, QKeyEvent, QSurfaceFormat, QGuiApplication,
+    QFont, QPalette, QColor, QSurfaceFormat, QGuiApplication,
 )
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
@@ -43,6 +43,7 @@ from .interactive_arm_demo import (
 from .collision_manager import CollisionManager
 from .path_planner import RRTConnect, PlanningResult
 from .scene_floor_runtime import resolve_model_xml_with_scene_floor
+from .tool_tcp_xml import resolve_model_xml_with_tool_tcp
 from .demo_controller import DemoController
 from .tcp_sync.calibration import apply_tcp_calib_left, load_tcp_calib_T_left
 from .tcp_sync.site_ik import (
@@ -1036,7 +1037,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         if not self.weld_line_overlay or self.scene is None:
             return
         color = np.array([1.0, 0.72, 0.05, 1.0], dtype=np.float32)
-        radius = 0.002
+        radius = 0.003
         for line in self.weld_line_overlay:
             points = np.asarray(line, dtype=np.float64)
             for start, end in zip(points[:-1], points[1:]):
@@ -2204,6 +2205,7 @@ class MainWindow(QMainWindow):
         xml_path = resolve_model_xml_with_scene_floor(asset_path, model_key)
         if xml_path != asset_path:
             print(f"Using scene floor patch: {xml_path}")
+        xml_path = resolve_model_xml_with_tool_tcp(xml_path, model_key)
 
         try:
             if self.gl_widget.core is None:

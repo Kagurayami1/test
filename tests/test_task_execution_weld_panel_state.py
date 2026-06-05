@@ -4,11 +4,12 @@ import sys
 
 from PySide6.QtWidgets import QApplication, QWidget
 
+from welding_app.domain.weld_task import WeldTask
 from welding_app.widgets.bottom_monitor_panel import BottomMonitorPanel
 from welding_app.widgets.execution_control_panel import ExecutionControlPanel
 from welding_app.widgets.log_panel import LogPanel
 from welding_app.widgets.task_execution_page import TaskExecutionPage
-from welding_app.widgets.weld_task_panel import WeldTask, WeldTaskPanel
+from welding_app.widgets.weld_task_panel import WeldTaskPanel
 
 
 def test_weld_task_panel_starts_empty() -> None:

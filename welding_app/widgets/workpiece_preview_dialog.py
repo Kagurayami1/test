@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from welding_app.io.stl_catalog import StlCatalogEntry
-from welding_app.io.workpiece_geometry import load_workpiece_geometry
+from welding_app.widgets.workpiece_geometry_loader import load_workpiece_geometry
 from welding_app.views.geometry_view import GeometryView
 from welding_app.widgets.workpiece_weld_panel import WorkpieceWeldHighlightBar
 

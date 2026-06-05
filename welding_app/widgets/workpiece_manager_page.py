@@ -35,7 +35,7 @@ from welding_app.io.stl_catalog import (
     scan_stl_directory,
     validate_workpiece_stem,
 )
-from welding_app.io.workpiece_geometry import load_workpiece_geometry
+from welding_app.widgets.workpiece_geometry_loader import load_workpiece_geometry
 from welding_app.views.geometry_view import GeometryView
 from welding_app.widgets.stl_thumbnail_worker import StlThumbnailRunnable, StlThumbnailSignals
 from welding_app.widgets.workpiece_preview_dialog import WorkpiecePreviewOverlay

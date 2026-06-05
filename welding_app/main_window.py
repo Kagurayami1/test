@@ -57,7 +57,7 @@ from welding_app.widgets.top_navigation_bar import TopNavigationBar
 from welding_app.widgets.user_info_dialog import UserInfoDialog
 from welding_app.widgets.icon_utils import app_logo_pixmap
 from welding_app.widgets.weld_task_panel import WeldTaskPanel
-from welding_app.widgets.registered_workpiece_weld_tasks import weld_tasks_for_registered_workpiece
+from welding_app.services.registered_workpiece_weld_tasks import weld_tasks_for_registered_workpiece
 from welding_app.io.welds_catalog import load_welds_for_workpiece
 
 

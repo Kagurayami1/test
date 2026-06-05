@@ -94,6 +94,7 @@ class SimulationView(QWidget):
 
     def _resolve_model_xml(self, model_path: Path, model_key: str) -> Path:
         from welding_app.backend.simulation.scene_floor_runtime import resolve_model_xml_with_scene_floor
+        from welding_app.backend.simulation.tool_tcp_xml import resolve_model_xml_with_tool_tcp
 
         xml_path = resolve_model_xml_with_scene_floor(model_path, model_key)
         if self._registered_workpiece_pose is not None:
@@ -102,6 +103,7 @@ class SimulationView(QWidget):
                 model_key,
                 self._registered_workpiece_pose,
             )
+        xml_path = resolve_model_xml_with_tool_tcp(xml_path, model_key)
         return xml_path
 
     def set_registered_workpiece_pose_result(self, pose_result: LoadedWorkpiecePoseResult) -> None:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from welding_app.widgets.registered_workpiece_weld_tasks import weld_tasks_for_registered_workpiece
+from welding_app.services.registered_workpiece_weld_tasks import weld_tasks_for_registered_workpiece
 
 
 def test_weld_tasks_for_registered_workpiece_loads_sidecar_json(tmp_path) -> None:

@@ -4,8 +4,9 @@ from pathlib import Path
 from typing import Callable, TypeVar
 
 import numpy as np
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMainWindow, QMessageBox, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMainWindow, QMessageBox, QSplitter, QWidget
 
 from registration_app.config import (
     DEFAULT_COARSE_MATRIX_PATH,
@@ -20,6 +21,7 @@ from registration_app.services.hardware_capture import (
     HardwareConnectionSummary,
     capture_shared_point_cloud_and_tcp,
     connect_default_hardware,
+    move_robot_to_default_capture_pose,
     shutdown_hardware,
 )
 from registration_app.services.point_cloud_filter import filter_registration_points
@@ -73,26 +75,37 @@ class MainWindow(QMainWindow):
         self.panel = RegistrationPanel(self)
         self.view = PointCloudView(self)
         self.results = ResultPanel(self)
-        layout.addWidget(self.panel, 0)
-        layout.addWidget(self.view, 1)
-        layout.addWidget(self.results, 0)
+        splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        splitter.setObjectName("registrationSplitter")
+        splitter.addWidget(self.panel)
+        splitter.addWidget(self.view)
+        splitter.addWidget(self.results)
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)
+        splitter.setStretchFactor(2, 0)
+        splitter.setSizes([300, 760, 340])
+        splitter.setCollapsible(0, False)
+        splitter.setCollapsible(1, False)
+        splitter.setCollapsible(2, False)
+        layout.addWidget(splitter, 1)
         self.setCentralWidget(central)
 
         self.panel.connectHardwareRequested.connect(self._connect_hardware)
+        self.panel.moveToCapturePoseRequested.connect(self._move_to_capture_pose)
         self.panel.captureRequested.connect(self._capture_from_hardware)
         self.panel.stlSelected.connect(self._load_stl)
         self.panel.preprocessCloudRequested.connect(self._preprocess_cloud)
         self.panel.sampleStlRequested.connect(self._sample_stl)
         self.panel.preprocessStlRequested.connect(self._preprocess_stl)
         self.panel.prepareRegistrationRequested.connect(self._prepare_registration)
-        self.panel.coarseRequested.connect(self._run_coarse)
-        self.panel.fineRequested.connect(self._run_fine)
-        self.panel.localRoiRequested.connect(self._run_local_roi)
-        self.panel.secondLocalRoiRequested.connect(self._run_second_local_roi)
-        self.panel.coarseMatrixSaveRequested.connect(self._save_coarse_matrix)
-        self.panel.coarseMatrixLoadRequested.connect(self._load_coarse_matrix)
-        self.panel.initialMatrixClearRequested.connect(self._clear_initial_matrix)
-        self.panel.exportRequested.connect(self._export_result)
+        self.results.coarseRequested.connect(self._run_coarse)
+        self.results.fineRequested.connect(self._run_fine)
+        self.results.localRoiRequested.connect(self._run_local_roi)
+        self.results.secondLocalRoiRequested.connect(self._run_second_local_roi)
+        self.results.coarseMatrixSaveRequested.connect(self._save_coarse_matrix)
+        self.results.coarseMatrixLoadRequested.connect(self._load_coarse_matrix)
+        self.results.initialMatrixClearRequested.connect(self._clear_initial_matrix)
+        self.results.exportRequested.connect(self._export_result)
         self.panel.profileLoadRequested.connect(self._load_profile)
         self.panel.profileSaveRequested.connect(self._save_profile)
         self.panel.profileSaveAsRequested.connect(self._save_profile_as)
@@ -121,8 +134,19 @@ class MainWindow(QMainWindow):
             QWidget#registrationRoot {
                 background: #07131b;
             }
+            QSplitter#registrationSplitter::handle {
+                background: #0b2231;
+                width: 2px;
+            }
+            QSplitter#registrationSplitter::handle:hover {
+                background: #1c6b95;
+            }
             """
         )
+
+    def _set_status(self, message: str) -> None:
+        self.panel.set_status(message)
+        self.results.set_status(message)
 
     def _connect_hardware(self) -> None:
         def on_success(summary: HardwareConnectionSummary) -> None:
@@ -131,7 +155,7 @@ class MainWindow(QMainWindow):
                     f"已连接：机器人 {summary.robot_message or '-'} / 相机 {summary.camera_message or '-'}",
                     ok=True,
                 )
-                self.panel.set_status("设备已连接，可以拍照采集点云。")
+                self._set_status("设备已连接，可以拍照采集点云。")
                 return
             self.panel.set_device_status(
                 f"连接异常：机器人 {summary.robot_message or '-'} / 相机 {summary.camera_message or '-'}",
@@ -140,6 +164,13 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "设备连接异常", "机器人或相机连接失败，请检查设备状态与 SDK 配置。")
 
         self._run_background("连接设备", connect_default_hardware, on_success)
+
+    def _move_to_capture_pose(self) -> None:
+        def on_success(pose: tuple[float, float, float, float, float, float]) -> None:
+            self.panel.set_tcp_pose(pose)
+            self._set_status("已运动到默认拍照位置，请确认现场安全后拍照采集点云。")
+
+        self._run_background("运动到拍照位置", move_robot_to_default_capture_pose, on_success)
 
     def _load_initial_profile(self) -> RegistrationProfile:
         if self.profile_path.is_file():
@@ -159,7 +190,7 @@ class MainWindow(QMainWindow):
             self.profile_path = Path(path)
             self.profile = load_profile(self.profile_path)
             self.panel.set_profile(self.profile, self.profile_path)
-            self.panel.set_status(f"已加载参数方案：{self.profile_path}")
+            self._set_status(f"已加载参数方案：{self.profile_path}")
             self._refresh_view(reset_camera=False)
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, "加载参数方案失败", str(exc))
@@ -169,7 +200,7 @@ class MainWindow(QMainWindow):
         try:
             out = save_profile(self.profile, self.profile_path)
             self.panel.set_profile(self.profile, out)
-            self.panel.set_status(f"参数方案已保存：{out}")
+            self._set_status(f"参数方案已保存：{out}")
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, "保存参数方案失败", str(exc))
 
@@ -180,12 +211,12 @@ class MainWindow(QMainWindow):
     def _reset_profile(self) -> None:
         self.profile = RegistrationProfile.default()
         self.panel.set_profile(self.profile, self.profile_path)
-        self.panel.set_status("已恢复默认参数，保存后会覆盖当前方案。")
+        self._set_status("已恢复默认参数，保存后会覆盖当前方案。")
         self._refresh_view(reset_camera=False)
 
     def _profile_changed(self) -> None:
         self.profile = self.panel.profile_from_controls()
-        self.panel.set_status("参数已更新；重新执行对应步骤后生效。")
+        self._set_status("参数已更新；重新执行对应步骤后生效。")
         self._refresh_view(reset_camera=False)
 
     def _capture_from_hardware(self) -> None:
@@ -193,7 +224,7 @@ class MainWindow(QMainWindow):
             self.capture_tcp_xyzrpy_mm_deg = result.tcp_xyzrpy_mm_deg
             self.panel.set_capture_path(str(result.pcd_path))
             self.panel.set_tcp_pose(result.tcp_xyzrpy_mm_deg)
-            self.panel.set_status(f"采集完成，正在加载共享点云：{result.pcd_path}")
+            self._set_status(f"采集完成，正在加载共享点云：{result.pcd_path}")
             self._load_point_cloud(str(result.pcd_path))
 
         self._run_background("拍照采集", capture_shared_point_cloud_and_tcp, on_success)
@@ -209,7 +240,7 @@ class MainWindow(QMainWindow):
             self.filtered_target_points = None
             self.prepared_target_points = None
             self._invalidate_registration_results()
-            self.panel.set_status(f"已加载采集点云：{len(raw_points)} 点，请继续预处理点云。")
+            self._set_status(f"已加载采集点云：{len(raw_points)} 点，请继续预处理点云。")
             self._refresh_view()
 
         self._run_background("加载点云", task, on_success)
@@ -220,7 +251,7 @@ class MainWindow(QMainWindow):
         self.filtered_stl_points = None
         self.prepared_source_points = None
         self._invalidate_registration_results()
-        self.panel.set_status("已选择 STL，请采样 STL。")
+        self._set_status("已选择 STL，请采样 STL。")
         self._refresh_view()
 
     def _preprocess_cloud(self) -> None:
@@ -237,7 +268,7 @@ class MainWindow(QMainWindow):
             self.filtered_target_points = filtered
             self.prepared_target_points = None
             self._invalidate_registration_results()
-            self.panel.set_status(f"点云预处理完成：{len(filtered)} 点。")
+            self._set_status(f"点云预处理完成：{len(filtered)} 点。")
             self._refresh_view()
 
         self._run_background("预处理点云", task, on_success)
@@ -265,7 +296,7 @@ class MainWindow(QMainWindow):
             self.prepared_source_points = None
             self._invalidate_registration_results()
             label = "俯视顶面优先" if self.profile.stl_sampling.top_down_enabled else "均匀表面"
-            self.panel.set_status(f"STL 采样完成（{label}）：{len(sampled)} 点，请预处理 STL 点。")
+            self._set_status(f"STL 采样完成（{label}）：{len(sampled)} 点，请预处理 STL 点。")
             self._refresh_view()
 
         self._run_background("采样 STL", task, on_success)
@@ -284,7 +315,7 @@ class MainWindow(QMainWindow):
             self.filtered_stl_points = filtered
             self.prepared_source_points = None
             self._invalidate_registration_results()
-            self.panel.set_status(f"STL 点预处理完成：{len(filtered)} 点。")
+            self._set_status(f"STL 点预处理完成：{len(filtered)} 点。")
             self._refresh_view()
 
         self._run_background("预处理 STL 点", task, on_success)
@@ -313,7 +344,7 @@ class MainWindow(QMainWindow):
             self.prepared_source_points, self.prepared_target_points = prepared
             self.current_transform = np.eye(4, dtype=float)
             self._invalidate_registration_results()
-            self.panel.set_status(
+            self._set_status(
                 f"配准数据已准备：STL {prepared[0].shape[0]} 点，点云 {prepared[1].shape[0]} 点，可以粗配准。"
             )
             self._refresh_view()
@@ -351,11 +382,11 @@ class MainWindow(QMainWindow):
             self.results.set_transform(self.current_transform)
             self.results.set_metrics(result)
             if result.global_fitness < 0.35:
-                self.panel.set_status(
+                self._set_status(
                     f"粗配准完成，但全局 fitness={result.global_fitness:.2f} 偏低，请检查预览再精配准。"
                 )
             else:
-                self.panel.set_status("粗配准完成，可以继续精配准。")
+                self._set_status("粗配准完成，可以继续精配准。")
             self._refresh_view(reset_camera=False)
 
         self._run_background("粗配准", task, on_success)
@@ -390,11 +421,11 @@ class MainWindow(QMainWindow):
             self.results.set_transform(self.current_transform)
             self.results.set_metrics(result)
             if result.global_fitness < 0.5:
-                self.panel.set_status(
+                self._set_status(
                     f"精配准完成，但全局 fitness={result.global_fitness:.2f} 偏低，请确认预览重合后再导出。"
                 )
             else:
-                self.panel.set_status("精配准完成，可以导出结果。")
+                self._set_status("精配准完成，可以导出结果。")
             self._refresh_view(reset_camera=False)
 
         self._run_background("精配准", task, on_success)
@@ -411,7 +442,7 @@ class MainWindow(QMainWindow):
             return
         try:
             out = save_transform_cache(source, Path(path), label="coarse")
-            self.panel.set_status(f"粗配准矩阵已保存：{out}")
+            self._set_status(f"粗配准矩阵已保存：{out}")
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, "保存粗配准矩阵失败", str(exc))
 
@@ -435,7 +466,7 @@ class MainWindow(QMainWindow):
         self.coarse_result = None
         self.fine_result = None
         self.results.set_transform(self.current_transform)
-        self.panel.set_status(f"已加载粗配准矩阵：{cache.path}，可以继续精配准。")
+        self._set_status(f"已加载粗配准矩阵：{cache.path}，可以继续精配准。")
         self._refresh_view(reset_camera=False)
 
     def _clear_initial_matrix(self) -> None:
@@ -444,7 +475,7 @@ class MainWindow(QMainWindow):
         self.coarse_result = None
         self.fine_result = None
         self.results.set_transform(self.current_transform)
-        self.panel.set_status("当前初值已清空为单位矩阵。")
+        self._set_status("当前初值已清空为单位矩阵。")
         self._refresh_view(reset_camera=False)
 
     def _run_local_roi(self) -> None:
@@ -502,7 +533,7 @@ class MainWindow(QMainWindow):
             self.current_transform = result.transform
             self.results.set_transform(self.current_transform)
             self.results.set_metrics(result)
-            self.panel.set_status(
+            self._set_status(
                 f"{title}完成：fitness={result.global_fitness:.3f}, rmse={result.global_rmse_mm:.3f} mm，可以继续精修或导出。"
             )
             self._refresh_view(reset_camera=False)
@@ -576,7 +607,7 @@ class MainWindow(QMainWindow):
         )
         try:
             out = save_pose_result(result, Path(path))
-            self.panel.set_status(f"已导出：{out}")
+            self._set_status(f"已导出：{out}")
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, "导出失败", str(exc))
 
@@ -596,17 +627,20 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "任务进行中", "请等待当前步骤完成后再继续。")
             return
         self.panel.set_busy(True)
-        self.panel.set_status(f"{label}中...")
+        self.results.set_busy(True)
+        self._set_status(f"{label}中...")
         worker = BackgroundWorker(fn)
         self._worker = worker
 
         def handle_finished(result: T) -> None:
             self.panel.set_busy(False)
+            self.results.set_busy(False)
             self._worker = None
             on_success(result)
 
         def handle_error(message: str) -> None:
             self.panel.set_busy(False)
+            self.results.set_busy(False)
             self._worker = None
             QMessageBox.critical(self, f"{label}失败", message)
 

@@ -301,6 +301,49 @@ class RceshiJakaRobotBackend(RobotBackend):
         if not isinstance(ret, (list, tuple)) or len(ret) == 0 or ret[0] != 0:
             raise HardwareError(f"关节运动失败: {ret}")
 
+    def move_tcp_pose_mm_deg(
+        self,
+        pose_mm_deg: Sequence[float],
+        *,
+        speed_mm_s: float | None = None,
+    ) -> None:
+        if self._robot is None:
+            raise NotConnectedError("rceshi_jaka 未连接")
+        pose = [float(x) for x in pose_mm_deg]
+        if len(pose) != 6:
+            raise HardwareError(f"TCP 位姿需要 6 个值，收到 {len(pose)} 个")
+        pose_sdk = [
+            pose[0],
+            pose[1],
+            pose[2],
+            math.radians(pose[3]),
+            math.radians(pose[4]),
+            math.radians(pose[5]),
+        ]
+        speed = float(speed_mm_s if speed_mm_s is not None else 50.0)
+        attempts = (
+            ("linear_move", (pose_sdk, 0, False, speed)),
+            ("linear_move_extend", (pose_sdk, 0, False, speed)),
+            ("moveL", (pose_sdk, 0, False, speed)),
+            ("cartesian_move", (pose_sdk, 0, False, speed)),
+        )
+        missing: list[str] = []
+        last_ret: object | None = None
+        for method, args in attempts:
+            fn = getattr(self._robot, method, None)
+            if not callable(fn):
+                missing.append(method)
+                continue
+            ret = fn(*args)
+            last_ret = ret
+            if isinstance(ret, (list, tuple)) and len(ret) > 0 and ret[0] == 0:
+                return
+            raise HardwareError(f"TCP 位姿运动失败（{method}）: {ret}")
+        raise HardwareError(
+            "当前 jkrc SDK 未提供 TCP 直线运动接口；尝试过 "
+            f"{', '.join(missing)}，最后返回 {last_ret!r}"
+        )
+
     def power_on(self) -> None:
         self._call_robot_zero_ret(("power_on",), "机器人上电")
 

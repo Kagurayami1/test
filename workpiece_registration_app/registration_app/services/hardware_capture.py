@@ -37,6 +37,17 @@ class CaptureResult:
     tcp_xyzrpy_mm_deg: tuple[float, float, float, float, float, float]
 
 
+DEFAULT_CAPTURE_POSE_MM_DEG = (
+    92.194,
+    -532.580,
+    346.372,
+    -178.192,
+    0.398,
+    -91.758,
+)
+DEFAULT_CAPTURE_MOVE_SPEED_MM_S = 50.0
+
+
 def connect_default_hardware() -> HardwareConnectionSummary:
     import welding_app.backend.hardware.backends  # noqa: F401
 
@@ -54,6 +65,17 @@ def connect_default_hardware() -> HardwareConnectionSummary:
         robot_message=robot_message,
         camera_message=camera_message,
     )
+
+
+def move_robot_to_default_capture_pose() -> tuple[float, float, float, float, float, float]:
+    robot = get_persistent_robot()
+    if robot is None or not robot.is_connected():
+        raise RuntimeError("机器人未连接，无法运动到拍照位置。")
+    robot.move_tcp_pose_mm_deg(
+        DEFAULT_CAPTURE_POSE_MM_DEG,
+        speed_mm_s=DEFAULT_CAPTURE_MOVE_SPEED_MM_S,
+    )
+    return DEFAULT_CAPTURE_POSE_MM_DEG
 
 
 def shutdown_hardware() -> None:

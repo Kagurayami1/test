@@ -839,7 +839,7 @@ class ArmSimApp:
             mujoco.mjv_moveCamera(app.core.model, action, dx / app.window_width, dy / app.window_height, app.scene, app.camera)
 
     @staticmethod
-    def _mouse_button_cb(window, button, action, mods) -> None:  # noqa: ARG004
+    def _mouse_button_cb(window, button, action, _mods) -> None:
         app = ArmSimApp._get_app(window)
         glfw.make_context_current(app.window)
         pressed = action == glfw.PRESS
@@ -859,7 +859,7 @@ class ArmSimApp:
             app.middle_pressed = pressed
 
     @staticmethod
-    def _key_cb(window, key, scancode, action, mods) -> None:  # noqa: ARG004
+    def _key_cb(window, key, _scancode, action, _mods) -> None:
         if action not in (glfw.PRESS, glfw.REPEAT):
             return
         app = ArmSimApp._get_app(window)
