@@ -413,6 +413,18 @@ class ArmSimulationCore:
                     desired = self.active_scenario.update(
                         self.model.opt.timestep, self.control_state, self.data
                     )
+                # 已规划轨迹（path）做运动学回放：直接写 qpos，避免位置伺服在重力下
+                # 产生稳态下垂误差，导致焊枪末端偏离规划轨迹（焊缝）。
+                if self.active_name == "path":
+                    off = self.qpos_offset
+                    v0 = self.qvel_offset
+                    self.data.qpos[off : off + self.num_joints] = desired
+                    self.data.qvel[v0 : v0 + self.num_joints] = 0.0
+                    self.control_state.manual_targets[:] = desired
+                    if self.position_actuators:
+                        self.data.ctrl[: self.num_joints] = desired
+                    mujoco.mj_forward(self.model, self.data)
+                    continue
                 if self.position_actuators:
                     self.data.ctrl[: self.num_joints] = desired
                 else:
