@@ -4,9 +4,17 @@ from pathlib import Path
 from typing import Callable, TypeVar
 
 import numpy as np
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMainWindow, QMessageBox, QSplitter, QWidget
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QCloseEvent, QIcon
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QHBoxLayout,
+    QMainWindow,
+    QMessageBox,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
 
 from registration_app.config import (
     DEFAULT_COARSE_MATRIX_PATH,
@@ -40,16 +48,29 @@ from registration_app.services.transform_cache import load_transform_cache, save
 from registration_app.widgets.point_cloud_view import PointCloudView
 from registration_app.widgets.registration_panel import RegistrationPanel
 from registration_app.widgets.result_panel import ResultPanel
-from welding_app.config import GLOBAL_CAMERA_CAPTURE_PCD
+from registration_app.widgets.title_bar import RegistrationTitleBar
+from welding_app.config import APP_LOGO_PATH, GLOBAL_CAMERA_CAPTURE_PCD
+from welding_app.widgets.icon_utils import app_logo_pixmap
+
+APP_TITLE = "邦普自动化规划软件"
 
 T = TypeVar("T")
 
 
 class MainWindow(QMainWindow):
+    NORMAL_MAX_WIDTH = 1280
+    NORMAL_MAX_HEIGHT = 860
+
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("工业点云工件配准")
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        self.setWindowTitle(APP_TITLE)
+        logo_pix = app_logo_pixmap(APP_LOGO_PATH, 32)
+        if not logo_pix.isNull():
+            self.setWindowIcon(QIcon(logo_pix))
         self.resize(1280, 860)
+        self._normal_geometry: QRect | None = None
+        self._is_app_maximized = False
 
         self.raw_target_points: np.ndarray | None = None
         self.filtered_target_points: np.ndarray | None = None
@@ -69,7 +90,19 @@ class MainWindow(QMainWindow):
 
         central = QWidget(self)
         central.setObjectName("registrationRoot")
-        layout = QHBoxLayout(central)
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        self.title_bar = RegistrationTitleBar(APP_TITLE)
+        self.title_bar.minimizeRequested.connect(self.showMinimized)
+        self.title_bar.maximizeRequested.connect(self._toggle_maximized)
+        self.title_bar.closeRequested.connect(self.close)
+        outer.addWidget(self.title_bar)
+
+        content = QWidget()
+        content.setObjectName("registrationContent")
+        layout = QHBoxLayout(content)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         self.panel = RegistrationPanel(self)
@@ -88,6 +121,7 @@ class MainWindow(QMainWindow):
         splitter.setCollapsible(1, False)
         splitter.setCollapsible(2, False)
         layout.addWidget(splitter, 1)
+        outer.addWidget(content, 1)
         self.setCentralWidget(central)
 
         self.panel.connectHardwareRequested.connect(self._connect_hardware)
@@ -121,6 +155,25 @@ class MainWindow(QMainWindow):
         self._release_hardware_for_shutdown()
         super().closeEvent(event)
 
+    def is_app_maximized(self) -> bool:
+        return self._is_app_maximized
+
+    def _toggle_maximized(self) -> None:
+        self._set_app_maximized(not self._is_app_maximized)
+
+    def _set_app_maximized(self, maximized: bool) -> None:
+        screen = self.screen()
+        if maximized:
+            if self._normal_geometry is None:
+                self._normal_geometry = self.geometry()
+            if screen is not None:
+                self.setGeometry(screen.availableGeometry())
+        else:
+            if self._normal_geometry is not None:
+                self.setGeometry(self._normal_geometry)
+        self._is_app_maximized = maximized
+        self.title_bar.set_maximized(maximized)
+
     @staticmethod
     def _release_hardware_for_shutdown() -> None:
         shutdown_hardware()
@@ -133,6 +186,50 @@ class MainWindow(QMainWindow):
             }
             QWidget#registrationRoot {
                 background: #07131b;
+            }
+            QWidget#registrationContent {
+                background: #07131b;
+            }
+            QWidget#topNavigationBar {
+                background: #050c16;
+                border-bottom: 1px solid #0f263c;
+            }
+            QLabel#appLogo {
+                background: transparent;
+                margin-right: 2px;
+            }
+            QLabel#appTitle {
+                color: #d9f2ff;
+                font-size: 16px;
+                font-weight: 700;
+            }
+            QPushButton#windowToolButton {
+                background: transparent;
+                color: #8ea5b8;
+                border: 0;
+                border-radius: 3px;
+                padding: 0;
+            }
+            QPushButton#windowToolButton:hover {
+                background: #12304a;
+                color: #edf5fc;
+            }
+            QPushButton#windowToolButton:pressed {
+                background: #0d2033;
+            }
+            QPushButton#windowCloseButton {
+                background: transparent;
+                color: #8ea5b8;
+                border: 0;
+                border-radius: 3px;
+                padding: 0;
+            }
+            QPushButton#windowCloseButton:hover {
+                background: #8f2f3c;
+                color: #ffffff;
+            }
+            QPushButton#windowCloseButton:pressed {
+                background: #6e202b;
             }
             QSplitter#registrationSplitter::handle {
                 background: #0b2231;
