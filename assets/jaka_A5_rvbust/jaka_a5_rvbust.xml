@@ -74,7 +74,7 @@
                   <!-- Rvbust Link_6.stl：对 XY 平面翻转（绕 X 转 180°，Z→-Z）才与实机一致 -->
                   <geom class="visual" mesh="link_6_mesh" material="link6_mat" quat="0 1 0 0"/>
                   <geom class="collision" type="box" pos="0 0 -0.018" size="0.045 0.045 0.025"/>
-                  <site name="attachment_site" pos="0 0 -0.040" size="0.01" rgba="0.1 0.8 1 1"/>
+                  <site name="attachment_site" pos="0 0 -0.040" size="0.01" rgba="0.1 0.8 1 0"/>
                 </body>
               </body>
             </body>

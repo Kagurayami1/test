@@ -51,6 +51,7 @@ from .tcp_sync.site_ik import (
     solve_site_pose_ik,
     solve_site_position_ik,
 )
+from .weld_path_preview import sample_weld_line
 from welding_app.backend.simulation.point_cloud_gl import SimulationPointCloudGL
 from welding_app.backend.simulation.line_overlay_gl import SimulationLineOverlayGL
 from welding_app.config import (
@@ -1033,6 +1034,79 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 sg.rgba[:] = [0.1, 0.7 * (1 - t), 0.3 + 0.6 * t, 0.55]
                 self.scene.ngeom += 1
 
+    def _draw_site_debug_marker(
+        self,
+        pos: np.ndarray,
+        *,
+        color: np.ndarray,
+        radius: float,
+    ) -> None:
+        if self.scene is None or self.scene.ngeom + 4 >= self.scene.maxgeom:
+            return
+        pos = np.asarray(pos, dtype=np.float64).copy()
+        if not np.isfinite(pos).all():
+            return
+        mujoco.mjv_initGeom(
+            self.scene.geoms[self.scene.ngeom],
+            mujoco.mjtGeom.mjGEOM_SPHERE,
+            np.array([radius, 0.0, 0.0], dtype=np.float64),
+            pos,
+            np.eye(3, dtype=np.float64).flatten(),
+            color,
+        )
+        self.scene.geoms[self.scene.ngeom].emission = 1.0
+        self.scene.ngeom += 1
+        axis_len = max(radius * 4.0, 0.06)
+        axes = (
+            np.array([axis_len, 0.0, 0.0], dtype=np.float64),
+            np.array([0.0, axis_len, 0.0], dtype=np.float64),
+            np.array([0.0, 0.0, axis_len], dtype=np.float64),
+        )
+        for axis in axes:
+            geom = self.scene.geoms[self.scene.ngeom]
+            mujoco.mjv_connector(
+                geom,
+                mujoco.mjtGeom.mjGEOM_CAPSULE,
+                radius * 0.25,
+                pos - axis,
+                pos + axis,
+            )
+            geom.rgba[:] = color
+            geom.emission = 1.0
+            self.scene.ngeom += 1
+
+    def _draw_tool_tcp_site_marker(self) -> None:
+        if self.core is None or self.scene is None:
+            return
+        model = self.core.model
+        data = self.core.data
+        tool_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, "tool_tcp_site")
+        attachment_id = mujoco.mj_name2id(
+            model,
+            mujoco.mjtObj.mjOBJ_SITE,
+            "attachment_site",
+        )
+        if tool_id >= 0:
+            self._draw_site_debug_marker(
+                data.site_xpos[tool_id],
+                color=np.array([1.0, 0.04, 0.02, 0.98], dtype=np.float32),
+                radius=0.018,
+            )
+        if attachment_id >= 0:
+            self._draw_site_debug_marker(
+                data.site_xpos[attachment_id],
+                color=np.array([0.85, 0.15, 1.0, 0.90], dtype=np.float32),
+                radius=0.012,
+            )
+        if tool_id < 0 and attachment_id < 0:
+            link6_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "Link_6")
+            if link6_id >= 0:
+                self._draw_site_debug_marker(
+                    data.xpos[link6_id],
+                    color=np.array([1.0, 1.0, 0.05, 0.95], dtype=np.float32),
+                    radius=0.015,
+                )
+
     def _draw_weld_line_overlay(self) -> None:
         if not self.weld_line_overlay or self.scene is None:
             return
@@ -1117,8 +1191,94 @@ class MuJoCoGLWidget(QOpenGLWidget):
     def _get_ee_site_id(self) -> int:
         if self.core is None:
             return -1
-        return mujoco.mj_name2id(
-            self.core.model, mujoco.mjtObj.mjOBJ_SITE, "attachment_site")
+        for site_name in ("tool_tcp_site", "attachment_site"):
+            site_id = mujoco.mj_name2id(
+                self.core.model,
+                mujoco.mjtObj.mjOBJ_SITE,
+                site_name,
+            )
+            if site_id >= 0:
+                return site_id
+        return -1
+
+    def run_weld_line_preview(self, line_m: np.ndarray) -> tuple[bool, str]:
+        if self.core is None:
+            return False, "尚未加载机器人，无法执行焊缝仿真"
+        site_id = self._get_ee_site_id()
+        if site_id < 0:
+            return False, "当前模型没有可用于 IK 的 TCP site"
+
+        sampled = sample_weld_line(line_m, spacing_m=0.01, max_points=36)
+        if len(sampled) < 2:
+            return False, "焊缝点位不足，无法生成仿真轨迹"
+
+        core = self.core
+        model = core.model
+        plan_data = mujoco.MjData(model)
+        plan_data.qpos[:] = core.data.qpos
+        plan_data.qvel[:] = 0.0
+        mujoco.mj_forward(model, plan_data)
+
+        path: list[np.ndarray] = []
+        for index, target in enumerate(sampled):
+            ok = solve_site_position_ik(
+                model,
+                plan_data,
+                site_id=site_id,
+                target_pos_m=target,
+                qpos_offset=core.qpos_offset,
+                qvel_offset=core.qvel_offset,
+                num_joints=core.num_joints,
+                joint_limits=core.joint_limits,
+                max_iter=55,
+                pos_tol=4e-4,
+            )
+            if not ok:
+                return False, f"第 {index + 1}/{len(sampled)} 个焊缝点 IK 求解失败"
+            path.append(
+                np.asarray(
+                    plan_data.qpos[core.qpos_offset : core.qpos_offset + core.num_joints],
+                    dtype=np.float64,
+                ).copy()
+            )
+
+        if len(path) < 2:
+            return False, "轨迹点不足，无法执行焊缝仿真"
+
+        verify_data = mujoco.MjData(model)
+        verify_data.qvel[:] = 0.0
+        verify_data.qpos[:] = core.data.qpos
+        verify_data.qpos[core.qpos_offset : core.qpos_offset + core.num_joints] = path[0]
+        mujoco.mj_forward(model, verify_data)
+        start_site = np.asarray(verify_data.site_xpos[site_id], dtype=np.float64).copy()
+        verify_data.qpos[core.qpos_offset : core.qpos_offset + core.num_joints] = path[-1]
+        mujoco.mj_forward(model, verify_data)
+        end_site = np.asarray(verify_data.site_xpos[site_id], dtype=np.float64).copy()
+        start_err_mm = float(np.linalg.norm(start_site - sampled[0]) * 1000.0)
+        end_err_mm = float(np.linalg.norm(end_site - sampled[-1]) * 1000.0)
+
+        core.data.qpos[core.qpos_offset : core.qpos_offset + core.num_joints] = path[0]
+        core.data.qvel[core.qvel_offset : core.qvel_offset + core.num_joints] = 0.0
+        if core.position_actuators:
+            core.data.ctrl[: core.num_joints] = path[0]
+        mujoco.mj_forward(model, core.data)
+        core.path_scenario.set_path(path)
+        core.control_state.manual_targets[:] = path[0]
+        core.control_state.paused = False
+        core.set_scenario("path")
+        self.path_markers = [p.copy() for p in sampled]
+        self.set_weld_line_overlay([sampled])
+        self.update()
+        start_mm = sampled[0] * 1000.0
+        end_mm = sampled[-1] * 1000.0
+        return (
+            True,
+            "焊缝仿真轨迹已生成："
+            f"{len(path)} 个路径点，"
+            f"目标起点=({start_mm[0]:.2f}, {start_mm[1]:.2f}, {start_mm[2]:.2f}) mm，"
+            f"目标终点=({end_mm[0]:.2f}, {end_mm[1]:.2f}, {end_mm[2]:.2f}) mm，"
+            f"IK误差 起点={start_err_mm:.3f} mm / 终点={end_err_mm:.3f} mm",
+        )
 
     def _get_ee_pos(self) -> np.ndarray | None:
         sid = self._get_ee_site_id()
