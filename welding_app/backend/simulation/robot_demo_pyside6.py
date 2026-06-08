@@ -1426,6 +1426,61 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 continue
         return False
 
+    def _densify_fixed_pose_transition(
+        self,
+        data: mujoco.MjData,
+        *,
+        site_id: int,
+        start_q: np.ndarray,
+        end_q: np.ndarray,
+        target_rotmat: np.ndarray,
+        steps: int = 8,
+        ik_seed_qpos: Sequence[np.ndarray] = (),
+    ) -> list[np.ndarray]:
+        """Insert Cartesian-linear TCP waypoints to avoid joint-space arc dip."""
+        if self.core is None:
+            return [np.asarray(start_q, dtype=np.float64).copy(), np.asarray(end_q, dtype=np.float64).copy()]
+        core = self.core
+        off = core.qpos_offset
+        n = core.num_joints
+        start_q = np.asarray(start_q, dtype=np.float64).reshape(n)
+        end_q = np.asarray(end_q, dtype=np.float64).reshape(n)
+        rotmat = np.asarray(target_rotmat, dtype=np.float64).reshape(3, 3)
+
+        data.qpos[off : off + n] = start_q
+        mujoco.mj_forward(core.model, data)
+        start_pos = np.asarray(data.site_xpos[site_id], dtype=np.float64).copy()
+        data.qpos[off : off + n] = end_q
+        mujoco.mj_forward(core.model, data)
+        end_pos = np.asarray(data.site_xpos[site_id], dtype=np.float64).copy()
+        if float(np.linalg.norm(end_pos - start_pos)) < 1e-5:
+            return [start_q.copy(), end_q.copy()]
+
+        count = max(int(steps), 2)
+        path = [start_q.copy()]
+        seeds = [start_q, end_q, *ik_seed_qpos]
+        for idx in range(1, count):
+            if idx == count - 1:
+                path.append(end_q.copy())
+                break
+            alpha = idx / (count - 1)
+            target_pos = (1.0 - alpha) * start_pos + alpha * end_pos
+            data.qpos[off : off + n] = path[-1]
+            if not self._solve_pose_ik_with_seeds(
+                data,
+                site_id=site_id,
+                target_pos_m=target_pos,
+                target_rotmat=rotmat,
+                seed_qpos=seeds,
+            ):
+                continue
+            path.append(
+                np.asarray(data.qpos[off : off + n], dtype=np.float64).copy()
+            )
+        if not np.allclose(path[-1], end_q, atol=1e-6, rtol=0.0):
+            path.append(end_q.copy())
+        return path
+
     def _solve_weld_motion_segment(
         self,
         data: mujoco.MjData,
@@ -1578,6 +1633,25 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 if segment.name == "weld_end_retreat_to_photo" and segment_path:
                     retreat_q = segment_path[-1]
                 for goal_q in segment_path:
+                    if (
+                        segment.name == "weld_end_retreat_to_photo"
+                        and segment.fixed_rotmat is not None
+                        and len(path) > 0
+                    ):
+                        transition = self._densify_fixed_pose_transition(
+                            plan_data,
+                            site_id=site_id,
+                            start_q=path[-1],
+                            end_q=goal_q,
+                            target_rotmat=segment.fixed_rotmat,
+                            steps=8,
+                            ik_seed_qpos=[photo_q],
+                        )
+                        path.extend(transition[1:])
+                        connection_summaries.append(
+                            f"{segment.name}:torch_axis/{len(transition)}点"
+                        )
+                        continue
                     connection = plan_joint_connection(
                         path[-1],
                         goal_q,
@@ -1591,7 +1665,33 @@ class MuJoCoGLWidget(QOpenGLWidget):
                         f"{segment.name}:{connection.method}/{len(connection.path)}点"
                     )
             else:
-                path.extend(segment_path)
+                if segment_path and len(path) > 0:
+                    entry_tangent = np.asarray(
+                        segment.points_m[1] - segment.points_m[0],
+                        dtype=np.float64,
+                    )
+                    entry_rot = compute_weld_target_rotmat(
+                        seam_tangent_m=entry_tangent,
+                        reference_rotmat=template_rotmat,
+                        params=weld_pose_params,
+                    )
+                    transition = self._densify_fixed_pose_transition(
+                        plan_data,
+                        site_id=site_id,
+                        start_q=path[-1],
+                        end_q=segment_path[0],
+                        target_rotmat=entry_rot,
+                        steps=8,
+                        ik_seed_qpos=[photo_q],
+                    )
+                    path.extend(transition[1:])
+                    if len(segment_path) > 1:
+                        path.extend(segment_path[1:])
+                    connection_summaries.append(
+                        f"weld_entry:torch_axis/{len(transition)}点"
+                    )
+                else:
+                    path.extend(segment_path)
             pose_success_total += pose_success
             position_fallback_total += fallback_count
             segment_summaries.append(
