@@ -9,6 +9,7 @@ from welding_app.backend.simulation.weld_pose_parameters import (
     compute_weld_target_rotmat,
     load_weld_pose_parameters,
     target_with_tcp_clearance,
+    weld_approach_point_m,
 )
 
 
@@ -42,6 +43,19 @@ def test_target_with_tcp_clearance_offsets_along_tool_axis() -> None:
     )
 
     np.testing.assert_allclose(target, [0.1, 0.2, 0.302], atol=1e-12)
+
+
+def test_weld_approach_point_offsets_along_torch_axis() -> None:
+    approach, rot = weld_approach_point_m(
+        seam_point_m=np.array([0.1, -0.2, 0.03]),
+        seam_tangent_m=np.array([0.03, 0.0, 0.0]),
+        reference_rotmat=np.eye(3),
+        params=WeldPoseParameters(tcp_clearance_m=0.002),
+        approach_offset_m=0.05,
+    )
+
+    np.testing.assert_allclose(approach, [0.1, -0.2, 0.03 - 0.05 + 0.002], atol=1e-12)
+    np.testing.assert_allclose(rot[:, 2], [0.0, 0.0, 1.0], atol=1e-9)
 
 
 def test_load_weld_pose_parameters_from_json(tmp_path) -> None:

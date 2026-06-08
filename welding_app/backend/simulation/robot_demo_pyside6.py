@@ -53,7 +53,11 @@ from .tcp_sync.site_ik import (
 )
 from .weld_collision_filter import contact_involves_moving_body, normalize_contact_pair
 from .weld_joint_planner import plan_joint_connection
-from .weld_motion_plan import WeldMotionSegment, build_weld_motion_waypoints
+from .weld_motion_plan import (
+    WeldMotionSegment,
+    align_approach_retreat_with_weld_pose,
+    build_weld_motion_waypoints,
+)
 from .weld_pose_parameters import (
     WeldPoseParameters,
     compute_weld_target_rotmat,
@@ -1369,6 +1373,59 @@ class MuJoCoGLWidget(QOpenGLWidget):
 
         return collision
 
+    def _solve_pose_ik_with_seeds(
+        self,
+        data: mujoco.MjData,
+        *,
+        site_id: int,
+        target_pos_m: np.ndarray,
+        target_rotmat: np.ndarray,
+        seed_qpos: Sequence[np.ndarray],
+        max_iter: int = 90,
+        pos_tol: float = 4e-4,
+        rot_tol: float = 8e-3,
+    ) -> bool:
+        if self.core is None or not has_pose_ik_support() or self.core.num_joints < 6:
+            return False
+        core = self.core
+        off = core.qpos_offset
+        n = core.num_joints
+        current = np.asarray(
+            data.qpos[off : off + n],
+            dtype=np.float64,
+        ).copy()
+        seen: set[tuple[float, ...]] = set()
+        seeds: list[np.ndarray] = [current]
+        for seed in seed_qpos:
+            q = np.asarray(seed, dtype=np.float64).reshape(n)
+            key = tuple(np.round(q, 5))
+            if key in seen:
+                continue
+            seen.add(key)
+            seeds.append(q)
+
+        for seed in seeds:
+            data.qpos[off : off + n] = seed
+            try:
+                if solve_site_pose_ik(
+                    core.model,
+                    data,
+                    site_id=site_id,
+                    target_pos_m=target_pos_m,
+                    target_rotmat=target_rotmat,
+                    qpos_offset=off,
+                    qvel_offset=core.qvel_offset,
+                    num_joints=n,
+                    joint_limits=core.joint_limits,
+                    max_iter=max_iter,
+                    pos_tol=pos_tol,
+                    rot_tol=rot_tol,
+                ):
+                    return True
+            except Exception:  # noqa: BLE001
+                continue
+        return False
+
     def _solve_weld_motion_segment(
         self,
         data: mujoco.MjData,
@@ -1377,6 +1434,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         segment: WeldMotionSegment,
         reference_rotmat: np.ndarray,
         weld_pose_params: WeldPoseParameters,
+        ik_seed_qpos: Sequence[np.ndarray] = (),
     ) -> tuple[bool, list[np.ndarray], int, int, str]:
         if self.core is None:
             return False, [], 0, 0, "仿真未初始化"
@@ -1387,11 +1445,20 @@ class MuJoCoGLWidget(QOpenGLWidget):
         for index, target in enumerate(segment.points_m):
             target_pos = np.asarray(target, dtype=np.float64)
             target_rotmat = reference_rotmat
-            require_pose = False
+            require_pose = bool(segment.require_pose_ik)
+            if segment.fixed_rotmat is not None:
+                target_rotmat = np.asarray(segment.fixed_rotmat, dtype=np.float64)
             if segment.kind == "weld":
                 prev_point = segment.points_m[max(index - 1, 0)]
                 next_point = segment.points_m[min(index + 1, len(segment.points_m) - 1)]
                 tangent = np.asarray(next_point - prev_point, dtype=np.float64)
+                if index == 0:
+                    tangent = np.asarray(segment.points_m[1] - segment.points_m[0], dtype=np.float64)
+                elif index == len(segment.points_m) - 1:
+                    tangent = np.asarray(
+                        segment.points_m[-1] - segment.points_m[-2],
+                        dtype=np.float64,
+                    )
                 target_rotmat = compute_weld_target_rotmat(
                     seam_tangent_m=tangent,
                     reference_rotmat=reference_rotmat,
@@ -1405,23 +1472,13 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 require_pose = True
             ok = False
             if has_pose_ik_support() and core.num_joints >= 6:
-                try:
-                    ok = solve_site_pose_ik(
-                        core.model,
-                        data,
-                        site_id=site_id,
-                        target_pos_m=target_pos,
-                        target_rotmat=target_rotmat,
-                        qpos_offset=core.qpos_offset,
-                        qvel_offset=core.qvel_offset,
-                        num_joints=core.num_joints,
-                        joint_limits=core.joint_limits,
-                        max_iter=70,
-                        pos_tol=4e-4,
-                        rot_tol=8e-3,
-                    )
-                except Exception:  # noqa: BLE001
-                    ok = False
+                ok = self._solve_pose_ik_with_seeds(
+                    data,
+                    site_id=site_id,
+                    target_pos_m=target_pos,
+                    target_rotmat=target_rotmat,
+                    seed_qpos=ik_seed_qpos,
+                )
             if not ok:
                 if require_pose:
                     return (
@@ -1484,6 +1541,13 @@ class MuJoCoGLWidget(QOpenGLWidget):
         )
         if plan.error:
             return False, plan.error
+        weld_pose_params = load_weld_pose_parameters(WELD_POSE_PARAMETERS_PATH)
+        plan = align_approach_retreat_with_weld_pose(
+            plan,
+            reference_rotmat=template_rotmat,
+            weld_pose_params=weld_pose_params,
+            approach_offset_m=0.05,
+        )
         plan_data = mujoco.MjData(model)
         plan_data.qpos[:] = core.data.qpos
         plan_data.qvel[:] = 0.0
@@ -1495,7 +1559,6 @@ class MuJoCoGLWidget(QOpenGLWidget):
         collision_fn = self._make_joint_collision_fn()
         approach_q: np.ndarray | None = None
         retreat_q: np.ndarray | None = None
-        weld_pose_params = load_weld_pose_parameters(WELD_POSE_PARAMETERS_PATH)
         pose_success_total = 0
         position_fallback_total = 0
         for segment in plan.segments:
@@ -1505,6 +1568,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 segment=segment,
                 reference_rotmat=template_rotmat,
                 weld_pose_params=weld_pose_params,
+                ik_seed_qpos=[photo_q],
             )
             if not ok:
                 return False, error

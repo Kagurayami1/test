@@ -3,8 +3,10 @@ from __future__ import annotations
 import numpy as np
 
 from welding_app.backend.simulation.weld_motion_plan import (
+    align_approach_retreat_with_weld_pose,
     build_weld_motion_waypoints,
 )
+from welding_app.backend.simulation.weld_pose_parameters import WeldPoseParameters
 
 
 def test_build_weld_motion_waypoints_wraps_weld_with_approach_and_retreat() -> None:
@@ -45,6 +47,32 @@ def test_build_weld_motion_waypoints_applies_tcp_clearance_along_tool_direction(
     np.testing.assert_allclose(plan.sampled_weld_m[0], [0.10, -0.202, 0.03])
     np.testing.assert_allclose(plan.sampled_weld_m[-1], [0.13, -0.202, 0.03])
     np.testing.assert_allclose(plan.segments[0].points_m[-1], [0.10, -0.202, 0.08])
+
+
+def test_align_approach_retreat_with_weld_pose_uses_torch_axis_offset() -> None:
+    line = np.array(
+        [
+            [0.10, -0.20, 0.03],
+            [0.13, -0.20, 0.03],
+        ],
+        dtype=np.float64,
+    )
+    plan = build_weld_motion_waypoints(line, spacing_m=0.03, approach_offset_m=0.05)
+    aligned = align_approach_retreat_with_weld_pose(
+        plan,
+        reference_rotmat=np.eye(3),
+        weld_pose_params=WeldPoseParameters(tcp_clearance_m=0.002),
+        approach_offset_m=0.05,
+    )
+
+    approach = aligned.segments[0]
+    retreat = aligned.segments[-1]
+    assert approach.require_pose_ik
+    assert retreat.require_pose_ik
+    assert approach.fixed_rotmat is not None
+    assert retreat.fixed_rotmat is not None
+    np.testing.assert_allclose(approach.points_m[0], [0.10, -0.20, 0.03 - 0.05 + 0.002])
+    np.testing.assert_allclose(retreat.points_m[0], [0.13, -0.20, 0.03 - 0.05 + 0.002])
 
 
 def test_build_weld_motion_waypoints_rejects_invalid_weld_line() -> None:

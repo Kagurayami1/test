@@ -67,8 +67,11 @@ def euler_radians_to_matrix(rx: float, ry: float, rz: float) -> np.ndarray:
 
 
 def _site_rotmat(data: mujoco.MjData, site_id: int) -> np.ndarray:
+    raw = np.asarray(data.site_xmat, dtype=np.float64)
+    if raw.ndim == 2:
+        return raw[site_id].reshape(3, 3).copy()
     i0 = site_id * 9
-    return np.asarray(data.site_xmat[i0 : i0 + 9], dtype=np.float64).reshape(3, 3).copy()
+    return raw[i0 : i0 + 9].reshape(3, 3).copy()
 
 
 def solve_site_pose_ik(

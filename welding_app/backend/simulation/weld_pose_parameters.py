@@ -69,6 +69,17 @@ def compute_weld_target_rotmat(
     return base @ local_adjust
 
 
+def torch_axis_world(
+    target_rotmat: np.ndarray,
+    params: WeldPoseParameters,
+) -> np.ndarray:
+    axis = np.asarray(target_rotmat, dtype=np.float64).reshape(3, 3) @ _unit_vector(
+        params.torch_axis_local,
+        fallback=_default_axis(),
+    )
+    return _unit_vector(axis, fallback=np.array([0.0, 0.0, 1.0], dtype=np.float64))
+
+
 def target_with_tcp_clearance(
     *,
     point_m: np.ndarray,
@@ -76,12 +87,31 @@ def target_with_tcp_clearance(
     params: WeldPoseParameters,
 ) -> np.ndarray:
     point = np.asarray(point_m, dtype=np.float64).reshape(3)
-    axis = np.asarray(target_rotmat, dtype=np.float64).reshape(3, 3) @ _unit_vector(
-        params.torch_axis_local,
-        fallback=_default_axis(),
+    return point + torch_axis_world(target_rotmat, params) * float(params.tcp_clearance_m)
+
+
+def weld_approach_point_m(
+    *,
+    seam_point_m: np.ndarray,
+    seam_tangent_m: np.ndarray,
+    reference_rotmat: np.ndarray,
+    params: WeldPoseParameters,
+    approach_offset_m: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return approach position and weld rotmat aligned with the seam endpoint."""
+    weld_rot = compute_weld_target_rotmat(
+        seam_tangent_m=seam_tangent_m,
+        reference_rotmat=reference_rotmat,
+        params=params,
     )
-    axis = _unit_vector(axis, fallback=np.array([0.0, 0.0, 1.0], dtype=np.float64))
-    return point + axis * float(params.tcp_clearance_m)
+    clearance_pos = target_with_tcp_clearance(
+        point_m=seam_point_m,
+        target_rotmat=weld_rot,
+        params=params,
+    )
+    offset = max(float(approach_offset_m), 0.0)
+    approach_pos = clearance_pos - torch_axis_world(weld_rot, params) * offset
+    return approach_pos, weld_rot
 
 
 def _unit_vector(vector: np.ndarray, *, fallback: np.ndarray) -> np.ndarray:
