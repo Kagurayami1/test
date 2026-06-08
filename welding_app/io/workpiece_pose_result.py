@@ -44,6 +44,7 @@ class LoadedWorkpiecePoseResult:
     registration: WorkpieceRegistrationMetrics
     capture_tcp_xyzrpy_mm_deg: tuple[float, float, float, float, float, float] | None = None
     mesh_scale_signs: tuple[float, float, float] = (1.0, 1.0, 1.0)
+    collision_enabled: bool = True
 
 
 def load_workpiece_pose_result(path: Path) -> LoadedWorkpiecePoseResult:
@@ -76,6 +77,7 @@ def load_workpiece_pose_result(path: Path) -> LoadedWorkpiecePoseResult:
     pos_mm = _float_list(_required(data, "pos_mm"), "pos_mm", 3)
     quat_wxyz = _float_list(_required(data, "quat_wxyz"), "quat_wxyz", 4)
     registration = _registration_metrics(_required(data, "registration"))
+    collision_enabled = _collision_enabled(data.get("simulation"))
 
     return LoadedWorkpiecePoseResult(
         workpiece_id=str(_required(data, "workpiece_id")),
@@ -87,6 +89,7 @@ def load_workpiece_pose_result(path: Path) -> LoadedWorkpiecePoseResult:
         quat_wxyz=quat_wxyz,
         registration=registration,
         capture_tcp_xyzrpy_mm_deg=capture_tcp,
+        collision_enabled=collision_enabled,
     )
 
 
@@ -145,6 +148,7 @@ def resolve_pose_result_to_robot_base(
         registration=pose_result.registration,
         capture_tcp_xyzrpy_mm_deg=tcp,
         mesh_scale_signs=mesh_scale_signs,
+        collision_enabled=pose_result.collision_enabled,
     )
 
 
@@ -206,6 +210,17 @@ def _optional_tcp_pose(value: Any) -> tuple[float, float, float, float, float, f
         float(values[4]),
         float(values[5]),
     )
+
+
+def _collision_enabled(value: Any) -> bool:
+    if value is None:
+        return True
+    if not isinstance(value, dict):
+        raise ValueError("Pose result simulation must contain an object.")
+    raw = value.get("collision_enabled", True)
+    if not isinstance(raw, bool):
+        raise ValueError("Pose result simulation.collision_enabled must be a boolean.")
+    return raw
 
 
 def _matrix_to_pos_quat_wxyz(matrix: np.ndarray) -> tuple[list[float], list[float]]:

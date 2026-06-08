@@ -67,6 +67,9 @@ def test_resolve_model_xml_with_workpiece_pose_appends_mesh_body(tmp_path: Path)
     assert 'pos="0.1 0.2 0.3"' in text
     assert 'quat="1 0 0 0"' in text
     assert 'scale="0.001 0.001 0.001"' in text
+    assert 'name="registered_workpiece_geom"' in text
+    assert 'contype="1"' in text
+    assert 'conaffinity="1"' in text
 
 
 def test_resolve_model_xml_with_workpiece_pose_keeps_include_paths_beside_scene(
@@ -124,6 +127,44 @@ def test_resolve_model_xml_with_workpiece_pose_keeps_include_paths_beside_scene(
 
     assert runtime_xml == asset_dir / "scene_registered_workpiece.xml"
     assert 'file="robot.xml"' in text
+
+
+def test_inject_workpiece_pose_respects_collision_setting(tmp_path: Path) -> None:
+    model_xml = tmp_path / "robot.xml"
+    model_xml.write_text(
+        '<mujoco model="robot"><asset></asset><worldbody></worldbody></mujoco>',
+        encoding="utf-8",
+    )
+    stl_path = tmp_path / "part.stl"
+    stl_path.write_text("solid part\nendsolid part\n", encoding="utf-8")
+    result = LoadedWorkpiecePoseResult(
+        workpiece_id="WPS-001",
+        workpiece_name="part",
+        stl_path=stl_path,
+        frame="robot_base",
+        transform_4x4=np.eye(4),
+        pos_mm=[0.0, 0.0, 0.0],
+        quat_wxyz=[1.0, 0.0, 0.0, 0.0],
+        registration=WorkpieceRegistrationMetrics(
+            coarse_method="manual",
+            fine_method="none",
+            fitness=0.0,
+            rmse_mm=0.0,
+            source_point_count=1,
+            sampled_stl_point_count=1,
+            duration_ms=0,
+        ),
+        collision_enabled=False,
+    )
+
+    from welding_app.backend.simulation.workpiece_pose_runtime import inject_workpiece_pose
+
+    output_path = tmp_path / "out.xml"
+    inject_workpiece_pose(model_xml, output_path, result)
+    text = output_path.read_text(encoding="utf-8")
+
+    assert 'contype="0"' in text
+    assert 'conaffinity="0"' in text
 
 
 def test_mesh_path_for_mujoco_caches_non_ascii_paths(tmp_path: Path) -> None:

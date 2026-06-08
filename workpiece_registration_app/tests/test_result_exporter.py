@@ -39,3 +39,4 @@ def test_save_pose_result_writes_schema_v1(tmp_path: Path) -> None:
     assert data["pos_mm"] == [0.0, 0.0, 0.0]
     assert data["quat_wxyz"] == [1.0, 0.0, 0.0, 0.0]
     assert data["registration"]["fitness"] == 1.0
+    assert data["simulation"]["collision_enabled"] is True

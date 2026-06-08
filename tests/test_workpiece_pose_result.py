@@ -54,6 +54,20 @@ def test_load_workpiece_pose_result_accepts_valid_json(tmp_path: Path) -> None:
     assert result.frame == "robot_base"
     assert result.pos_mm == [10.0, 20.0, 30.0]
     assert result.registration.fitness == 0.9
+    assert result.collision_enabled is True
+
+
+def test_load_workpiece_pose_result_accepts_disabled_collision(tmp_path: Path) -> None:
+    stl_path = tmp_path / "part.stl"
+    stl_path.write_text("solid part\nendsolid part\n", encoding="utf-8")
+    json_path = _write_pose_json(tmp_path / "pose.json", stl_path)
+    payload = json.loads(json_path.read_text(encoding="utf-8"))
+    payload["simulation"] = {"collision_enabled": False}
+    json_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    result = load_workpiece_pose_result(json_path)
+
+    assert result.collision_enabled is False
 
 
 def test_load_workpiece_pose_result_accepts_camera_frame(tmp_path: Path) -> None:

@@ -82,8 +82,9 @@ def inject_workpiece_pose(
     geom.set("mesh", "registered_workpiece_mesh")
     geom.set("rgba", "0.15 0.7 1.0 1")
     geom.set("group", "2")
-    geom.set("contype", "0")
-    geom.set("conaffinity", "0")
+    collision_value = "1" if pose_result.collision_enabled else "0"
+    geom.set("contype", collision_value)
+    geom.set("conaffinity", collision_value)
 
     text = ET.tostring(root, encoding="unicode")
     if not text.strip().startswith("<?xml"):

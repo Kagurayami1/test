@@ -35,6 +35,9 @@ def pose_result_to_dict(result: WorkpiecePoseResult) -> dict[str, Any]:
             "sampled_stl_point_count": int(metrics.sampled_stl_point_count),
             "duration_ms": int(metrics.duration_ms),
         },
+        "simulation": {
+            "collision_enabled": True,
+        },
         "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
     if result.capture_tcp_xyzrpy_mm_deg is not None:
