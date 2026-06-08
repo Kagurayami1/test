@@ -1523,6 +1523,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
                     point_m=target_pos,
                     target_rotmat=target_rotmat,
                     params=weld_pose_params,
+                    reference_rotmat=reference_rotmat,
                 )
                 require_pose = True
             ok = False

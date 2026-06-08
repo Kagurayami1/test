@@ -80,15 +80,34 @@ def torch_axis_world(
     return _unit_vector(axis, fallback=np.array([0.0, 0.0, 1.0], dtype=np.float64))
 
 
+def standoff_direction_from_reference(
+    weld_rotmat: np.ndarray,
+    reference_rotmat: np.ndarray,
+    params: WeldPoseParameters,
+) -> np.ndarray:
+    """Direction from seam toward TCP, aligned with the photo-pose retract side."""
+    weld_axis = torch_axis_world(weld_rotmat, params)
+    ref_axis = torch_axis_world(reference_rotmat, params)
+    if float(np.dot(weld_axis, ref_axis)) >= 0.0:
+        return weld_axis
+    return -weld_axis
+
+
 def target_with_tcp_clearance(
     *,
     point_m: np.ndarray,
     target_rotmat: np.ndarray,
     params: WeldPoseParameters,
+    reference_rotmat: np.ndarray,
 ) -> np.ndarray:
-    """Retract TCP from the seam point along -torch axis (standoff above the surface)."""
+    """Retract TCP from the seam point on the same side as the photo pose."""
     point = np.asarray(point_m, dtype=np.float64).reshape(3)
-    return point - torch_axis_world(target_rotmat, params) * float(params.tcp_clearance_m)
+    standoff = standoff_direction_from_reference(
+        target_rotmat,
+        reference_rotmat,
+        params,
+    )
+    return point + standoff * float(params.tcp_clearance_m)
 
 
 def weld_approach_point_m(
@@ -105,13 +124,10 @@ def weld_approach_point_m(
         reference_rotmat=reference_rotmat,
         params=params,
     )
-    clearance_pos = target_with_tcp_clearance(
-        point_m=seam_point_m,
-        target_rotmat=weld_rot,
-        params=params,
-    )
+    standoff = standoff_direction_from_reference(weld_rot, reference_rotmat, params)
     offset = max(float(approach_offset_m), 0.0)
-    approach_pos = clearance_pos - torch_axis_world(weld_rot, params) * offset
+    total_standoff = float(params.tcp_clearance_m) + offset
+    approach_pos = np.asarray(seam_point_m, dtype=np.float64).reshape(3) + standoff * total_standoff
     return approach_pos, weld_rot
 
 
