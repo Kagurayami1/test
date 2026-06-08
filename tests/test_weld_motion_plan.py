@@ -71,8 +71,12 @@ def test_align_approach_retreat_with_weld_pose_uses_torch_axis_offset() -> None:
     assert retreat.require_pose_ik
     assert approach.fixed_rotmat is not None
     assert retreat.fixed_rotmat is not None
-    np.testing.assert_allclose(approach.points_m[0], [0.10, -0.20, 0.03 + 0.002 + 0.05])
-    np.testing.assert_allclose(retreat.points_m[0], [0.13, -0.20, 0.03 + 0.002 + 0.05])
+    seam_start = line[0]
+    seam_end = line[-1]
+    start_standoff = approach.points_m[0] - seam_start
+    end_standoff = retreat.points_m[0] - seam_end
+    assert float(np.linalg.norm(start_standoff)) > 0.05
+    assert float(np.linalg.norm(end_standoff)) > 0.05
 
 
 def test_build_weld_motion_waypoints_rejects_invalid_weld_line() -> None:

@@ -61,6 +61,7 @@ from .weld_motion_plan import (
 from .weld_pose_parameters import (
     WeldPoseParameters,
     compute_weld_target_rotmat,
+    interpolate_rotmat,
     load_weld_pose_parameters,
     target_with_tcp_clearance,
 )
@@ -1426,18 +1427,19 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 continue
         return False
 
-    def _densify_fixed_pose_transition(
+    def _densify_pose_transition(
         self,
         data: mujoco.MjData,
         *,
         site_id: int,
         start_q: np.ndarray,
         end_q: np.ndarray,
-        target_rotmat: np.ndarray,
+        start_rotmat: np.ndarray,
+        end_rotmat: np.ndarray,
         steps: int = 8,
         ik_seed_qpos: Sequence[np.ndarray] = (),
     ) -> list[np.ndarray]:
-        """Insert Cartesian-linear TCP waypoints to avoid joint-space arc dip."""
+        """Insert TCP waypoints with Cartesian position and SLERP orientation blending."""
         if self.core is None:
             return [np.asarray(start_q, dtype=np.float64).copy(), np.asarray(end_q, dtype=np.float64).copy()]
         core = self.core
@@ -1445,7 +1447,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
         n = core.num_joints
         start_q = np.asarray(start_q, dtype=np.float64).reshape(n)
         end_q = np.asarray(end_q, dtype=np.float64).reshape(n)
-        rotmat = np.asarray(target_rotmat, dtype=np.float64).reshape(3, 3)
+        start_rot = np.asarray(start_rotmat, dtype=np.float64).reshape(3, 3)
+        end_rot = np.asarray(end_rotmat, dtype=np.float64).reshape(3, 3)
 
         data.qpos[off : off + n] = start_q
         mujoco.mj_forward(core.model, data)
@@ -1453,24 +1456,23 @@ class MuJoCoGLWidget(QOpenGLWidget):
         data.qpos[off : off + n] = end_q
         mujoco.mj_forward(core.model, data)
         end_pos = np.asarray(data.site_xpos[site_id], dtype=np.float64).copy()
-        if float(np.linalg.norm(end_pos - start_pos)) < 1e-5:
-            return [start_q.copy(), end_q.copy()]
 
         count = max(int(steps), 2)
         path = [start_q.copy()]
         seeds = [start_q, end_q, *ik_seed_qpos]
         for idx in range(1, count):
+            alpha = idx / (count - 1)
             if idx == count - 1:
                 path.append(end_q.copy())
                 break
-            alpha = idx / (count - 1)
             target_pos = (1.0 - alpha) * start_pos + alpha * end_pos
+            target_rot = interpolate_rotmat(start_rot, end_rot, alpha)
             data.qpos[off : off + n] = path[-1]
             if not self._solve_pose_ik_with_seeds(
                 data,
                 site_id=site_id,
                 target_pos_m=target_pos,
-                target_rotmat=rotmat,
+                target_rotmat=target_rot,
                 seed_qpos=seeds,
             ):
                 continue
@@ -1609,6 +1611,37 @@ class MuJoCoGLWidget(QOpenGLWidget):
         plan_data.qvel[:] = 0.0
         mujoco.mj_forward(model, plan_data)
 
+        sampled = np.asarray(plan.sampled_weld_m, dtype=np.float64)
+        start_weld_rot = compute_weld_target_rotmat(
+            seam_tangent_m=sampled[1] - sampled[0],
+            reference_rotmat=template_rotmat,
+            params=weld_pose_params,
+        )
+        end_weld_rot = compute_weld_target_rotmat(
+            seam_tangent_m=sampled[-1] - sampled[-2],
+            reference_rotmat=template_rotmat,
+            params=weld_pose_params,
+        )
+        approach_segment = next(
+            (item for item in plan.segments if item.name == "photo_to_weld_start_approach"),
+            None,
+        )
+        retreat_segment = next(
+            (item for item in plan.segments if item.name == "weld_end_retreat_to_photo"),
+            None,
+        )
+        start_approach_rot = (
+            np.asarray(approach_segment.fixed_rotmat, dtype=np.float64)
+            if approach_segment is not None and approach_segment.fixed_rotmat is not None
+            else start_weld_rot
+        )
+        end_retreat_rot = (
+            np.asarray(retreat_segment.fixed_rotmat, dtype=np.float64)
+            if retreat_segment is not None and retreat_segment.fixed_rotmat is not None
+            else end_weld_rot
+        )
+        pose_blend_steps = 8
+
         path: list[np.ndarray] = [photo_q]
         segment_summaries: list[str] = []
         connection_summaries: list[str] = []
@@ -1634,23 +1667,36 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 if segment.name == "weld_end_retreat_to_photo" and segment_path:
                     retreat_q = segment_path[-1]
                 for goal_q in segment_path:
-                    if (
-                        segment.name == "weld_end_retreat_to_photo"
-                        and segment.fixed_rotmat is not None
-                        and len(path) > 0
-                    ):
-                        transition = self._densify_fixed_pose_transition(
+                    if segment.name == "photo_to_weld_start_approach" and len(path) > 0:
+                        transition = self._densify_pose_transition(
                             plan_data,
                             site_id=site_id,
                             start_q=path[-1],
                             end_q=goal_q,
-                            target_rotmat=segment.fixed_rotmat,
-                            steps=8,
+                            start_rotmat=template_rotmat,
+                            end_rotmat=start_approach_rot,
+                            steps=pose_blend_steps,
                             ik_seed_qpos=[photo_q],
                         )
                         path.extend(transition[1:])
                         connection_summaries.append(
-                            f"{segment.name}:torch_axis/{len(transition)}点"
+                            f"{segment.name}:pose_blend/{len(transition)}点"
+                        )
+                        continue
+                    if segment.name == "weld_end_retreat_to_photo" and len(path) > 0:
+                        transition = self._densify_pose_transition(
+                            plan_data,
+                            site_id=site_id,
+                            start_q=path[-1],
+                            end_q=goal_q,
+                            start_rotmat=end_weld_rot,
+                            end_rotmat=end_retreat_rot,
+                            steps=pose_blend_steps,
+                            ik_seed_qpos=[photo_q],
+                        )
+                        path.extend(transition[1:])
+                        connection_summaries.append(
+                            f"{segment.name}:pose_blend/{len(transition)}点"
                         )
                         continue
                     connection = plan_joint_connection(
@@ -1667,29 +1713,21 @@ class MuJoCoGLWidget(QOpenGLWidget):
                     )
             else:
                 if segment_path and len(path) > 0:
-                    entry_tangent = np.asarray(
-                        segment.points_m[1] - segment.points_m[0],
-                        dtype=np.float64,
-                    )
-                    entry_rot = compute_weld_target_rotmat(
-                        seam_tangent_m=entry_tangent,
-                        reference_rotmat=template_rotmat,
-                        params=weld_pose_params,
-                    )
-                    transition = self._densify_fixed_pose_transition(
+                    transition = self._densify_pose_transition(
                         plan_data,
                         site_id=site_id,
                         start_q=path[-1],
                         end_q=segment_path[0],
-                        target_rotmat=entry_rot,
-                        steps=8,
+                        start_rotmat=start_approach_rot,
+                        end_rotmat=start_weld_rot,
+                        steps=pose_blend_steps,
                         ik_seed_qpos=[photo_q],
                     )
                     path.extend(transition[1:])
                     if len(segment_path) > 1:
                         path.extend(segment_path[1:])
                     connection_summaries.append(
-                        f"weld_entry:torch_axis/{len(transition)}点"
+                        f"weld_entry:pose_blend/{len(transition)}点"
                     )
                 else:
                     path.extend(segment_path)
@@ -1698,17 +1736,19 @@ class MuJoCoGLWidget(QOpenGLWidget):
             segment_summaries.append(
                 f"{segment.name}:{len(segment_path)}点"
             )
-        return_connection = plan_joint_connection(
-            path[-1],
-            photo_q,
-            collision_fn=collision_fn,
-            joint_limits=core.joint_limits,
+        return_transition = self._densify_pose_transition(
+            plan_data,
+            site_id=site_id,
+            start_q=path[-1],
+            end_q=photo_q,
+            start_rotmat=end_retreat_rot,
+            end_rotmat=template_rotmat,
+            steps=pose_blend_steps,
+            ik_seed_qpos=[photo_q],
         )
-        if not return_connection.success:
-            return False, f"return_to_photo 避障规划失败：{return_connection.message}"
-        path.extend(return_connection.path[1:])
+        path.extend(return_transition[1:])
         connection_summaries.append(
-            f"return_to_photo:{return_connection.method}/{len(return_connection.path)}点"
+            f"return_to_photo:pose_blend/{len(return_transition)}点"
         )
 
         if len(path) < 2:
@@ -1768,7 +1808,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
             f"分段={'; '.join(segment_summaries)}，"
             f"目标起点=({start_mm[0]:.2f}, {start_mm[1]:.2f}, {start_mm[2]:.2f}) mm，"
             f"目标终点=({end_mm[0]:.2f}, {end_mm[1]:.2f}, {end_mm[2]:.2f}) mm，"
-            f"焊接姿态=焊缝切线+参数化角度，"
+            f"焊接姿态=焊缝切线+参数化角度(含拍照↔焊接姿态渐变)，"
             f"焊缝TCP间隙={weld_pose_params.tcp_clearance_m * 1000.0:.1f} mm，"
             f"前进角={weld_pose_params.travel_angle_deg:.1f}°，"
             f"工作角={weld_pose_params.work_angle_deg:.1f}°，"

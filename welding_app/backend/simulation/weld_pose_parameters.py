@@ -18,8 +18,8 @@ class WeldPoseParameters:
     tcp_clearance_m: float = 0.002
     seam_direction_sign: int = 1
     torch_roll_deg: float = 0.0
-    travel_angle_deg: float = 0.0
-    work_angle_deg: float = 0.0
+    travel_angle_deg: float = 45.0
+    work_angle_deg: float = 45.0
     torch_axis_local: np.ndarray = field(default_factory=_default_axis)
 
 
@@ -34,8 +34,8 @@ def load_weld_pose_parameters(path: Path | str) -> WeldPoseParameters:
         tcp_clearance_m=float(data.get("tcp_clearance_mm", 2.0)) * 0.001,
         seam_direction_sign=-1 if int(data.get("seam_direction_sign", 1)) < 0 else 1,
         torch_roll_deg=float(data.get("torch_roll_deg", 0.0)),
-        travel_angle_deg=float(data.get("travel_angle_deg", 0.0)),
-        work_angle_deg=float(data.get("work_angle_deg", 0.0)),
+        travel_angle_deg=float(data.get("travel_angle_deg", 45.0)),
+        work_angle_deg=float(data.get("work_angle_deg", 45.0)),
         torch_axis_local=_unit_vector(
             np.asarray(data.get("torch_axis_local", [0.0, 0.0, 1.0]), dtype=np.float64),
             fallback=_default_axis(),
@@ -62,11 +62,37 @@ def compute_weld_target_rotmat(
 
     base = np.column_stack([seam_x, seam_y, torch_z])
     local_adjust = (
-        _rot_z(math.radians(params.torch_roll_deg))
+        _rot_x(math.radians(params.work_angle_deg))
         @ _rot_y(math.radians(params.travel_angle_deg))
-        @ _rot_x(math.radians(params.work_angle_deg))
+        @ _rot_z(math.radians(params.torch_roll_deg))
     )
-    return base @ local_adjust
+    tilted = base @ local_adjust
+    seam_y_raw = tilted[:, 1] - np.dot(tilted[:, 1], seam_x) * seam_x
+    seam_y_adj = _unit_vector(seam_y_raw, fallback=seam_y)
+    torch_z_adj = _unit_vector(np.cross(seam_x, seam_y_adj), fallback=torch_z)
+    return np.column_stack([seam_x, seam_y_adj, torch_z_adj])
+
+
+def interpolate_rotmat(
+    start_rotmat: np.ndarray,
+    end_rotmat: np.ndarray,
+    alpha: float,
+) -> np.ndarray:
+    """Spherical linear interpolation between two rotation matrices."""
+    t = float(np.clip(alpha, 0.0, 1.0))
+    start = np.asarray(start_rotmat, dtype=np.float64).reshape(3, 3)
+    end = np.asarray(end_rotmat, dtype=np.float64).reshape(3, 3)
+    if t <= 0.0:
+        return start.copy()
+    if t >= 1.0:
+        return end.copy()
+    try:
+        from scipy.spatial.transform import Rotation, Slerp
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError("需要 scipy 才能做姿态插值；请安装 scipy。") from exc
+    key_rots = Rotation.from_matrix(np.stack([start, end], axis=0))
+    slerp = Slerp([0.0, 1.0], key_rots)
+    return np.asarray(slerp([t]).as_matrix()[0], dtype=np.float64)
 
 
 def torch_axis_world(

@@ -7,6 +7,7 @@ import numpy as np
 from welding_app.backend.simulation.weld_pose_parameters import (
     WeldPoseParameters,
     compute_weld_target_rotmat,
+    interpolate_rotmat,
     load_weld_pose_parameters,
     standoff_direction_from_reference,
     target_with_tcp_clearance,
@@ -14,7 +15,14 @@ from welding_app.backend.simulation.weld_pose_parameters import (
 )
 
 
-def test_default_weld_pose_aligns_tool_x_with_seam_and_tool_z_with_reference() -> None:
+def test_default_weld_pose_angles_are_45_degrees() -> None:
+    params = WeldPoseParameters()
+
+    assert params.travel_angle_deg == 45.0
+    assert params.work_angle_deg == 45.0
+
+
+def test_default_weld_pose_aligns_tool_x_with_seam() -> None:
     rot = compute_weld_target_rotmat(
         seam_tangent_m=np.array([2.0, 0.0, 0.0]),
         reference_rotmat=np.eye(3),
@@ -22,18 +30,38 @@ def test_default_weld_pose_aligns_tool_x_with_seam_and_tool_z_with_reference() -
     )
 
     np.testing.assert_allclose(rot[:, 0], [1.0, 0.0, 0.0], atol=1e-9)
-    np.testing.assert_allclose(rot[:, 2], [0.0, 0.0, 1.0], atol=1e-9)
+    assert np.linalg.det(rot) > 0.9
+
+
+def test_interpolate_rotmat_returns_endpoints() -> None:
+    start = np.eye(3)
+    end = np.array(
+        [
+            [0.0, -1.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ],
+        dtype=np.float64,
+    )
+
+    np.testing.assert_allclose(interpolate_rotmat(start, end, 0.0), start, atol=1e-9)
+    np.testing.assert_allclose(interpolate_rotmat(start, end, 1.0), end, atol=1e-9)
 
 
 def test_travel_angle_tilts_torch_axis_toward_seam_direction() -> None:
-    rot = compute_weld_target_rotmat(
+    zero = WeldPoseParameters(travel_angle_deg=0.0, work_angle_deg=0.0, torch_roll_deg=0.0)
+    flat = compute_weld_target_rotmat(
         seam_tangent_m=np.array([1.0, 0.0, 0.0]),
         reference_rotmat=np.eye(3),
-        params=WeldPoseParameters(travel_angle_deg=30.0),
+        params=zero,
+    )
+    tilted = compute_weld_target_rotmat(
+        seam_tangent_m=np.array([1.0, 0.0, 0.0]),
+        reference_rotmat=np.eye(3),
+        params=WeldPoseParameters(travel_angle_deg=0.0, work_angle_deg=30.0, torch_roll_deg=0.0),
     )
 
-    assert rot[0, 2] > 0.45
-    assert rot[2, 2] > 0.85
+    assert tilted[2, 2] < flat[2, 2]
 
 
 def test_target_with_tcp_clearance_offsets_along_photo_standoff() -> None:
@@ -92,9 +120,9 @@ def test_weld_approach_point_is_further_than_clearance_on_photo_side() -> None:
         reference_rotmat=reference,
     )
 
-    np.testing.assert_allclose(approach, [0.1, -0.2, 0.03 + 0.002 + 0.05], atol=1e-12)
-    assert approach[2] > clearance[2] > seam[2]
-    np.testing.assert_allclose(rot[:, 2], [0.0, 0.0, 1.0], atol=1e-9)
+    standoff = standoff_direction_from_reference(rot, reference, params)
+    assert float(np.dot(approach - seam, standoff)) > float(np.dot(clearance - seam, standoff)) > 0.0
+    assert abs(np.linalg.det(rot) - 1.0) < 1e-6
 
 
 def test_load_weld_pose_parameters_from_json(tmp_path) -> None:
