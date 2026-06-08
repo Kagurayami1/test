@@ -42,7 +42,30 @@ def test_target_with_tcp_clearance_offsets_along_tool_axis() -> None:
         params=WeldPoseParameters(tcp_clearance_m=0.002),
     )
 
-    np.testing.assert_allclose(target, [0.1, 0.2, 0.302], atol=1e-12)
+    np.testing.assert_allclose(target, [0.1, 0.2, 0.298], atol=1e-12)
+
+
+def test_tcp_clearance_retracts_from_surface_when_torch_points_down() -> None:
+    reference = np.array(
+        [
+            [1.0, 0.0, 0.0],
+            [0.0, -1.0, 0.0],
+            [0.0, 0.0, -1.0],
+        ],
+        dtype=np.float64,
+    )
+    rot = compute_weld_target_rotmat(
+        seam_tangent_m=np.array([1.0, 0.0, 0.0]),
+        reference_rotmat=reference,
+        params=WeldPoseParameters(),
+    )
+    target = target_with_tcp_clearance(
+        point_m=np.array([0.1, -0.2, 0.03]),
+        target_rotmat=rot,
+        params=WeldPoseParameters(tcp_clearance_m=0.002),
+    )
+
+    assert target[2] > 0.03
 
 
 def test_weld_approach_point_offsets_along_torch_axis() -> None:
@@ -54,7 +77,7 @@ def test_weld_approach_point_offsets_along_torch_axis() -> None:
         approach_offset_m=0.05,
     )
 
-    np.testing.assert_allclose(approach, [0.1, -0.2, 0.03 - 0.05 + 0.002], atol=1e-12)
+    np.testing.assert_allclose(approach, [0.1, -0.2, 0.03 - 0.002 - 0.05], atol=1e-12)
     np.testing.assert_allclose(rot[:, 2], [0.0, 0.0, 1.0], atol=1e-9)
 
 

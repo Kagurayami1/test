@@ -86,8 +86,9 @@ def target_with_tcp_clearance(
     target_rotmat: np.ndarray,
     params: WeldPoseParameters,
 ) -> np.ndarray:
+    """Retract TCP from the seam point along -torch axis (standoff above the surface)."""
     point = np.asarray(point_m, dtype=np.float64).reshape(3)
-    return point + torch_axis_world(target_rotmat, params) * float(params.tcp_clearance_m)
+    return point - torch_axis_world(target_rotmat, params) * float(params.tcp_clearance_m)
 
 
 def weld_approach_point_m(
