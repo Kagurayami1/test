@@ -35,6 +35,7 @@ from welding_app.config import (
     POINT_CLOUD_OVERLAY_CONFIG_PATH,
     SIMULATION_POINT_CLOUD_MAX_POINTS,
     SIMULATION_POINT_CLOUD_READ_MAX,
+    WORKPIECE_POSES_DIR,
 )
 from welding_app.widgets.point_cloud_overlay_worker import (
     PointCloudOverlayRunnable,
@@ -601,12 +602,11 @@ class WeldingMainWindow(QMainWindow):
         self.status_monitor.set_program("模型检查")
 
     def _load_registered_workpiece_pose(self) -> None:
-        default_path = Path("runtime") / "workpiece_registration" / "latest_workpiece_pose.json"
-        start_path = str(default_path if default_path.exists() else Path.cwd())
+        WORKPIECE_POSES_DIR.mkdir(parents=True, exist_ok=True)
         path, _ = QFileDialog.getOpenFileName(
             self,
             "选择配准工件结果 JSON",
-            start_path,
+            str(WORKPIECE_POSES_DIR),
             "JSON (*.json);;All Files (*.*)",
         )
         if not path:

@@ -25,6 +25,7 @@ GLOBAL_CAMERA_CAPTURE_DEPTH = CAPTURED_POINT_CLOUD_DIR / "global_camera_capture_
 # 工件管理：本地 STL 库与缩略图缓存
 WORKPIECE_STL_DIR = PROJECT_ROOT / "resources" / "stl"
 WORKPIECE_STL_THUMB_CACHE = RUNTIME_ROOT / "stl_thumbnails"
+WORKPIECE_POSES_DIR = RUNTIME_ROOT / "workpiece_poses"
 # 工件预览点云：ASCII PCD 先抽稀再解析，避免详情/大窗卡顿
 WORKPIECE_PCD_PREVIEW_MAX_POINTS = int(
     os.environ.get("QIYU_WORKPIECE_PCD_PREVIEW_MAX_POINTS", "60000")
@@ -129,3 +130,4 @@ def ensure_runtime_dirs() -> None:
     CAPTURED_POINT_CLOUD_DIR.mkdir(parents=True, exist_ok=True)
     WORKPIECE_STL_DIR.mkdir(parents=True, exist_ok=True)
     WORKPIECE_STL_THUMB_CACHE.mkdir(parents=True, exist_ok=True)
+    WORKPIECE_POSES_DIR.mkdir(parents=True, exist_ok=True)

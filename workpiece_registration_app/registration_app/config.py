@@ -8,9 +8,8 @@ DEFAULT_RESULT_PATH = REPOSITORY_ROOT / "runtime" / "workpiece_registration" / "
 DEFAULT_COARSE_MATRIX_PATH = REPOSITORY_ROOT / "runtime" / "workpiece_registration" / "coarse_initial_matrix.json"
 PROFILE_DIR = REPOSITORY_ROOT / "workpiece_registration_app" / "configs" / "registration_profiles"
 DEFAULT_PROFILE_PATH = PROFILE_DIR / "default.json"
-# 一键默认加载：跳过文件选择对话框，直接加载固定的 STL 与粗配准初值矩阵。
-DEFAULT_STL_PATH = REPOSITORY_ROOT / "resources" / "stl" / "减速机支座B(2).STL"
-DEFAULT_INITIAL_COARSE_MATRIX_PATH = REPOSITORY_ROOT / "resources" / "recgtl" / "coarse_initial_matrix.json"
+DEFAULT_STL_DIR = REPOSITORY_ROOT / "resources" / "stl"
+DEFAULT_INITIAL_COARSE_MATRIX_DIR = REPOSITORY_ROOT / "resources" / "recgtl"
 DEFAULT_STL_SAMPLE_POINTS = 80_000
 DEFAULT_DISPLAY_POINTS = 120_000
 

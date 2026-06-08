@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from registration_app.config import DEFAULT_RESULT_PATH
+from registration_app.config import (
+    DEFAULT_INITIAL_COARSE_MATRIX_DIR,
+    DEFAULT_RESULT_PATH,
+    DEFAULT_STL_DIR,
+)
 
 
 def test_default_result_path_is_runtime_registration_file() -> None:
@@ -9,6 +13,11 @@ def test_default_result_path_is_runtime_registration_file() -> None:
         "workpiece_registration",
         "latest_workpiece_pose.json",
     )
+
+
+def test_default_resource_selection_dirs_are_repository_relative() -> None:
+    assert DEFAULT_STL_DIR.parts[-2:] == ("resources", "stl")
+    assert DEFAULT_INITIAL_COARSE_MATRIX_DIR.parts[-2:] == ("resources", "recgtl")
 
 
 def test_main_window_close_releases_persistent_hardware(monkeypatch) -> None:

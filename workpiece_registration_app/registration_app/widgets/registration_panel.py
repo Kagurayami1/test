@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from registration_app.config import DEFAULT_STL_PATH
+from registration_app.config import DEFAULT_STL_DIR
 from registration_app.services.registration_profile import (
     DisplayProfile,
     FilterProfile,
@@ -467,11 +467,13 @@ class RegistrationPanel(QWidget):
             self.profileChanged.emit()
 
     def _choose_stl(self) -> None:
-        # 直接加载默认 STL，无需再弹出文件选择对话框；默认文件缺失时才回退到选择。
-        if DEFAULT_STL_PATH.is_file():
-            self._set_stl_path(str(DEFAULT_STL_PATH))
-            return
-        path, _ = QFileDialog.getOpenFileName(self, "选择 STL", "", "STL (*.stl);;All Files (*)")
+        DEFAULT_STL_DIR.mkdir(parents=True, exist_ok=True)
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "选择 STL",
+            str(DEFAULT_STL_DIR),
+            "STL (*.stl *.STL);;All Files (*)",
+        )
         if path:
             self._set_stl_path(path)
 
