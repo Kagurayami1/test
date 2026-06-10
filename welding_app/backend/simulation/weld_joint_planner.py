@@ -48,6 +48,7 @@ def plan_joint_connection(
     max_iterations: int = 4500,
     goal_tolerance: float = 0.035,
     interp_resolution: float = 0.025,
+    allow_start_collision: bool = False,
 ) -> JointConnectionResult:
     """Connect two joint states, using RRT-Connect only when direct motion collides."""
     start_q = np.asarray(start, dtype=np.float64).copy()
@@ -68,7 +69,7 @@ def plan_joint_connection(
         goal_tolerance=goal_tolerance,
         interp_resolution=interp_resolution,
     )
-    result = planner.plan(start_q, goal_q)
+    result = planner.plan(start_q, goal_q, allow_start_collision=allow_start_collision)
     if result.success and result.path:
         return JointConnectionResult(
             True,

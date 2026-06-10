@@ -24,6 +24,7 @@ from welding_app.io.workpiece_pose_result import (
 )
 from welding_app.backend.simulation.workpiece_weld_overlay import (
     weld_lines_by_id_for_pose_result,
+    weld_pose_guide_catalog_for_pose_result,
 )
 from welding_app.config import (
     APP_LOGO_PATH,
@@ -35,6 +36,8 @@ from welding_app.config import (
     POINT_CLOUD_OVERLAY_CONFIG_PATH,
     SIMULATION_POINT_CLOUD_MAX_POINTS,
     SIMULATION_POINT_CLOUD_READ_MAX,
+    WELD_TORCH_TANGENT_AXIS,
+    WELD_TRAVEL_ANGLE_DEG,
     WORKPIECE_POSES_DIR,
 )
 from welding_app.widgets.point_cloud_overlay_worker import (
@@ -94,6 +97,8 @@ class WeldingMainWindow(QMainWindow):
         self._workpiece_page_signals_connected = False
         self._registered_weld_lines_by_id: dict[str, object] = {}
         self._registered_weld_display_lines_by_id: dict[str, object] = {}
+        self._registered_weld_pose_guides_by_id: dict[str, object] = {}
+        self._registered_weld_pose_skip_reasons_by_id: dict[str, str] = {}
         self.log_panel = LogPanel()
         self.status_monitor = StatusMonitor()
         self.bottom_monitor = BottomMonitorPanel(self.log_panel)
@@ -556,9 +561,25 @@ class WeldingMainWindow(QMainWindow):
             self.log_panel.append_log(f"选中焊缝 {seam_id} 尚未加载到仿真坐标，无法运行。", "WARN")
             self.simulation_panel.set_scene_status("焊缝未加载")
             return
+        pose_guide = self._registered_weld_pose_guides_by_id.get(seam_id)
+        pose_skip_reason = self._registered_weld_pose_skip_reasons_by_id.get(seam_id)
+        if pose_skip_reason:
+            self.log_panel.append_log(
+                f"焊缝 {seam_id} 焊接姿态无效，已停止仿真：{pose_skip_reason}",
+                "WARN",
+            )
+            self.simulation_panel.set_scene_status("焊接姿态无效")
+            return
+        if pose_guide is None:
+            self.log_panel.append_log(
+                f"焊缝 {seam_id} 缺少可用焊接姿态（两面法向/角平分数据不足），已停止仿真。",
+                "WARN",
+            )
+            self.simulation_panel.set_scene_status("焊接姿态缺失")
+            return
         if len(seam_ids) > 1:
             self.log_panel.append_log(f"已选择 {len(seam_ids)} 条焊缝，最小版先运行第一条：{seam_id}", "INFO")
-        if not self.sim_view.run_weld_line_preview(line):
+        if not self.sim_view.run_weld_line_preview(line, pose_guide):
             self.simulation_panel.set_scene_status("焊缝仿真失败")
             return
         self.simulation_panel.show_simulation()
@@ -653,6 +674,19 @@ class WeldingMainWindow(QMainWindow):
             pose_result,
             seams,
         )
+        guides, skipped = weld_pose_guide_catalog_for_pose_result(
+            pose_result,
+            seams,
+            tangent_axis=WELD_TORCH_TANGENT_AXIS,
+            travel_angle_deg=WELD_TRAVEL_ANGLE_DEG,
+        )
+        self._registered_weld_pose_guides_by_id = guides
+        self._registered_weld_pose_skip_reasons_by_id = skipped
+        for weld_id, reason in skipped.items():
+            self.log_panel.append_log(
+                f"焊缝 {weld_id} 焊接姿态不可用：{reason}",
+                "WARN",
+            )
         if not tasks:
             self.task_panel.set_tasks([])
             self.sim_view.clear_weld_line_overlay(log=False)
@@ -704,6 +738,8 @@ class WeldingMainWindow(QMainWindow):
         self.sim_view.clear_weld_line_overlay(log=False)
         self._registered_weld_lines_by_id = {}
         self._registered_weld_display_lines_by_id = {}
+        self._registered_weld_pose_guides_by_id = {}
+        self._registered_weld_pose_skip_reasons_by_id = {}
         self.task_panel.set_tasks([])
         self.simulation_panel.set_scene_status("配准工件已清除")
 

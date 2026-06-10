@@ -26,7 +26,8 @@ GLOBAL_CAMERA_CAPTURE_DEPTH = CAPTURED_POINT_CLOUD_DIR / "global_camera_capture_
 WORKPIECE_STL_DIR = PROJECT_ROOT / "resources" / "stl"
 WORKPIECE_STL_THUMB_CACHE = RUNTIME_ROOT / "stl_thumbnails"
 WORKPIECE_POSES_DIR = RUNTIME_ROOT / "workpiece_poses"
-WELD_POSE_PARAMETERS_PATH = RUNTIME_ROOT / "weld_pose_parameters.json"
+WELD_TORCH_TANGENT_AXIS = "x"
+WELD_TRAVEL_ANGLE_DEG = 45.0  # nominal travel-angle target; preview may adapt downward if needed
 # 工件预览点云：ASCII PCD 先抽稀再解析，避免详情/大窗卡顿
 WORKPIECE_PCD_PREVIEW_MAX_POINTS = int(
     os.environ.get("QIYU_WORKPIECE_PCD_PREVIEW_MAX_POINTS", "60000")

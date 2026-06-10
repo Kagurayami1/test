@@ -4,8 +4,11 @@ import numpy as np
 
 from welding_app.backend.simulation.workpiece_weld_overlay import (
     outward_visibility_offset_m,
+    transform_weld_normal_to_sim,
     transform_weld_points_to_sim,
     weld_lines_by_id_for_pose_result,
+    weld_pose_guide_catalog_for_pose_result,
+    weld_pose_guides_by_id_for_pose_result,
 )
 from welding_app.io.welds_catalog import WeldSeamDef
 
@@ -93,3 +96,68 @@ def test_weld_lines_can_be_generated_without_visibility_offset(monkeypatch) -> N
 
     assert display["W0001"][0, 2] < raw["W0001"][0, 2]
     np.testing.assert_allclose(raw["W0001"], [[0.01, 0.0, -0.02], [0.02, 0.0, -0.02]])
+
+
+def test_transform_weld_normal_to_sim_uses_rotation_and_mesh_scale_signs() -> None:
+    body_transform_m = np.eye(4, dtype=float)
+    body_transform_m[:3, :3] = np.array(
+        [
+            [0.0, -1.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ],
+        dtype=float,
+    )
+
+    transformed = transform_weld_normal_to_sim(
+        np.array([1.0, 0.0, 0.0]),
+        body_transform_m,
+        mesh_scale_signs=(-1.0, 1.0, 1.0),
+    )
+
+    np.testing.assert_allclose(transformed, [0.0, -1.0, 0.0])
+
+
+def test_weld_pose_guides_can_be_generated_from_pose_result(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "welding_app.backend.simulation.workpiece_weld_overlay.workpiece_transform_matrix_in_mujoco",
+        lambda _pose_result: np.eye(4, dtype=float),
+    )
+    seam = WeldSeamDef(
+        weld_id="W0001",
+        label="W0001",
+        points=[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+        face_normal_a=np.array([0.0, 0.0, 1.0]),
+        face_normal_b=np.array([0.0, 1.0, 0.0]),
+    )
+
+    guides = weld_pose_guides_by_id_for_pose_result(
+        _PoseResult(),
+        [seam],
+        tangent_axis="y",
+        travel_angle_deg=45.0,
+    )
+
+    assert guides["W0001"].tangent_axis == "y"
+    assert guides["W0001"].travel_angle_deg == 45.0
+    np.testing.assert_allclose(guides["W0001"].normal_a_m, [0.0, 0.0, 1.0])
+
+
+def test_weld_pose_catalog_infers_bisector_for_opposing_face_normals(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "welding_app.backend.simulation.workpiece_weld_overlay.workpiece_transform_matrix_in_mujoco",
+        lambda _pose_result: np.eye(4, dtype=float),
+    )
+    seam = WeldSeamDef(
+        weld_id="W0001",
+        label="W0001",
+        points=[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+        face_normal_a=np.array([0.0, 0.0, -1.0]),
+        face_normal_b=np.array([0.0, 0.0, 1.0]),
+    )
+
+    guides, skipped = weld_pose_guide_catalog_for_pose_result(_PoseResult(), [seam])
+
+    assert "W0001" in guides
+    assert "W0001" not in skipped
+    assert guides["W0001"].bisector_m is not None

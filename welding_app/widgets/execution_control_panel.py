@@ -70,7 +70,7 @@ class ExecutionControlPanel(QWidget):
         start_btn = QPushButton("开始任务")
         start_btn.setObjectName("controlStartButton")
         self._set_button_icon(start_btn, "开始任务.svg")
-        start_btn.clicked.connect(lambda: self.set_status("任务执行中"))
+        start_btn.clicked.connect(self._start_task)
 
         pause_btn = QPushButton("暂停")
         pause_btn.setObjectName("controlPauseButton")
@@ -286,6 +286,9 @@ class ExecutionControlPanel(QWidget):
         self._paused = False
         self.pauseRequested.emit(False)
         self.set_status("任务继续执行")
+
+    def _start_task(self) -> None:
+        self.set_status("任务已开始")
 
     def _stop(self) -> None:
         self.pauseRequested.emit(True)

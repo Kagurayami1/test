@@ -5,7 +5,11 @@ from dataclasses import dataclass
 import numpy as np
 
 from .weld_path_preview import sample_weld_line
-from .weld_pose_parameters import WeldPoseParameters, weld_approach_point_m
+from .weld_pose import (
+    WeldPoseGuide,
+    weld_approach_retreat_pose_at_seam_point,
+    weld_endpoint_pose_at_rotmat,
+)
 
 
 @dataclass(frozen=True)
@@ -14,7 +18,6 @@ class WeldMotionSegment:
     kind: str
     points_m: np.ndarray
     fixed_rotmat: np.ndarray | None = None
-    require_pose_ik: bool = False
 
 
 @dataclass(frozen=True)
@@ -24,14 +27,25 @@ class WeldMotionPlan:
     error: str = ""
 
 
+def segment_tangent_at(points_m: np.ndarray, index: int) -> np.ndarray | None:
+    """Return a stable local tangent for a polyline point."""
+    points = np.asarray(points_m, dtype=np.float64)
+    if points.ndim != 2 or points.shape[1] != 3 or len(points) < 2:
+        return None
+    idx = int(np.clip(index, 0, len(points) - 1))
+    if idx <= 0:
+        return points[1] - points[0]
+    if idx >= len(points) - 1:
+        return points[-1] - points[-2]
+    return points[idx + 1] - points[idx - 1]
+
+
 def build_weld_motion_waypoints(
     line_m: np.ndarray,
     *,
     spacing_m: float = 0.01,
     max_weld_points: int = 36,
     approach_offset_m: float = 0.05,
-    tcp_clearance_m: float = 0.0,
-    tcp_clearance_direction_m: np.ndarray | None = None,
 ) -> WeldMotionPlan:
     """Build the first-version photo/approach/weld/retreat waypoint skeleton."""
     sampled = sample_weld_line(
@@ -45,12 +59,6 @@ def build_weld_motion_waypoints(
             sampled_weld_m=np.empty((0, 3), dtype=np.float64),
             error="焊缝点位不足，无法生成完整运动路径",
         )
-
-    if tcp_clearance_m > 0.0 and tcp_clearance_direction_m is not None:
-        direction = np.asarray(tcp_clearance_direction_m, dtype=np.float64)
-        norm = float(np.linalg.norm(direction))
-        if norm > 1e-9:
-            sampled = sampled + direction / norm * float(tcp_clearance_m)
 
     lift = np.array([0.0, 0.0, max(float(approach_offset_m), 0.0)], dtype=np.float64)
     start_approach = sampled[0] + lift
@@ -80,30 +88,39 @@ def build_weld_motion_waypoints(
 def align_approach_retreat_with_weld_pose(
     plan: WeldMotionPlan,
     *,
+    pose_guide: WeldPoseGuide,
     reference_rotmat: np.ndarray,
-    weld_pose_params: WeldPoseParameters,
     approach_offset_m: float = 0.05,
-) -> WeldMotionPlan:
-    """Re-anchor approach/retreat along torch axis with weld-aligned orientation."""
+    tcp_clearance_m: float = 0.0,
+) -> tuple[WeldMotionPlan, str]:
+    """Re-anchor approach/retreat along the weld torch axis instead of world +Z."""
     sampled = np.asarray(plan.sampled_weld_m, dtype=np.float64)
     if len(sampled) < 2 or not plan.segments:
-        return plan
+        return plan, ""
 
-    start_approach, start_rot = weld_approach_point_m(
+    start_tangent = sampled[1] - sampled[0]
+    end_tangent = sampled[-1] - sampled[-2]
+    start_pose = weld_approach_retreat_pose_at_seam_point(
         seam_point_m=sampled[0],
-        seam_tangent_m=sampled[1] - sampled[0],
+        seam_tangent_m=start_tangent,
+        pose_guide=pose_guide,
         reference_rotmat=reference_rotmat,
-        params=weld_pose_params,
         approach_offset_m=approach_offset_m,
+        tcp_clearance_m=tcp_clearance_m,
     )
-    end_approach, end_rot = weld_approach_point_m(
+    end_pose = weld_approach_retreat_pose_at_seam_point(
         seam_point_m=sampled[-1],
-        seam_tangent_m=sampled[-1] - sampled[-2],
+        seam_tangent_m=end_tangent,
+        pose_guide=pose_guide,
         reference_rotmat=reference_rotmat,
-        params=weld_pose_params,
         approach_offset_m=approach_offset_m,
+        tcp_clearance_m=tcp_clearance_m,
     )
+    if start_pose is None or end_pose is None:
+        return plan, "接近/退离点无法按焊接姿态生成，请检查焊缝法向数据"
 
+    start_approach, start_rot = start_pose
+    end_retreat, end_rot = end_pose
     segments: list[WeldMotionSegment] = []
     for segment in plan.segments:
         if segment.name == "photo_to_weld_start_approach":
@@ -113,7 +130,6 @@ def align_approach_retreat_with_weld_pose(
                     kind=segment.kind,
                     points_m=np.asarray([start_approach], dtype=np.float64),
                     fixed_rotmat=start_rot,
-                    require_pose_ik=True,
                 )
             )
             continue
@@ -122,9 +138,69 @@ def align_approach_retreat_with_weld_pose(
                 WeldMotionSegment(
                     name=segment.name,
                     kind=segment.kind,
-                    points_m=np.asarray([end_approach], dtype=np.float64),
+                    points_m=np.asarray([end_retreat], dtype=np.float64),
                     fixed_rotmat=end_rot,
-                    require_pose_ik=True,
+                )
+            )
+            continue
+        segments.append(segment)
+    return (
+        WeldMotionPlan(
+            segments=segments,
+            sampled_weld_m=plan.sampled_weld_m,
+            error=plan.error,
+        ),
+        "",
+    )
+
+
+def apply_weld_endpoint_poses_to_plan(
+    plan: WeldMotionPlan,
+    *,
+    start_rotmat: np.ndarray,
+    end_rotmat: np.ndarray,
+    reference_rotmat: np.ndarray,
+    approach_offset_m: float = 0.05,
+    tcp_clearance_m: float = 0.0,
+) -> WeldMotionPlan:
+    """Align approach/retreat segments with adaptive weld endpoint orientations."""
+    sampled = np.asarray(plan.sampled_weld_m, dtype=np.float64)
+    if len(sampled) < 1 or not plan.segments:
+        return plan
+
+    start_point, start_rot = weld_endpoint_pose_at_rotmat(
+        seam_point_m=sampled[0],
+        weld_rotmat=start_rotmat,
+        reference_rotmat=reference_rotmat,
+        approach_offset_m=approach_offset_m,
+        tcp_clearance_m=tcp_clearance_m,
+    )
+    end_point, end_rot = weld_endpoint_pose_at_rotmat(
+        seam_point_m=sampled[-1],
+        weld_rotmat=end_rotmat,
+        reference_rotmat=reference_rotmat,
+        approach_offset_m=approach_offset_m,
+        tcp_clearance_m=tcp_clearance_m,
+    )
+    segments: list[WeldMotionSegment] = []
+    for segment in plan.segments:
+        if segment.name == "photo_to_weld_start_approach":
+            segments.append(
+                WeldMotionSegment(
+                    name=segment.name,
+                    kind=segment.kind,
+                    points_m=np.asarray([start_point], dtype=np.float64),
+                    fixed_rotmat=start_rot,
+                )
+            )
+            continue
+        if segment.name == "weld_end_retreat_to_photo":
+            segments.append(
+                WeldMotionSegment(
+                    name=segment.name,
+                    kind=segment.kind,
+                    points_m=np.asarray([end_point], dtype=np.float64),
+                    fixed_rotmat=end_rot,
                 )
             )
             continue

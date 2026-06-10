@@ -7,6 +7,12 @@ import numpy as np
 from welding_app.backend.simulation.workpiece_pose_runtime import (
     workpiece_transform_matrix_in_mujoco,
 )
+from welding_app.backend.simulation.weld_pose import (
+    WeldPoseGuide,
+    infer_pose_bisector_axis,
+    weld_pose_guide_is_usable,
+    weld_pose_guide_unusable_reason,
+)
 from welding_app.io.workpiece_alignment import stl_alignment_offset_mm, stl_axis_bounds
 from welding_app.io.welds_catalog import WeldSeamDef
 from welding_app.io.workpiece_pose_result import LoadedWorkpiecePoseResult
@@ -44,6 +50,44 @@ def transform_weld_points_to_sim(
     homogeneous = np.c_[local_m, np.ones(len(local_m), dtype=float)]
     transformed = (transform @ homogeneous.T).T[:, :3]
     return transformed[np.isfinite(transformed).all(axis=1)]
+
+
+def transform_weld_normal_to_sim(
+    normal: np.ndarray | None,
+    body_transform_m: np.ndarray,
+    *,
+    mesh_scale_signs: tuple[float, float, float] = (1.0, 1.0, 1.0),
+) -> np.ndarray | None:
+    if normal is None:
+        return None
+    vec = np.asarray(normal, dtype=float).reshape(3)
+    if not np.isfinite(vec).all():
+        return None
+    signs = np.asarray(mesh_scale_signs, dtype=float).reshape(3)
+    rot = np.asarray(body_transform_m, dtype=float).reshape(4, 4)[:3, :3]
+    transformed = rot @ (vec * signs)
+    norm = float(np.linalg.norm(transformed))
+    if not np.isfinite(norm) or norm <= 1e-12:
+        return None
+    return transformed / norm
+
+
+def transform_weld_direction_to_sim(
+    direction: np.ndarray,
+    body_transform_m: np.ndarray,
+    *,
+    mesh_scale_signs: tuple[float, float, float] = (1.0, 1.0, 1.0),
+) -> np.ndarray | None:
+    vec = np.asarray(direction, dtype=float).reshape(3)
+    if not np.isfinite(vec).all():
+        return None
+    signs = np.asarray(mesh_scale_signs, dtype=float).reshape(3)
+    rot = np.asarray(body_transform_m, dtype=float).reshape(4, 4)[:3, :3]
+    transformed = rot @ (vec * signs)
+    norm = float(np.linalg.norm(transformed))
+    if not np.isfinite(norm) or norm <= 1e-12:
+        return None
+    return transformed / norm
 
 
 def outward_visibility_offset_m(
@@ -108,3 +152,81 @@ def weld_lines_by_id_for_pose_result(
         if len(line) >= 2:
             result[seam.weld_id] = line
     return result
+
+
+def weld_pose_guide_catalog_for_pose_result(
+    pose_result: LoadedWorkpiecePoseResult,
+    seams: Iterable[WeldSeamDef],
+    *,
+    tangent_axis: str = "x",
+    travel_angle_deg: float = 0.0,
+) -> tuple[dict[str, WeldPoseGuide], dict[str, str]]:
+    body_transform_m = workpiece_transform_matrix_in_mujoco(pose_result)
+    guides: dict[str, WeldPoseGuide] = {}
+    skipped: dict[str, str] = {}
+    for seam in seams:
+        normal_a = transform_weld_normal_to_sim(
+            seam.face_normal_a,
+            body_transform_m,
+            mesh_scale_signs=pose_result.mesh_scale_signs,
+        )
+        normal_b = transform_weld_normal_to_sim(
+            seam.face_normal_b,
+            body_transform_m,
+            mesh_scale_signs=pose_result.mesh_scale_signs,
+        )
+        bisector = transform_weld_normal_to_sim(
+            seam.bisector_normal_45deg,
+            body_transform_m,
+            mesh_scale_signs=pose_result.mesh_scale_signs,
+        )
+        if bisector is None and (normal_a is None or normal_b is None):
+            skipped[seam.weld_id] = "缺少两面法向，且未提供有效角平分法向"
+            continue
+        guide_bisector = bisector
+        guide = WeldPoseGuide(
+            tangent_axis=tangent_axis,
+            normal_a_m=normal_a,
+            normal_b_m=normal_b,
+            bisector_m=guide_bisector,
+            travel_angle_deg=travel_angle_deg,
+        )
+        if not weld_pose_guide_is_usable(guide):
+            local_points = np.asarray(seam.points, dtype=float)
+            if len(local_points) >= 2:
+                tangent_sim = transform_weld_direction_to_sim(
+                    local_points[1] - local_points[0],
+                    body_transform_m,
+                    mesh_scale_signs=pose_result.mesh_scale_signs,
+                )
+                if tangent_sim is not None and normal_a is not None and normal_b is not None:
+                    inferred = infer_pose_bisector_axis(normal_a, normal_b, tangent_sim)
+                    if inferred is not None:
+                        guide = WeldPoseGuide(
+                            tangent_axis=tangent_axis,
+                            normal_a_m=normal_a,
+                            normal_b_m=normal_b,
+                            bisector_m=inferred,
+                            travel_angle_deg=travel_angle_deg,
+                        )
+        if not weld_pose_guide_is_usable(guide):
+            skipped[seam.weld_id] = weld_pose_guide_unusable_reason(guide)
+            continue
+        guides[seam.weld_id] = guide
+    return guides, skipped
+
+
+def weld_pose_guides_by_id_for_pose_result(
+    pose_result: LoadedWorkpiecePoseResult,
+    seams: Iterable[WeldSeamDef],
+    *,
+    tangent_axis: str = "x",
+    travel_angle_deg: float = 0.0,
+) -> dict[str, WeldPoseGuide]:
+    guides, _ = weld_pose_guide_catalog_for_pose_result(
+        pose_result,
+        seams,
+        tangent_axis=tangent_axis,
+        travel_angle_deg=travel_angle_deg,
+    )
+    return guides

@@ -35,10 +35,6 @@ class RobotBackend(ABC):
         """Actual joint angles in radians, base order; ``None`` if unsupported."""
         return None
 
-    def move_joint_positions(self, radians: Sequence[float]) -> None:
-        """Optional motion API; default raises to signal unsupported stub."""
-        raise NotImplementedError(f"{type(self).__name__} 未实现关节运动接口")
-
     def move_tcp_pose_mm_deg(
         self,
         pose_mm_deg: Sequence[float],

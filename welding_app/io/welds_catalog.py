@@ -15,6 +15,9 @@ class WeldSeamDef:
     label: str
     points: np.ndarray  # N×3，与 JSON unit 一致（本项目 PCD 为 mm，保持 mm）
     unit: str = "mm"
+    face_normal_a: np.ndarray | None = None
+    face_normal_b: np.ndarray | None = None
+    bisector_normal_45deg: np.ndarray | None = None
 
 
 def welds_json_path_for_workpiece(workpiece_path: Path) -> Path:
@@ -61,8 +64,30 @@ def load_welds_for_workpiece(workpiece_path: Path) -> list[WeldSeamDef] | None:
         label = weld_id
         if status:
             label = f"{weld_id} ({status})"
-        seams.append(WeldSeamDef(weld_id=weld_id, label=label, points=pts, unit=unit))
+        seams.append(
+            WeldSeamDef(
+                weld_id=weld_id,
+                label=label,
+                points=pts,
+                unit=unit,
+                face_normal_a=_parse_vector3(item.get("face_normal_a")),
+                face_normal_b=_parse_vector3(item.get("face_normal_b")),
+                bisector_normal_45deg=_parse_vector3(item.get("bisector_normal_45deg")),
+            )
+        )
     return seams or None
+
+
+def _parse_vector3(value: object) -> np.ndarray | None:
+    if not isinstance(value, list) or len(value) != 3:
+        return None
+    try:
+        arr = np.asarray(value, dtype=np.float64).reshape(3)
+    except (TypeError, ValueError):
+        return None
+    if not np.isfinite(arr).all() or float(np.linalg.norm(arr)) <= 1e-12:
+        return None
+    return arr
 
 
 def polyline_length(points: np.ndarray) -> float:

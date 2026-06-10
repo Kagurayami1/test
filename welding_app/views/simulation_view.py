@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from welding_app.backend.simulation.workpiece_pose_runtime import resolve_model_xml_with_workpiece_pose
+from welding_app.backend.simulation.weld_pose import WeldPoseGuide
 from welding_app.config import ASSET_ROOT
 from welding_app.io.workpiece_pose_result import LoadedWorkpiecePoseResult
 
@@ -308,7 +309,11 @@ class SimulationView(QWidget):
         except Exception as exc:
             self.logMessage.emit(f"轨迹仿真启动失败：{exc}", "ERROR")
 
-    def run_weld_line_preview(self, line_m: np.ndarray) -> bool:
+    def run_weld_line_preview(
+        self,
+        line_m: np.ndarray,
+        pose_guide: WeldPoseGuide | None = None,
+    ) -> bool:
         if self.gl_widget is None or self.gl_widget.core is None:
             self.logMessage.emit("尚未加载机器人，无法执行焊缝仿真", "WARN")
             return False
@@ -322,7 +327,7 @@ class SimulationView(QWidget):
             self.realRobotTcpMirrorDisabledForSimTest.emit()
             self.logMessage.emit("焊缝仿真：已自动关闭实机 TCP 同步，避免覆盖仿真轨迹。", "WARN")
         try:
-            ok, message = self.gl_widget.run_weld_line_preview(line_m)
+            ok, message = self.gl_widget.run_weld_line_preview(line_m, pose_guide)
         except Exception as exc:  # noqa: BLE001
             self.logMessage.emit(f"焊缝仿真启动失败：{exc}", "ERROR")
             return False

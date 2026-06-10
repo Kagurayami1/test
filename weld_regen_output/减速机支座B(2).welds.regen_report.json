@@ -1,0 +1,160 @@
+{
+  "stl": "D:\\visiable-weld-robot\\resources\\stl\\减速机支座B(2).STL",
+  "input_welds": "D:\\visiable-weld-robot\\resources\\stl\\减速机支座B(2).welds.json",
+  "output_welds": "D:\\visiable-weld-robot\\weld_regen_output\\减速机支座B(2).welds.json",
+  "distance_tol_mm": 2.0,
+  "stl_alignment_offset_mm": [
+    -108.57510387897491,
+    -115.89760327339172,
+    -16.033853590488434
+  ],
+  "manifold_edge_count": 997,
+  "summary": {
+    "total": 20,
+    "accepted": 20,
+    "needs_review": 0,
+    "fixed_from_invalid": 10
+  },
+  "welds": [
+    {
+      "weld_id": "W0001",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": true
+    },
+    {
+      "weld_id": "W0002",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": true
+    },
+    {
+      "weld_id": "W0003",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": true
+    },
+    {
+      "weld_id": "W0004",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": true
+    },
+    {
+      "weld_id": "W0005",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": true
+    },
+    {
+      "weld_id": "W0006",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": false
+    },
+    {
+      "weld_id": "W0007",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": false
+    },
+    {
+      "weld_id": "W0008",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": true
+    },
+    {
+      "weld_id": "W0009",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": false
+    },
+    {
+      "weld_id": "W0010",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": false
+    },
+    {
+      "weld_id": "W0011",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": true
+    },
+    {
+      "weld_id": "W0012",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": true
+    },
+    {
+      "weld_id": "W0013",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": true
+    },
+    {
+      "weld_id": "W0014",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": false
+    },
+    {
+      "weld_id": "W0015",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": false
+    },
+    {
+      "weld_id": "W0016",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": false
+    },
+    {
+      "weld_id": "W0017",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": false
+    },
+    {
+      "weld_id": "W0018",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": false
+    },
+    {
+      "weld_id": "W0019",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": false
+    },
+    {
+      "weld_id": "W0020",
+      "status": "accepted",
+      "match_count": 1,
+      "reason": "ok",
+      "had_invalid_bisector": true
+    }
+  ]
+}

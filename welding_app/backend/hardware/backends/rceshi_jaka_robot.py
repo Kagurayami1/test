@@ -290,17 +290,6 @@ class RceshiJakaRobotBackend(RobotBackend):
             return None
         return _jkrc_rad_or_deg_to_rad(chosen)
 
-    def move_joint_positions(self, radians: Sequence[float]) -> None:
-        """``joint_move(joint_move_radians, 0, False, speed)``，与 robot_module 一致。"""
-        if self._robot is None:
-            raise NotConnectedError("rceshi_jaka 未连接")
-        joint_list = [float(x) for x in radians]
-        if len(joint_list) != 6:
-            raise HardwareError(f"需要 6 个关节角（弧度），收到 {len(joint_list)} 个")
-        ret = self._robot.joint_move(joint_list, 0, False, self._joint_speed_rad_s)
-        if not isinstance(ret, (list, tuple)) or len(ret) == 0 or ret[0] != 0:
-            raise HardwareError(f"关节运动失败: {ret}")
-
     def move_tcp_pose_mm_deg(
         self,
         pose_mm_deg: Sequence[float],

@@ -23,6 +23,7 @@ def qapp():
 
 
 def test_reload_model_preserve_pose_keeps_joint_angles(qapp, tmp_path: Path) -> None:
+    _ = qapp
     parent = QWidget()
     widget = MuJoCoGLWidget(parent)
     model_key = "jaka_A5_rvbust"

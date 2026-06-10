@@ -24,7 +24,7 @@ class FakePointMap:
     def IsValid(self):
         return True
 
-    def Save(self, filename, unit, is_binary):
+    def Save(self, filename, unit, _is_binary):
         Path(filename).write_text(
             "\n".join(
                 (
@@ -54,7 +54,7 @@ class FakeDepthMap:
     def IsValid(self):
         return True
 
-    def SaveDepthMap(self, filename, normalize):
+    def SaveDepthMap(self, filename, _normalize):
         Path(filename).write_text("depth", encoding="utf-8")
         return True
 
@@ -217,7 +217,7 @@ class FakeRvcSdk:
         self.shutdown = True
         self.inited = False
 
-    def SystemListDevices(self, device_type):
+    def SystemListDevices(self, _device_type):
         return len(self.devices), self.devices
 
     def GetLastError(self):

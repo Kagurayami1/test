@@ -25,7 +25,7 @@ class _FakePlanner:
         self.goal_tolerance = goal_tolerance
         self.interp_resolution = interp_resolution
 
-    def plan(self, start: np.ndarray, goal: np.ndarray):
+    def plan(self, start: np.ndarray, goal: np.ndarray, **kwargs):
         assert self.collision_fn(np.array([0.5, 0.0]))
         bypass = np.array([0.5, 0.8], dtype=np.float64)
         return type(

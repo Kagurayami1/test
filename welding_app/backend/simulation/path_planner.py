@@ -73,10 +73,16 @@ class RRTConnect:
     # 公开接口
     # ------------------------------------------------------------------
 
-    def plan(self, start: np.ndarray, goal: np.ndarray) -> PlanningResult:
+    def plan(
+        self,
+        start: np.ndarray,
+        goal: np.ndarray,
+        *,
+        allow_start_collision: bool = False,
+    ) -> PlanningResult:
         t0 = time.perf_counter()
 
-        if self.collision_fn(start):
+        if not allow_start_collision and self.collision_fn(start):
             return PlanningResult(False, message="起始配置存在碰撞")
         if self.collision_fn(goal):
             return PlanningResult(False, message="目标配置存在碰撞")
