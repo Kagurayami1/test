@@ -167,6 +167,67 @@ def test_inject_workpiece_pose_respects_collision_setting(tmp_path: Path) -> Non
     assert 'conaffinity="0"' in text
 
 
+def test_inject_workpiece_pose_uses_collision_proxy_when_available(tmp_path: Path) -> None:
+    model_xml = tmp_path / "robot.xml"
+    model_xml.write_text(
+        '<mujoco model="robot"><asset></asset><worldbody></worldbody></mujoco>',
+        encoding="utf-8",
+    )
+    stl_path = tmp_path / "part.stl"
+    stl_path.write_text("solid part\nendsolid part\n", encoding="utf-8")
+    (tmp_path / "part.collision.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "units": "mm",
+                "parts": [
+                    {
+                        "name": "base_plate",
+                        "type": "box",
+                        "pos": [10.0, 20.0, 30.0],
+                        "quat": [1.0, 0.0, 0.0, 0.0],
+                        "size": [100.0, 40.0, 6.0],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = LoadedWorkpiecePoseResult(
+        workpiece_id="WPS-001",
+        workpiece_name="part",
+        stl_path=stl_path,
+        frame="robot_base",
+        transform_4x4=np.eye(4),
+        pos_mm=[0.0, 0.0, 0.0],
+        quat_wxyz=[1.0, 0.0, 0.0, 0.0],
+        registration=WorkpieceRegistrationMetrics(
+            coarse_method="manual",
+            fine_method="none",
+            fitness=0.0,
+            rmse_mm=0.0,
+            source_point_count=1,
+            sampled_stl_point_count=1,
+            duration_ms=0,
+        ),
+        collision_enabled=True,
+    )
+
+    from welding_app.backend.simulation.workpiece_pose_runtime import inject_workpiece_pose
+
+    output_path = tmp_path / "out.xml"
+    inject_workpiece_pose(model_xml, output_path, result)
+    text = output_path.read_text(encoding="utf-8")
+
+    assert 'name="registered_workpiece_geom"' in text
+    assert 'name="registered_workpiece_collision_base_plate"' in text
+    assert 'type="box"' in text
+    assert 'pos="0.01 0.02 0.03"' in text
+    assert 'size="0.05 0.02 0.003"' in text
+    assert 'name="registered_workpiece_geom" type="mesh" mesh="registered_workpiece_mesh" rgba="0.15 0.7 1.0 1" group="2" contype="0" conaffinity="0"' in text
+    assert 'name="registered_workpiece_collision_base_plate" type="box" pos="0.01 0.02 0.03" quat="1 0 0 0" size="0.05 0.02 0.003" rgba="1 0.65 0 0.12" group="3" contype="1" conaffinity="1"' in text
+
+
 def test_mesh_path_for_mujoco_caches_non_ascii_paths(tmp_path: Path) -> None:
     stl_path = tmp_path / "工件.stl"
     stl_path.write_bytes(b"\x00" * 84)  # minimal binary STL header size

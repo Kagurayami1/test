@@ -26,6 +26,9 @@ from welding_app.backend.simulation.workpiece_weld_overlay import (
     weld_lines_by_id_for_pose_result,
     weld_pose_guide_catalog_for_pose_result,
 )
+from welding_app.backend.simulation.weld_preview_pose_source import (
+    iter_weld_preview_pose_attempts,
+)
 from welding_app.config import (
     APP_LOGO_PATH,
     APP_NAME,
@@ -178,6 +181,8 @@ class WeldingMainWindow(QMainWindow):
         )
 
         self.execution_panel.loadRobotRequested.connect(self.sim_view.load_model)
+        self.execution_panel.startTaskRequested.connect(self._start_real_task_execution)
+        self.execution_panel.emergencyStopRequested.connect(self.hardware_controller.emergency_stop_robot)
         self.execution_panel.resetRequested.connect(self.sim_view.reset_simulation)
         self.execution_panel.pauseRequested.connect(self.sim_view.set_paused)
         self.execution_panel.simulateRequested.connect(self._run_simulation_preview)
@@ -549,6 +554,18 @@ class WeldingMainWindow(QMainWindow):
         self.hardware_controller.shutdown()
         super().closeEvent(event)
 
+    def _start_real_task_execution(self) -> None:
+        joint_path = self.sim_view.current_planned_joint_path()
+        if not joint_path:
+            self.log_panel.append_log(
+                "开始任务已取消：没有可执行的仿真路径，请先选中焊缝并点击“仿真运行”。",
+                "WARN",
+            )
+            self.execution_panel.set_status("等待仿真路径")
+            return
+        if self.hardware_controller.execute_joint_path_on_robot(joint_path):
+            self.execution_panel.set_status("真实机器人执行中")
+
     def _run_simulation_preview(self) -> None:
         seam_ids = self.task_panel.checked_seam_ids()
         if not seam_ids:
@@ -561,27 +578,56 @@ class WeldingMainWindow(QMainWindow):
             self.log_panel.append_log(f"选中焊缝 {seam_id} 尚未加载到仿真坐标，无法运行。", "WARN")
             self.simulation_panel.set_scene_status("焊缝未加载")
             return
-        pose_guide = self._registered_weld_pose_guides_by_id.get(seam_id)
-        pose_skip_reason = self._registered_weld_pose_skip_reasons_by_id.get(seam_id)
-        if pose_skip_reason:
+        if len(seam_ids) > 1:
+            self.log_panel.append_log(f"已选择 {len(seam_ids)} 条焊缝，最小版先运行第一条：{seam_id}", "INFO")
+
+        attempts = list(
+            iter_weld_preview_pose_attempts(
+                line_m=line,
+                sidecar_pose_guide=self._registered_weld_pose_guides_by_id.get(seam_id),
+                point_cloud_m=self.sim_view.current_camera_point_cloud_points_m(),
+                tangent_axis=WELD_TORCH_TANGENT_AXIS,
+                travel_angle_deg=WELD_TRAVEL_ANGLE_DEG,
+            )
+        )
+        if not attempts:
+            pose_skip_reason = self._registered_weld_pose_skip_reasons_by_id.get(seam_id)
+            reason = pose_skip_reason or "缺少可用焊接姿态。"
             self.log_panel.append_log(
-                f"焊缝 {seam_id} 焊接姿态无效，已停止仿真：{pose_skip_reason}",
+                f"焊缝 {seam_id} 焊接姿态无效，已停止仿真：{reason}",
                 "WARN",
             )
             self.simulation_panel.set_scene_status("焊接姿态无效")
             return
-        if pose_guide is None:
+
+        failure_messages: list[str] = []
+        for attempt in attempts:
+            if attempt.warning:
+                self.log_panel.append_log(f"焊缝 {seam_id} {attempt.warning}", "WARN")
+            if attempt.pose_guide is None:
+                failure_messages.append(f"{attempt.source}: {attempt.error}")
+                continue
+            if attempt.source == "point-cloud-roi":
+                self.log_panel.append_log(
+                    f"焊缝 {seam_id} 使用当前点云 ROI 拟合两面并生成焊接姿态。",
+                    "INFO",
+                )
+            elif failure_messages:
+                self.log_panel.append_log(
+                    f"焊缝 {seam_id} 点云姿态规划失败，正在回退到焊缝文件姿态。",
+                    "WARN",
+                )
+            if self.sim_view.run_weld_line_preview(line, attempt.pose_guide):
+                break
+            failure_messages.append(f"{attempt.source}: 规划失败")
+        else:
             self.log_panel.append_log(
-                f"焊缝 {seam_id} 缺少可用焊接姿态（两面法向/角平分数据不足），已停止仿真。",
+                f"焊缝 {seam_id} 所有姿态候选均规划失败：{'; '.join(failure_messages)}",
                 "WARN",
             )
-            self.simulation_panel.set_scene_status("焊接姿态缺失")
-            return
-        if len(seam_ids) > 1:
-            self.log_panel.append_log(f"已选择 {len(seam_ids)} 条焊缝，最小版先运行第一条：{seam_id}", "INFO")
-        if not self.sim_view.run_weld_line_preview(line, pose_guide):
             self.simulation_panel.set_scene_status("焊缝仿真失败")
             return
+
         self.simulation_panel.show_simulation()
         self.simulation_panel.set_scene_status("焊缝轨迹仿真")
         self.status_monitor.set_program("焊缝轨迹仿真")

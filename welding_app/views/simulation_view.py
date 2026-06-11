@@ -182,6 +182,21 @@ class SimulationView(QWidget):
         arr = np.asarray(core.data.qpos[off : off + n], dtype=np.float64)
         return tuple(float(x) for x in arr)
 
+    def current_planned_joint_path(self) -> tuple[tuple[float, ...], ...]:
+        if self.gl_widget is None or self.gl_widget.core is None:
+            return ()
+        scenario = getattr(self.gl_widget.core, "path_scenario", None)
+        raw_path = getattr(scenario, "path", None)
+        if not raw_path:
+            return ()
+        result: list[tuple[float, ...]] = []
+        for point in raw_path:
+            arr = np.asarray(point, dtype=np.float64).ravel()
+            if arr.size == 0 or not np.isfinite(arr).all():
+                return ()
+            result.append(tuple(float(x) for x in arr))
+        return tuple(result)
+
     def apply_real_robot_tcp_pose_mm_rad(
         self,
         x_mm: float,
@@ -240,6 +255,17 @@ class SimulationView(QWidget):
             return
         self.gl_widget.clear_camera_point_cloud_overlay()
         self.logMessage.emit("已清除仿真中的相机点云叠加", "INFO")
+
+    def current_camera_point_cloud_points_m(self) -> np.ndarray | None:
+        if self.gl_widget is None:
+            return None
+        points = getattr(self.gl_widget, "camera_point_cloud_points", None)
+        if points is None:
+            return None
+        arr = np.asarray(points, dtype=np.float64)
+        if arr.ndim != 2 or arr.shape[1] != 3 or len(arr) == 0:
+            return None
+        return arr.copy()
 
     def set_weld_line_overlay(
         self,

@@ -14,6 +14,11 @@ from welding_app.backend.vision.overlay_config import (
     load_point_cloud_overlay_config,
     sim_display_homogeneous_matrix,
 )
+from welding_app.backend.simulation.workpiece_collision_proxy import (
+    WorkpieceCollisionPart,
+    default_proxy_path_for_stl,
+    load_workpiece_collision_proxy,
+)
 from welding_app.config import DEFAULT_HANDEYE_MATRIX_PATH, POINT_CLOUD_OVERLAY_CONFIG_PATH, RUNTIME_ROOT
 from welding_app.io.workpiece_pose_result import (
     LoadedWorkpiecePoseResult,
@@ -76,15 +81,22 @@ def inject_workpiece_pose(
     body.set("pos", _format_float_triplet(list(pos_m)))
     body.set("quat", _format_float_triplet(quat_wxyz, expected=4))
 
+    proxy = _load_collision_proxy_if_available(pose_result.stl_path)
+
     geom = ET.SubElement(body, "geom")
     geom.set("name", "registered_workpiece_geom")
     geom.set("type", "mesh")
     geom.set("mesh", "registered_workpiece_mesh")
     geom.set("rgba", "0.15 0.7 1.0 1")
     geom.set("group", "2")
-    collision_value = "1" if pose_result.collision_enabled else "0"
+    visual_mesh_has_collision = pose_result.collision_enabled and proxy is None
+    collision_value = "1" if visual_mesh_has_collision else "0"
     geom.set("contype", collision_value)
     geom.set("conaffinity", collision_value)
+
+    if pose_result.collision_enabled and proxy is not None:
+        for part in proxy.parts:
+            _append_proxy_geom(body, part)
 
     text = ET.tostring(root, encoding="unicode")
     if not text.strip().startswith("<?xml"):
@@ -248,6 +260,37 @@ def _write_mujoco_safe_stl(source: Path, target: Path) -> None:
     except Exception:
         pass
     shutil.copy2(source, target)
+
+
+def _load_collision_proxy_if_available(stl_path: Path):
+    proxy_path = default_proxy_path_for_stl(stl_path)
+    if not proxy_path.is_file():
+        return None
+    return load_workpiece_collision_proxy(proxy_path)
+
+
+def _append_proxy_geom(body: ET.Element, part: WorkpieceCollisionPart) -> None:
+    geom = ET.SubElement(body, "geom")
+    geom.set("name", f"registered_workpiece_collision_{_safe_xml_name(part.name)}")
+    geom.set("type", part.geom_type)
+    geom.set("pos", _format_float_triplet(list(part.pos_m)))
+    geom.set("quat", _format_float_triplet(list(part.quat_wxyz), expected=4))
+    geom.set("size", _format_float_triplet(list(part.size_m)))
+    geom.set("rgba", "1 0.65 0 0.12")
+    geom.set("group", "3")
+    geom.set("contype", "1")
+    geom.set("conaffinity", "1")
+
+
+def _safe_xml_name(value: str) -> str:
+    cleaned = []
+    for char in value:
+        if char.isalnum() or char == "_":
+            cleaned.append(char)
+        else:
+            cleaned.append("_")
+    name = "".join(cleaned).strip("_")
+    return name or "part"
 
 
 def _make_compiler_meshdir_absolute(root: ET.Element, model_dir: Path) -> None:

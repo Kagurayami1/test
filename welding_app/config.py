@@ -125,6 +125,17 @@ DEFAULT_DEVICE_MANAGEMENT_CAMERA_BACKEND = os.environ.get(
 DEFAULT_HARDWARE_ROBOT_IP = os.environ.get("QIYU_ROBOT_IP", "192.168.1.10")
 DEFAULT_HARDWARE_CAMERA_DEVICE_INDEX = int(os.environ.get("QIYU_CAMERA_DEVICE_INDEX", "0"))
 
+# JAKA 示教器“安全设置/关节限位”页读取的实机命令限位，单位：deg。
+# 下发真实关节路径前会按这些范围选择 +/-360 等效角并做越界保护。
+REAL_ROBOT_JOINT_COMMAND_LIMITS_DEG = (
+    (-360.0, 360.0),
+    (-85.0, 265.0),
+    (-175.0, 175.0),
+    (-85.0, 265.0),
+    (-360.0, 360.0),
+    (-190.0, 10.0),
+)
+
 
 def ensure_runtime_dirs() -> None:
     PATCHED_MODEL_DIR.mkdir(parents=True, exist_ok=True)

@@ -25,6 +25,8 @@ class ExecutionControlPanel(QWidget):
     BUTTON_ICON_SIZE = QSize(16, 16)
 
     loadRobotRequested = Signal(str)
+    startTaskRequested = Signal()
+    emergencyStopRequested = Signal()
     resetRequested = Signal()
     pauseRequested = Signal(bool)
     simulateRequested = Signal()
@@ -288,9 +290,10 @@ class ExecutionControlPanel(QWidget):
         self.set_status("任务继续执行")
 
     def _start_task(self) -> None:
-        self.set_status("任务已开始")
+        self.startTaskRequested.emit()
 
     def _stop(self) -> None:
+        self.emergencyStopRequested.emit()
         self.pauseRequested.emit(True)
         self.set_status("任务已停止")
 

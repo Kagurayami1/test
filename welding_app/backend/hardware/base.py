@@ -35,6 +35,18 @@ class RobotBackend(ABC):
         """Actual joint angles in radians, base order; ``None`` if unsupported."""
         return None
 
+    def joint_command_limits_radians(self) -> Sequence[tuple[float, float]] | None:
+        """Optional real-controller joint command limits in radians."""
+        return None
+
+    def move_joint_positions(self, radians: Sequence[float]) -> None:
+        """Optional joint motion API; pose is absolute joint angles in radians."""
+        raise NotImplementedError(f"{type(self).__name__} 未实现关节运动接口")
+
+    def emergency_stop(self) -> None:
+        """Immediately abort current robot motion if the backend supports it."""
+        raise NotImplementedError(f"{type(self).__name__} 未实现运动中断接口")
+
     def move_tcp_pose_mm_deg(
         self,
         pose_mm_deg: Sequence[float],

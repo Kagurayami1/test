@@ -42,6 +42,7 @@ from .interactive_arm_demo import (
 )
 from .collision_manager import CollisionManager
 from .path_planner import RRTConnect, PlanningResult
+from .real_robot_joint_limits import merge_sim_and_real_joint_limits
 from .scene_floor_runtime import resolve_model_xml_with_scene_floor
 from .tool_tcp_xml import resolve_model_xml_with_tool_tcp
 from .demo_controller import DemoController
@@ -51,20 +52,36 @@ from .tcp_sync.site_ik import (
     solve_site_pose_ik,
     solve_site_position_ik,
 )
-from .weld_collision_filter import contact_involves_moving_body, normalize_contact_pair
-from .weld_joint_planner import plan_joint_connection
+from .weld_collision_filter import (
+    contact_involves_moving_body,
+    format_contact_pair,
+    is_robot_fixture_contact,
+    is_scene_floor_contact,
+    normalize_contact_pair,
+)
+from .weld_collision_policy import WeldContactInfo, classify_weld_contact
+from .weld_joint_planner import (
+    choose_joint_solution_by_continuity,
+    connect_joint_waypoints,
+    plan_joint_connection,
+    unwrap_joint_solution_near_reference,
+)
 from .weld_motion_plan import (
     WeldMotionSegment,
     apply_weld_endpoint_poses_to_plan,
     build_weld_motion_waypoints,
+    segment_allows_position_fallback,
     segment_tangent_at,
+    segment_verification_index,
 )
 from .weld_path_runtime import WeldPathRuntimeConfig
 from .weld_pose import (
     WeldPoseGuide,
     iter_adaptive_weld_rotmat_candidates,
+    iter_standoff_target_positions,
     nominal_fillet_weld_rotmat,
     rotmat_signature,
+    weld_standoff_direction,
     weld_pose_guide_is_usable,
     weld_pose_guide_unusable_reason,
     weld_tcp_target_position_m,
@@ -1251,6 +1268,14 @@ class MuJoCoGLWidget(QOpenGLWidget):
             contact = data.contact[index]
             body1 = int(model.geom_bodyid[int(contact.geom1)])
             body2 = int(model.geom_bodyid[int(contact.geom2)])
+            if self._is_ignored_fixture_contact(
+                model,
+                int(contact.geom1),
+                int(contact.geom2),
+                body1,
+                body2,
+            ):
+                continue
             if not contact_involves_moving_body(
                 body1,
                 body2,
@@ -1265,7 +1290,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self,
         path: list[np.ndarray],
         *,
-        samples_per_segment: int = 5,
+        samples_per_segment: int = 12,
     ) -> tuple[bool, int]:
         if self.core is None or len(path) < 1:
             return False, 0
@@ -1340,18 +1365,164 @@ class MuJoCoGLWidget(QOpenGLWidget):
         model = self.core.model
         for index in range(int(data.ncon)):
             contact = data.contact[index]
-            body1 = int(model.geom_bodyid[int(contact.geom1)])
-            body2 = int(model.geom_bodyid[int(contact.geom2)])
+            geom1 = int(contact.geom1)
+            geom2 = int(contact.geom2)
+            body1 = int(model.geom_bodyid[geom1])
+            body2 = int(model.geom_bodyid[geom2])
             pair = normalize_contact_pair(body1, body2)
             if pair in ignored:
+                continue
+            if self._is_ignored_fixture_contact(model, geom1, geom2, body1, body2):
                 continue
             if contact_involves_moving_body(
                 body1,
                 body2,
                 moving_body_ids=moving_body_ids,
             ):
-                return True
+                info = self._weld_contact_info(
+                    model,
+                    geom1,
+                    geom2,
+                    body1,
+                    body2,
+                    float(contact.dist),
+                )
+                if classify_weld_contact(info).blocks_motion:
+                    return True
         return False
+
+    def _relevant_collision_descriptions(
+        self,
+        data: mujoco.MjData,
+        moving_body_ids: set[int],
+        ignored_pairs: set[tuple[int, int]] | None = None,
+        *,
+        limit: int = 4,
+    ) -> list[str]:
+        if self.core is None or not moving_body_ids:
+            return []
+        ignored = ignored_pairs or set()
+        model = self.core.model
+        descriptions: list[str] = []
+        for index in range(int(data.ncon)):
+            contact = data.contact[index]
+            geom1 = int(contact.geom1)
+            geom2 = int(contact.geom2)
+            body1 = int(model.geom_bodyid[geom1])
+            body2 = int(model.geom_bodyid[geom2])
+            pair = normalize_contact_pair(body1, body2)
+            if pair in ignored:
+                continue
+            if self._is_ignored_fixture_contact(model, geom1, geom2, body1, body2):
+                continue
+            if not contact_involves_moving_body(
+                body1,
+                body2,
+                moving_body_ids=moving_body_ids,
+            ):
+                continue
+            info = self._weld_contact_info(
+                model,
+                geom1,
+                geom2,
+                body1,
+                body2,
+                float(contact.dist),
+            )
+            decision = classify_weld_contact(info)
+            if not decision.blocks_motion:
+                continue
+            descriptions.append(
+                format_contact_pair(
+                    body1_name=info.body1_name,
+                    geom1_name=info.geom1_name,
+                    body2_name=info.body2_name,
+                    geom2_name=info.geom2_name,
+                    distance=float(contact.dist),
+                )
+                + f" [{decision.category}]"
+            )
+            if len(descriptions) >= max(int(limit), 1):
+                break
+        return descriptions
+
+    def _weld_contact_info(
+        self,
+        model: mujoco.MjModel,
+        geom1: int,
+        geom2: int,
+        body1: int,
+        body2: int,
+        distance_m: float,
+    ) -> WeldContactInfo:
+        body1_name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, body1) or (
+            "world" if int(body1) == 0 else f"body{body1}"
+        )
+        body2_name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, body2) or (
+            "world" if int(body2) == 0 else f"body{body2}"
+        )
+        geom1_name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, geom1) or f"geom{geom1}"
+        geom2_name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, geom2) or f"geom{geom2}"
+        return WeldContactInfo(
+            body1_name=body1_name,
+            geom1_name=geom1_name,
+            body2_name=body2_name,
+            geom2_name=geom2_name,
+            distance_m=float(distance_m),
+        )
+
+    def _is_ignored_fixture_contact(
+        self,
+        model: mujoco.MjModel,
+        geom1: int,
+        geom2: int,
+        body1: int,
+        body2: int,
+    ) -> bool:
+        body1_name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, body1) or (
+            "world" if int(body1) == 0 else f"body{body1}"
+        )
+        body2_name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, body2) or (
+            "world" if int(body2) == 0 else f"body{body2}"
+        )
+        geom1_name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, geom1) or f"geom{geom1}"
+        geom2_name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, geom2) or f"geom{geom2}"
+        if is_scene_floor_contact(
+            body1_name=body1_name,
+            geom1_name=geom1_name,
+            body2_name=body2_name,
+            geom2_name=geom2_name,
+        ):
+            return True
+        return is_robot_fixture_contact(
+            body1_name=body1_name,
+            body2_name=body2_name,
+        )
+
+    def _joint_state_collision_summary(self, q: np.ndarray) -> str:
+        if self.core is None:
+            return ""
+        core = self.core
+        moving_body_ids = self._moving_body_ids()
+        data = mujoco.MjData(core.model)
+        data.qpos[:] = core.data.qpos
+        data.qvel[:] = 0.0
+        mujoco.mj_forward(core.model, data)
+        ignored_pairs = self._relevant_contact_pairs(data, moving_body_ids)
+
+        data.qpos[:] = core.data.qpos
+        data.qvel[:] = 0.0
+        data.qpos[core.qpos_offset : core.qpos_offset + core.num_joints] = np.asarray(
+            q,
+            dtype=np.float64,
+        )
+        mujoco.mj_forward(core.model, data)
+        descriptions = self._relevant_collision_descriptions(
+            data,
+            moving_body_ids,
+            ignored_pairs,
+        )
+        return "; ".join(descriptions)
 
     def _relevant_contact_pairs(
         self,
@@ -1387,7 +1558,11 @@ class MuJoCoGLWidget(QOpenGLWidget):
         ignored_pairs = self._relevant_contact_pairs(data, moving_body_ids)
         return self._data_has_relevant_collision(data, moving_body_ids, ignored_pairs)
 
-    def _make_joint_collision_fn(self) -> Callable[[np.ndarray], bool]:
+    def _make_joint_collision_fn(
+        self,
+        *,
+        strict: bool = False,
+    ) -> Callable[[np.ndarray], bool]:
         if self.core is None:
             return lambda _q: False
         core = self.core
@@ -1397,7 +1572,9 @@ class MuJoCoGLWidget(QOpenGLWidget):
         data.qpos[:] = base_qpos
         data.qvel[:] = 0.0
         mujoco.mj_forward(core.model, data)
-        ignored_pairs = self._relevant_contact_pairs(data, moving_body_ids)
+        ignored_pairs: set[tuple[int, int]] = set()
+        if not strict:
+            ignored_pairs = self._relevant_contact_pairs(data, moving_body_ids)
 
         def collision(q: np.ndarray) -> bool:
             data.qpos[:] = base_qpos
@@ -1408,6 +1585,18 @@ class MuJoCoGLWidget(QOpenGLWidget):
 
         return collision
 
+    def _weld_pose_state_is_acceptable(
+        self,
+        data: mujoco.MjData,
+        q: np.ndarray,
+        *,
+        collision_fn: Callable[[np.ndarray], bool] | None,
+        moving_body_ids: set[int],
+    ) -> bool:
+        if collision_fn is not None and collision_fn(q):
+            return False
+        return not self._data_has_blocking_environment_collision(data, moving_body_ids)
+
     def _solve_weld_motion_segment(
         self,
         data: mujoco.MjData,
@@ -1417,16 +1606,28 @@ class MuJoCoGLWidget(QOpenGLWidget):
         target_rotmat: np.ndarray,
         pose_guide: WeldPoseGuide | None = None,
         tcp_clearance_m: float = 0.0,
+        tcp_clearance_extra_offsets_m: tuple[float, ...] = (0.0,),
+        approach_retreat_extra_offsets_m: tuple[float, ...] = (0.0,),
+        tangent_tilt_degrees: tuple[float, ...] = (),
+        tool_roll_degrees: tuple[float, ...] = (),
+        joint_limits: np.ndarray | None = None,
+        collision_fn: Callable[[np.ndarray], bool] | None = None,
         solved_rotmats_out: list[np.ndarray] | None = None,
     ) -> tuple[bool, list[np.ndarray], int, int, int, int, str]:
         if self.core is None:
             return False, [], 0, 0, 0, 0, "仿真未初始化"
         core = self.core
+        ik_joint_limits = (
+            np.asarray(joint_limits, dtype=np.float64)
+            if joint_limits is not None
+            else core.joint_limits
+        )
         path: list[np.ndarray] = []
         pose_success = 0
         position_fallback = 0
         weld_guided_pose_points = 0
         weld_adaptive_pose_points = 0
+        previous_rotmat: np.ndarray | None = None
         for index, target in enumerate(segment.points_m):
             target_pos = np.asarray(target, dtype=np.float64)
             point_rotmat = target_rotmat
@@ -1447,11 +1648,16 @@ class MuJoCoGLWidget(QOpenGLWidget):
                         0,
                         f"{segment.name} 第 {index + 1}/{len(segment.points_m)} 个点焊缝切向无效",
                     )
+                preferred_standoff = np.asarray(data.site_xpos[site_id], dtype=np.float64) - target_pos
                 rotmat_candidates = list(
                     iter_adaptive_weld_rotmat_candidates(
                         seam_tangent_m=tangent,
                         pose_guide=pose_guide,
                         reference_rotmat=target_rotmat,
+                        previous_rotmat=previous_rotmat,
+                        preferred_standoff_m=preferred_standoff,
+                        tangent_tilt_degrees=tangent_tilt_degrees,
+                        tool_roll_degrees=tool_roll_degrees,
                     )
                 )
                 if not rotmat_candidates:
@@ -1473,27 +1679,47 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 rotmat_candidates = [point_rotmat]
             seam_point = np.asarray(target_pos, dtype=np.float64).copy()
             moving_body_ids = self._moving_body_ids()
-            clearance_step_m = 0.002
             if segment.kind == "weld" and tcp_clearance_m > 0.0:
-                clearance_attempts = np.arange(
-                    0.0,
-                    float(tcp_clearance_m) + 4.0 * clearance_step_m + 1e-9,
-                    clearance_step_m,
-                )
+                clearance_attempts = np.asarray(tcp_clearance_extra_offsets_m, dtype=np.float64)
+            elif segment.kind == "move" and segment.fixed_rotmat is not None:
+                clearance_attempts = np.asarray(approach_retreat_extra_offsets_m, dtype=np.float64)
             else:
                 clearance_attempts = np.array([0.0], dtype=np.float64)
             ok = False
             used_pose_ik = False
             solved_q: np.ndarray | None = None
             chosen_rotmat = rotmat_candidates[0]
+            seed_qpos = data.qpos.copy()
+            seed_joints = np.asarray(
+                seed_qpos[core.qpos_offset : core.qpos_offset + core.num_joints],
+                dtype=np.float64,
+            ).copy()
+            preferred_side = (
+                preferred_standoff
+                if pose_guide is not None and segment.kind == "weld" and "preferred_standoff" in locals()
+                else None
+            )
+            feasible_solutions: list[tuple[np.ndarray, np.ndarray, bool, float]] = []
+            last_collision_summary = ""
             for candidate_rotmat in rotmat_candidates:
                 for extra_clearance in clearance_attempts:
+                    data.qpos[:] = seed_qpos
+                    mujoco.mj_forward(core.model, data)
                     if segment.kind == "weld" and tcp_clearance_m > 0.0:
                         target_pos = weld_tcp_target_position_m(
                             seam_point,
                             candidate_rotmat,
                             target_rotmat,
                             float(tcp_clearance_m) + float(extra_clearance),
+                        )
+                    elif segment.kind == "move" and segment.fixed_rotmat is not None:
+                        target_pos = next(
+                            iter_standoff_target_positions(
+                                seam_point,
+                                candidate_rotmat,
+                                target_rotmat,
+                                extra_offsets_m=(float(extra_clearance),),
+                            )
                         )
                     else:
                         target_pos = seam_point
@@ -1510,7 +1736,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
                                 qpos_offset=core.qpos_offset,
                                 qvel_offset=core.qvel_offset,
                                 num_joints=core.num_joints,
-                                joint_limits=core.joint_limits,
+                                joint_limits=ik_joint_limits,
                                 max_iter=70,
                                 pos_tol=4e-4,
                                 rot_tol=8e-3,
@@ -1518,7 +1744,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
                         except Exception:  # noqa: BLE001
                             ok = False
                         used_pose_ik = ok
-                    if not ok:
+                    if not ok and segment_allows_position_fallback(segment):
                         ok = solve_site_position_ik(
                             core.model,
                             data,
@@ -1527,27 +1753,78 @@ class MuJoCoGLWidget(QOpenGLWidget):
                             qpos_offset=core.qpos_offset,
                             qvel_offset=core.qvel_offset,
                             num_joints=core.num_joints,
-                            joint_limits=core.joint_limits,
+                            joint_limits=ik_joint_limits,
                             max_iter=65,
                             pos_tol=4e-4,
                         )
                     if not ok:
                         continue
-                    solved_q = np.asarray(
+                    candidate_q = np.asarray(
                         data.qpos[core.qpos_offset : core.qpos_offset + core.num_joints],
                         dtype=np.float64,
                     ).copy()
-                    if segment.kind != "weld" or not self._data_has_blocking_environment_collision(
-                        data,
-                        moving_body_ids,
-                    ):
-                        chosen_rotmat = candidate_rotmat
-                        break
-                if ok:
-                    chosen_rotmat = candidate_rotmat
-                    break
+                    if segment.kind == "weld":
+                        if not self._weld_pose_state_is_acceptable(
+                            data,
+                            candidate_q,
+                            collision_fn=collision_fn,
+                            moving_body_ids=moving_body_ids,
+                        ):
+                            last_collision_summary = self._joint_state_collision_summary(candidate_q)
+                            if not last_collision_summary:
+                                last_collision_summary = "; ".join(
+                                    self._relevant_collision_descriptions(data, moving_body_ids)
+                                )
+                            ok = False
+                            continue
+                    elif collision_fn is not None and collision_fn(candidate_q):
+                        last_collision_summary = self._joint_state_collision_summary(candidate_q)
+                        ok = False
+                        continue
+                    side_score = 0.0
+                    if preferred_side is not None:
+                        preferred_norm = float(np.linalg.norm(preferred_side))
+                        if preferred_norm > 1e-9:
+                            side_score = float(
+                                np.dot(
+                                    weld_standoff_direction(candidate_rotmat),
+                                    preferred_side / preferred_norm,
+                                )
+                            )
+                    feasible_solutions.append(
+                        (candidate_q.copy(), candidate_rotmat.copy(), used_pose_ik, side_score)
+                    )
+            if feasible_solutions:
+                front_side_solutions = [
+                    item for item in feasible_solutions if item[3] >= -1e-6
+                ]
+                selectable_solutions = front_side_solutions or feasible_solutions
+                selected_q = choose_joint_solution_by_continuity(
+                    seed_joints,
+                    [item[0] for item in selectable_solutions],
+                    joint_limits=ik_joint_limits,
+                )
+                if selected_q is not None:
+                    for candidate_q, candidate_rotmat, candidate_used_pose_ik, _side_score in selectable_solutions:
+                        candidate_unwrapped = unwrap_joint_solution_near_reference(
+                            seed_joints,
+                            candidate_q,
+                            joint_limits=ik_joint_limits,
+                        )
+                        if np.allclose(candidate_unwrapped, selected_q, atol=1e-9):
+                            solved_q = selected_q.copy()
+                            chosen_rotmat = candidate_rotmat
+                            used_pose_ik = candidate_used_pose_ik
+                            ok = True
+                            break
+                    if not ok:
+                        solved_q = selected_q.copy()
+                        chosen_rotmat = selectable_solutions[0][1]
+                        used_pose_ik = selectable_solutions[0][2]
+                        ok = True
             if ok and solved_q is not None:
                 data.qpos[core.qpos_offset : core.qpos_offset + core.num_joints] = solved_q
+                mujoco.mj_forward(core.model, data)
                 point_rotmat = chosen_rotmat
                 if used_pose_ik:
                     pose_success += 1
@@ -1563,7 +1840,20 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 weld_guided_pose_points += 1
                 if solved_rotmats_out is not None:
                     solved_rotmats_out.append(point_rotmat.copy())
+                if segment.kind == "weld":
+                    previous_rotmat = point_rotmat.copy()
             if not ok:
+                if segment.kind != "weld":
+                    failure_message = (
+                        f"{segment.name} 第 {index + 1}/{len(segment.points_m)} 个点 IK 求解失败"
+                    )
+                else:
+                    failure_message = (
+                        f"{segment.name} 第 {index + 1}/{len(segment.points_m)} 个点"
+                        "无法找到满足姿态约束且无碰撞的 TCP 位姿"
+                    )
+                    if last_collision_summary:
+                        failure_message += f"，最近碰撞：{last_collision_summary}"
                 return (
                     False,
                     path,
@@ -1571,14 +1861,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
                     position_fallback,
                     weld_guided_pose_points,
                     weld_adaptive_pose_points,
-                    (
-                        f"{segment.name} 第 {index + 1}/{len(segment.points_m)} 个点 IK 求解失败"
-                        if segment.kind != "weld"
-                        else (
-                            f"{segment.name} 第 {index + 1}/{len(segment.points_m)} 个点"
-                            "无法找到不与工件/地面碰撞的自适应 TCP 位姿"
-                        )
-                    ),
+                    failure_message,
                 )
             path.append(solved_q.copy())
         return (
@@ -1601,10 +1884,13 @@ class MuJoCoGLWidget(QOpenGLWidget):
         site_id = self._get_ee_site_id()
         if site_id < 0:
             return False, "当前模型没有可用于 IK 的 TCP site"
+        if pose_guide is None:
+            return False, "缺少焊接姿态数据，无法生成工艺焊缝路径。请先加载含两面法向的焊缝任务。"
 
         core = self.core
         model = core.model
         runtime_config = WeldPathRuntimeConfig()
+        execution_joint_limits = merge_sim_and_real_joint_limits(core.joint_limits)
         photo_q = np.asarray(
             core.data.qpos[core.qpos_offset : core.qpos_offset + core.num_joints],
             dtype=np.float64,
@@ -1636,6 +1922,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
                     seam_tangent_m=start_tangent,
                     pose_guide=pose_guide,
                     reference_rotmat=template_rotmat,
+                    tangent_tilt_degrees=runtime_config.tangent_tilt_degrees,
+                    tool_roll_degrees=runtime_config.tool_roll_degrees,
                 )
             ):
                 reason = weld_pose_guide_unusable_reason(pose_guide)
@@ -1651,7 +1939,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         path: list[np.ndarray] = [photo_q]
         segment_summaries: list[str] = []
         connection_summaries: list[str] = []
-        collision_fn = self._make_joint_collision_fn()
+        collision_fn = self._make_joint_collision_fn(strict=True)
         approach_q: np.ndarray | None = None
         retreat_q: np.ndarray | None = None
         pose_success_total = 0
@@ -1669,6 +1957,12 @@ class MuJoCoGLWidget(QOpenGLWidget):
                     target_rotmat=template_rotmat,
                     pose_guide=pose_guide,
                     tcp_clearance_m=runtime_config.tcp_clearance_m,
+                    tcp_clearance_extra_offsets_m=runtime_config.tcp_clearance_extra_offsets_m,
+                    approach_retreat_extra_offsets_m=runtime_config.approach_retreat_extra_offsets_m,
+                    tangent_tilt_degrees=runtime_config.tangent_tilt_degrees,
+                    tool_roll_degrees=runtime_config.tool_roll_degrees,
+                    joint_limits=execution_joint_limits,
+                    collision_fn=collision_fn,
                     solved_rotmats_out=weld_rotmats,
                 )
             )
@@ -1691,8 +1985,18 @@ class MuJoCoGLWidget(QOpenGLWidget):
 
         for segment in plan.segments:
             if segment.kind == "weld":
-                if weld_segment is not None:
-                    path.extend(weld_path)
+                if weld_segment is not None and weld_path:
+                    connected = connect_joint_waypoints(
+                        path[-1],
+                        weld_path,
+                        segment_name=segment.name,
+                        collision_fn=collision_fn,
+                        joint_limits=execution_joint_limits,
+                    )
+                    if not connected.success:
+                        return False, f"{segment.name} 避障规划失败：{connected.message}"
+                    path.extend(connected.path[1:])
+                    connection_summaries.extend(connected.summaries)
                 continue
             ok, segment_path, pose_success, fallback_count, guided_count, adaptive_count, error = (
                 self._solve_weld_motion_segment(
@@ -1702,6 +2006,12 @@ class MuJoCoGLWidget(QOpenGLWidget):
                     target_rotmat=template_rotmat,
                     pose_guide=pose_guide,
                     tcp_clearance_m=runtime_config.tcp_clearance_m,
+                    tcp_clearance_extra_offsets_m=runtime_config.tcp_clearance_extra_offsets_m,
+                    approach_retreat_extra_offsets_m=runtime_config.approach_retreat_extra_offsets_m,
+                    tangent_tilt_degrees=runtime_config.tangent_tilt_degrees,
+                    tool_roll_degrees=runtime_config.tool_roll_degrees,
+                    joint_limits=execution_joint_limits,
+                    collision_fn=collision_fn,
                 )
             )
             if not ok:
@@ -1710,30 +2020,22 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 if segment.name == "photo_to_weld_start_approach" and segment_path:
                     approach_q = segment_path[-1]
                 if segment.name == "weld_end_retreat_to_photo" and segment_path:
-                    retreat_q = segment_path[-1]
-                if segment.name == "weld_end_retreat_to_photo":
-                    path.extend(segment_path)
-                    connection_summaries.append(
-                        f"{segment.name}:weld_link/{len(segment_path)}点"
-                    )
-                else:
-                    allow_start_collision = segment.name in {
-                        "photo_to_weld_start_approach",
-                    }
-                    for goal_q in segment_path:
-                        connection = plan_joint_connection(
-                            path[-1],
-                            goal_q,
-                            collision_fn=collision_fn,
-                            joint_limits=core.joint_limits,
-                            allow_start_collision=allow_start_collision,
-                        )
-                        if not connection.success:
-                            return False, f"{segment.name} 避障规划失败：{connection.message}"
-                        path.extend(connection.path[1:])
-                        connection_summaries.append(
-                            f"{segment.name}:{connection.method}/{len(connection.path)}点"
-                        )
+                    retreat_q = segment_path[segment_verification_index(segment)]
+                allow_start_collision = segment.name in {
+                    "photo_to_weld_start_approach",
+                }
+                connected = connect_joint_waypoints(
+                    path[-1],
+                    segment_path,
+                    segment_name=segment.name,
+                    collision_fn=collision_fn,
+                    joint_limits=execution_joint_limits,
+                    allow_start_collision=allow_start_collision,
+                )
+                if not connected.success:
+                    return False, f"{segment.name} 避障规划失败：{connected.message}"
+                path.extend(connected.path[1:])
+                connection_summaries.extend(connected.summaries)
             pose_success_total += pose_success
             position_fallback_total += fallback_count
             weld_guided_pose_total += guided_count
@@ -1745,7 +2047,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
             path[-1],
             photo_q,
             collision_fn=collision_fn,
-            joint_limits=core.joint_limits,
+            joint_limits=execution_joint_limits,
             allow_start_collision=True,
         )
         if not return_connection.success:
@@ -1772,7 +2074,9 @@ class MuJoCoGLWidget(QOpenGLWidget):
         mujoco.mj_forward(model, verify_data)
         end_site = np.asarray(verify_data.site_xpos[site_id], dtype=np.float64).copy()
         start_err_mm = float(np.linalg.norm(start_site - plan.segments[0].points_m[-1]) * 1000.0)
-        end_err_mm = float(np.linalg.norm(end_site - plan.segments[-1].points_m[0]) * 1000.0)
+        end_segment = plan.segments[-1]
+        end_target = end_segment.points_m[segment_verification_index(end_segment)]
+        end_err_mm = float(np.linalg.norm(end_site - end_target) * 1000.0)
         has_collision, checked_collision_samples = self._check_joint_path_collision(path)
         if has_collision:
             return (

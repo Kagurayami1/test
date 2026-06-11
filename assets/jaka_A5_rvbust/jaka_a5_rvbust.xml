@@ -39,40 +39,43 @@
       <geom class="collision" type="box" pos="0 0 0.020" size="0.086 0.079 0.022"/>
 
       <body name="Link_1" pos="-0.0038 0 0.0403">
-        <joint name="Joint_1" type="hinge" axis="0 0 1" range="-3.14159 3.14159"/>
+        <joint name="Joint_1" type="hinge" axis="0 0 1" range="-6.283185307 6.283185307"/>
         <inertial pos="0.00000043 0.00333437 0.07833751" mass="3.54832039" fullinertia="0.01038232 0.01009762 0.00715113 -0.00000005 -0.00000006 0.000003"/>
         <geom class="visual" mesh="link_1_mesh" material="link1_mat"/>
         <geom class="collision" type="capsule" fromto="0 0 0.010 0 0 0.150" size="0.055"/>
 
         <body name="Link_2" pos="0 0.0643 0.07984998" quat="0 0 -0.70710678 -0.70710678">
-          <joint name="Joint_2" type="hinge" axis="0 0 -1" range="-3.14159 3.14159"/>
+          <joint name="Joint_2" type="hinge" axis="0 0 -1" range="-1.483529864 4.625122517"/>
           <inertial pos="-0.21500127 -0.00000001 0.07884194" mass="10.6503298" fullinertia="0.02408085 0.37309323 0.36662652 0.00000009 -0.00000034 0.00000005"/>
           <geom class="visual" mesh="link_2_mesh" material="link2_mat"/>
           <geom class="collision" type="capsule" fromto="-0.490 0 0.079 -0.010 0 0.079" size="0.055"/>
 
           <body name="Link_3" pos="-0.43 0 -0.0003">
-            <joint name="Joint_3" type="hinge" axis="0 0 -1" range="-3.14159 3.14159"/>
+            <joint name="Joint_3" type="hinge" axis="0 0 -1" range="-3.054326191 3.054326191"/>
             <inertial pos="-0.17601574 -0.00001255 -0.05419865" mass="4.74653657" fullinertia="0.0059024 0.10888458 0.10759711 0.00000042 -0.0041852 0.00000009"/>
             <geom class="visual" mesh="link_3_mesh" material="link3_mat"/>
             <geom class="collision" type="capsule" fromto="-0.400 0 -0.055 -0.020 0 -0.055" size="0.050"/>
 
             <body name="Link_4" pos="-0.36850226 -0.00001184 0.0055" quat="0.70710678 0 0 0.70710678">
-              <joint name="Joint_4" type="hinge" axis="0 0 -1" range="-3.14159 3.14159"/>
+              <joint name="Joint_4" type="hinge" axis="0 0 -1" range="-1.483529864 4.625122517"/>
               <inertial pos="-0.00595056 0.00000014 0.04281456" mass="1.29771026" fullinertia="0.00121928 0.00215499 0.00208741 0 0.00002009 0.00000002"/>
               <geom class="visual" mesh="link_4_mesh" material="link4_mat"/>
               <geom class="collision" type="capsule" fromto="-0.060 0 0.043 0.050 0 0.043" size="0.040"/>
 
               <body name="Link_5" pos="-0.068 0 0.0455" quat="0.5 -0.5 -0.5 0.5">
-                <joint name="Joint_5" type="hinge" axis="0 0 1" range="-3.14159 3.14159"/>
+                <joint name="Joint_5" type="hinge" axis="0 0 1" range="-6.283185307 6.283185307"/>
                 <inertial pos="0.00000077 -0.00152993 0.0431668" mass="1.49351339" fullinertia="0.00309294 0.00137356 0.00302416 -0.00000001 -0.00000003 0.00000602"/>
                 <geom class="visual" mesh="link_5_mesh" material="link5_mat"/>
                 <geom class="collision" type="capsule" fromto="0 -0.070 0.043 0 0.065 0.043" size="0.040"/>
 
                 <body name="Link_6" pos="0.00219876 0.06996546 0.0455" quat="0.01110674 -0.01110674 -0.70701955 0.70701955">
-                  <joint name="Joint_6" type="hinge" axis="0 0 -1" range="-3.14159 3.14159"/>
+                  <joint name="Joint_6" type="hinge" axis="0 0 -1" range="-3.316125579 0.174532925"/>
                   <inertial pos="0.00269654 -0.00000952 -0.01672945" mass="0.31294957" fullinertia="0.00015482 0.00015591 0.00024953 0.00000017 -0.00000312 -0.00000019"/>
                   <!-- Rvbust Link_6.stl：对 XY 平面翻转（绕 X 转 180°，Z→-Z）才与实机一致 -->
                   <geom class="visual" mesh="link_6_mesh" material="link6_mat" quat="0 1 0 0"/>
+                  <geom name="tool_camera_collision" class="collision" type="box" pos="-0.080 -0.045 -0.025" size="0.052 0.034 0.028"/>
+                  <geom name="tool_mount_collision" class="collision" type="box" pos="-0.055 -0.012 -0.085" size="0.035 0.007 0.040"/>
+                  <geom name="tool_torch_collision" class="collision" type="capsule" fromto="0 0 -0.045 0 0 -0.185" size="0.007"/>
                   <geom class="collision" type="box" pos="0 0 -0.018" size="0.045 0.045 0.025"/>
                   <site name="attachment_site" pos="0 0 -0.040" size="0.01" rgba="0.1 0.8 1 0"/>
                 </body>
@@ -85,12 +88,12 @@
   </worldbody>
 
   <actuator>
-    <position name="Joint_1_pos" joint="Joint_1"/>
-    <position name="Joint_2_pos" joint="Joint_2"/>
-    <position name="Joint_3_pos" joint="Joint_3"/>
-    <position name="Joint_4_pos" joint="Joint_4"/>
-    <position name="Joint_5_pos" joint="Joint_5"/>
-    <position name="Joint_6_pos" joint="Joint_6"/>
+    <position name="Joint_1_pos" joint="Joint_1" ctrlrange="-6.283185307 6.283185307"/>
+    <position name="Joint_2_pos" joint="Joint_2" ctrlrange="-1.483529864 4.625122517"/>
+    <position name="Joint_3_pos" joint="Joint_3" ctrlrange="-3.054326191 3.054326191"/>
+    <position name="Joint_4_pos" joint="Joint_4" ctrlrange="-1.483529864 4.625122517"/>
+    <position name="Joint_5_pos" joint="Joint_5" ctrlrange="-6.283185307 6.283185307"/>
+    <position name="Joint_6_pos" joint="Joint_6" ctrlrange="-3.316125579 0.174532925"/>
   </actuator>
 
   <keyframe>

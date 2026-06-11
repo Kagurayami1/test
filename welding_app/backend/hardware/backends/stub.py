@@ -31,6 +31,15 @@ class StubRobotBackend(RobotBackend):
             raise NotConnectedError("stub_robot 未连接")
         return Pose6.zeros()
 
+    def move_joint_positions(self, radians: Sequence[float]) -> None:
+        if not self._connected:
+            raise NotConnectedError("stub_robot 未连接")
+        _ = radians
+
+    def emergency_stop(self) -> None:
+        if not self._connected:
+            raise NotConnectedError("stub_robot 未连接")
+
     def power_on(self) -> None:
         if not self._connected:
             raise NotConnectedError("stub_robot 未连接")

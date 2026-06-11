@@ -8,7 +8,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from welding_app.config import SDK_ROOT
+from welding_app.config import REAL_ROBOT_JOINT_COMMAND_LIMITS_DEG, SDK_ROOT
 
 from ..base import RobotBackend
 from ..exceptions import HardwareError, NotConnectedError
@@ -145,6 +145,7 @@ class RceshiJakaRobotBackend(RobotBackend):
         self._joint_speed_rad_s = float(joint_speed_rad_s)
         self._robot: Any = None
         self.last_joint_sdk_trace: str = ""
+        self.last_motion_command_trace: str = ""
 
     def connect(self) -> None:
         bundle = jaka_bundle_dir()
@@ -289,6 +290,84 @@ class RceshiJakaRobotBackend(RobotBackend):
         if chosen is None:
             return None
         return _jkrc_rad_or_deg_to_rad(chosen)
+
+    def joint_command_limits_radians(self) -> Sequence[tuple[float, float]] | None:
+        return tuple(
+            (math.radians(float(lo)), math.radians(float(hi)))
+            for lo, hi in REAL_ROBOT_JOINT_COMMAND_LIMITS_DEG
+        )
+
+    def move_joint_positions(self, radians: Sequence[float]) -> None:
+        """``joint_move(joint_move_radians, 0, False, speed)``，与 robot_module 一致。"""
+        if self._robot is None:
+            raise NotConnectedError("rceshi_jaka 未连接")
+        joint_list = [float(x) for x in radians]
+        if len(joint_list) != 6:
+            raise HardwareError(f"需要 6 个关节角（弧度），收到 {len(joint_list)} 个")
+        before = self.get_joint_positions_radians()
+        ret = self._robot.joint_move(joint_list, 0, False, self._joint_speed_rad_s)
+        self.last_motion_command_trace = self._format_joint_move_trace(
+            target=joint_list,
+            current=before,
+            ret=ret,
+        )
+        if not isinstance(ret, (list, tuple)) or len(ret) == 0 or ret[0] != 0:
+            raise HardwareError(f"关节运动失败: {ret}")
+
+    def _format_joint_move_trace(
+        self,
+        *,
+        target: Sequence[float],
+        current: Sequence[float] | None,
+        ret: object,
+    ) -> str:
+        target_arr = np.asarray(tuple(float(x) for x in target), dtype=np.float64)
+        target_deg = np.degrees(target_arr)
+        if current is None:
+            return (
+                "joint_move: current=<unavailable>, "
+                f"target_deg={np.array2string(target_deg, precision=3)}, "
+                f"speed_rad_s={self._joint_speed_rad_s:.3f}, ret={ret!r}"
+            )
+        current_arr = np.asarray(tuple(float(x) for x in current), dtype=np.float64)
+        n = min(current_arr.size, target_arr.size)
+        max_delta_deg = (
+            float(np.degrees(np.max(np.abs(target_arr[:n] - current_arr[:n]))))
+            if n > 0
+            else 0.0
+        )
+        return (
+            f"joint_move: current_deg={np.array2string(np.degrees(current_arr[:n]), precision=3)}, "
+            f"target_deg={np.array2string(target_deg[:n], precision=3)}, "
+            f"max_delta_deg={max_delta_deg:.3f}, "
+            f"speed_rad_s={self._joint_speed_rad_s:.3f}, ret={ret!r}"
+        )
+
+    def emergency_stop(self) -> None:
+        """Abort the current motion command with the fastest SDK call available."""
+        if self._robot is None:
+            raise NotConnectedError("rceshi_jaka 未连接")
+        attempts = (
+            ("motion_abort", ()),
+            ("jog_stop", (-1,)),
+            ("program_abort", ()),
+        )
+        missing: list[str] = []
+        last_ret: object | None = None
+        for method, args in attempts:
+            fn = getattr(self._robot, method, None)
+            if not callable(fn):
+                missing.append(method)
+                continue
+            ret = fn(*args)
+            last_ret = ret
+            if isinstance(ret, (list, tuple)) and len(ret) > 0 and ret[0] == 0:
+                return
+            raise HardwareError(f"机器人运动中断失败（{method}）: {ret}")
+        raise HardwareError(
+            "当前 jkrc SDK 未提供运动中断接口；尝试过 "
+            f"{', '.join(missing)}，最后返回 {last_ret!r}"
+        )
 
     def move_tcp_pose_mm_deg(
         self,

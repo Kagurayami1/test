@@ -264,6 +264,8 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 | `weld_path_runtime.py` | 焊缝路径仿真的运行参数，例如焊缝采样间距、最大采样点、接近/退离距离、TCP 间隙。 | 集中管理路径规划魔法数字，后续接 UI 参数时从这里向上扩展。 |
 | `weld_motion_plan.py` | 从焊缝折线生成“拍照位姿 → 接近点 → 焊缝采样点 → 退离点”的笛卡尔路点骨架，并提供焊缝切向计算。 | 只负责路点几何，不直接调用 MuJoCo 或 IK。 |
 | `weld_pose.py` | 根据焊缝切向、两面法向/角平分方向和前进角生成焊枪姿态候选，并计算 TCP 与焊缝的间隙偏移。 | 焊接姿态算法集中在这里，避免散落在 UI 或 GL widget。 |
+| `weld_point_cloud_geometry.py` | 从当前仿真坐标点云中截取焊缝附近 ROI，拟合两块局部板面，并生成点云驱动的 `WeldPoseGuide`。 | 用现场点云修正/替代 CAD sidecar 法向，让焊枪姿态更贴近真实工件。 |
+| `weld_preview_pose_source.py` | 为一次“仿真运行”选择焊接姿态来源：优先当前点云 ROI，失败时回退 `.welds.json` 姿态。 | 把姿态来源决策从主窗口中拆出，避免 UI 直接堆算法。 |
 | `weld_joint_planner.py` | 连接两个关节状态：优先直线插值，直线路径碰撞时调用 RRT-Connect。 | 路径连接策略层，屏蔽底层 RRT 参数。 |
 | `path_planner.py` | RRT-Connect 路径规划实现及规划结果结构。 | 纯关节空间搜索算法，不依赖 UI。 |
 | `weld_collision_filter.py` | MuJoCo contact body pair 的归一化和运动链碰撞过滤。 | 避免路径规划把初始已有接触、非机器人接触误判为阻塞。 |
@@ -285,11 +287,16 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 
 ```text
 WeldingMainWindow._run_simulation_preview()
+  -> resolve_weld_preview_pose_guide()
+      -> analyze_weld_geometry_from_point_cloud()
+          # 当前点云存在时：焊缝附近 ROI -> 两面拟合 -> WeldPoseGuide
+          # 点云不足/拟合失败时：回退 .welds.json 中的法向/角平分姿态
   -> SimulationView.run_weld_line_preview()
       -> MuJoCoGLWidget.run_weld_line_preview()
           -> build_weld_motion_waypoints()       # 生成接近/焊接/退离路点
           -> iter_adaptive_weld_rotmat_candidates() / solve_site_pose_ik()
-                                                 # 为焊接段求 TCP 位姿 IK
+                                                 # 姿态候选 -> TCP 位姿 IK
+          -> _weld_pose_state_is_acceptable()     # 每个候选做 MuJoCo 碰撞筛选
           -> plan_joint_connection()             # 连接拍照位姿、接近点、退离点、回拍照位姿
           -> _check_joint_path_collision()        # MuJoCo 碰撞抽检
           -> core.path_scenario.set_path()        # 交给 MuJoCo 控制循环播放
@@ -299,6 +306,7 @@ WeldingMainWindow._run_simulation_preview()
 
 - `.welds.json` 中焊缝点和面法向属于 STL/CAD 本地坐标。
 - `workpiece_weld_overlay.py` 根据配准工件位姿把焊缝点、面法向转换到 MuJoCo 仿真坐标。
+- 若仿真中已有相机点云叠加，“仿真运行”会优先使用当前点云在焊缝附近的局部两面拟合结果；这一步使用的是已转换到仿真/机器人基坐标系的点云。
 - 路径规划内部使用米（m），UI 和日志显示常转为毫米（mm）。
 - IK 追踪的是 MuJoCo 模型中的 `tool_tcp_site`，不是第六轴法兰中心；如果 TCP 偏差，需要优先检查模型 site 和真实 TCP 标定的对应关系。
 
@@ -306,6 +314,7 @@ WeldingMainWindow._run_simulation_preview()
 
 - 调整焊缝采样、接近/退离点：优先改 `weld_motion_plan.py`。
 - 调整焊枪姿态、前进角、角平分方向：优先改 `weld_pose.py`。
+- 调整点云 ROI 半径、两面拟合、点云驱动姿态：优先改 `weld_point_cloud_geometry.py` 和 `weld_preview_pose_source.py`。
 - 调整关节空间避障、RRT 参数：优先改 `weld_joint_planner.py` 或 `path_planner.py`。
 - 调整 MuJoCo 碰撞过滤、忽略初始接触：优先看 `robot_demo_pyside6.py` 中 `_make_joint_collision_fn()` 和 `weld_collision_filter.py`。
 - 调整焊缝/工件坐标转换：优先改 `workpiece_weld_overlay.py` 和 `workpiece_pose_runtime.py`。

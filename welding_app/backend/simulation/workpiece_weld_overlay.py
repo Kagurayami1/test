@@ -13,6 +13,9 @@ from welding_app.backend.simulation.weld_pose import (
     weld_pose_guide_is_usable,
     weld_pose_guide_unusable_reason,
 )
+from welding_app.backend.simulation.weld_point_cloud_geometry import (
+    analyze_weld_geometry_from_point_cloud,
+)
 from welding_app.io.workpiece_alignment import stl_alignment_offset_mm, stl_axis_bounds
 from welding_app.io.welds_catalog import WeldSeamDef
 from welding_app.io.workpiece_pose_result import LoadedWorkpiecePoseResult
@@ -230,3 +233,31 @@ def weld_pose_guides_by_id_for_pose_result(
         travel_angle_deg=travel_angle_deg,
     )
     return guides
+
+
+def weld_pose_guides_from_point_cloud_by_id(
+    point_cloud_m: np.ndarray,
+    weld_lines_by_id: dict[str, np.ndarray],
+    *,
+    tangent_axis: str = "x",
+    travel_angle_deg: float = 0.0,
+) -> tuple[dict[str, WeldPoseGuide], dict[str, str]]:
+    """Infer weld pose guides from the registered/captured cloud in simulation frame."""
+    guides: dict[str, WeldPoseGuide] = {}
+    skipped: dict[str, str] = {}
+    cloud = np.asarray(point_cloud_m, dtype=np.float64)
+    if cloud.ndim != 2 or cloud.shape[1] != 3 or len(cloud) == 0:
+        return {}, {weld_id: "仿真坐标点云为空，无法从点云推断焊接姿态。" for weld_id in weld_lines_by_id}
+
+    for weld_id, line in weld_lines_by_id.items():
+        result = analyze_weld_geometry_from_point_cloud(
+            cloud,
+            np.asarray(line, dtype=np.float64),
+            tangent_axis=tangent_axis,
+            travel_angle_deg=travel_angle_deg,
+        )
+        if result.success and result.pose_guide is not None:
+            guides[weld_id] = result.pose_guide
+            continue
+        skipped[weld_id] = result.error or "点云局部几何分析失败。"
+    return guides, skipped

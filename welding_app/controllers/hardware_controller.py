@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import threading
 import time
 from pathlib import Path
 
@@ -37,6 +38,10 @@ from welding_app.widgets.hardware_probe_worker import (
     HardwareProbeSignals,
     PersistentHardwareConnectRunnable,
 )
+from welding_app.widgets.robot_joint_path_worker import (
+    RobotJointPathExecutionRunnable,
+    RobotJointPathExecutionSignals,
+)
 from welding_app.widgets.log_panel import LogPanel
 from welding_app.widgets.real_robot_tcp_poll_thread import RealRobotTcpPollThread
 from welding_app.widgets.simulation_panel import SimulationPanel
@@ -57,6 +62,7 @@ class HardwareController(QObject):
     joint_mirror_state_changed = Signal(bool)
     device_status_changed = Signal(object)
     camera_capture_finished = Signal(bool, str, bool)
+    robot_motion_log = Signal(str, str)
 
     def __init__(
         self,
@@ -95,6 +101,9 @@ class HardwareController(QObject):
         self._last_aligned_tcp_pose_mm_deg: tuple[float, float, float, float, float, float] | None = None
         self._filtered_tcp_pose_mm_rad: tuple[float, float, float, float, float, float] | None = None
         self._last_applied_tcp_pose_mm_rad: tuple[float, float, float, float, float, float] | None = None
+        self._robot_motion_busy = False
+        self._robot_motion_cancel: threading.Event | None = None
+        self.robot_motion_log.connect(self._log_panel.append_log, Qt.ConnectionType.QueuedConnection)
 
         self._probe_signals = HardwareProbeSignals(self)
         self._probe_signals.finished.connect(
@@ -124,6 +133,15 @@ class HardwareController(QObject):
         self._camera_capture_signals = CameraCaptureSignals(self)
         self._camera_capture_signals.finished.connect(
             self._dispatch_camera_capture_result,
+            Qt.ConnectionType.QueuedConnection,
+        )
+        self._robot_motion_signals = RobotJointPathExecutionSignals(self)
+        self._robot_motion_signals.progress.connect(
+            self._log_panel.append_log,
+            Qt.ConnectionType.QueuedConnection,
+        )
+        self._robot_motion_signals.finished.connect(
+            self._on_robot_motion_finished,
             Qt.ConnectionType.QueuedConnection,
         )
 
@@ -167,10 +185,74 @@ class HardwareController(QObject):
         self._tcp_poll_thread.start()
 
     def shutdown(self) -> None:
+        if self._robot_motion_busy:
+            cancel = self._robot_motion_cancel
+            if cancel is not None:
+                cancel.set()
+            robot = get_persistent_robot()
+            if robot is not None and robot.is_connected():
+                try:
+                    robot.emergency_stop()
+                except Exception:
+                    pass
         self._health_timer.stop()
         self._stop_tcp_mirror_warmup(clear_joint_from_warmup=True)
         self._tcp_poll_thread.stop_and_wait()
         disconnect_persistent()
+
+    def execute_joint_path_on_robot(self, joint_path: object) -> bool:
+        if self._robot_motion_busy:
+            self._log_panel.append_log("真实机器人正在执行路径，请先停止或等待完成。", "WARN")
+            return False
+        if not isinstance(joint_path, (tuple, list)) or len(joint_path) < 2:
+            self._log_panel.append_log("暂无可执行的仿真路径，请先选中焊缝并点击“仿真运行”。", "WARN")
+            return False
+        robot = get_persistent_robot()
+        if robot is None or not robot.is_connected():
+            self._log_panel.append_log("机器人未连接，无法开始真实运动。", "WARN")
+            self.refresh_device_status()
+            return False
+
+        self.set_joint_mirror_enabled(False)
+        self.set_tcp_mirror_enabled(False)
+        self._robot_motion_cancel = threading.Event()
+        self._robot_motion_busy = True
+        runnable = RobotJointPathExecutionRunnable(
+            self._robot_motion_signals,
+            joint_path,
+            cancel_event=self._robot_motion_cancel,
+        )
+        self._log_panel.append_log(
+            f"真实机器人开始执行仿真路径：{len(joint_path)} 个关节路径点。",
+            "INFO",
+        )
+        QThreadPool.globalInstance().start(runnable)
+        return True
+
+    def emergency_stop_robot(self) -> None:
+        cancel = self._robot_motion_cancel
+        if cancel is not None:
+            cancel.set()
+
+        def _stop() -> None:
+            robot = get_persistent_robot()
+            if robot is None or not robot.is_connected():
+                self.robot_motion_log.emit("急停请求：机器人未连接。", "WARN")
+                return
+            try:
+                robot.emergency_stop()
+                self.robot_motion_log.emit("急停请求已下发：已中断当前机器人运动。", "WARN")
+            except Exception as exc:  # noqa: BLE001
+                self.robot_motion_log.emit(f"急停请求下发失败：{exc}", "ERROR")
+
+        threading.Thread(target=_stop, daemon=True).start()
+
+    def _on_robot_motion_finished(self, ok: bool, message: str, executed: int) -> None:
+        self._robot_motion_busy = False
+        self._robot_motion_cancel = None
+        level = "INFO" if ok else "WARN"
+        self._log_panel.append_log(f"{message} 已下发 {executed} 个目标点。", level)
+        self.refresh_device_status()
 
     def enqueue_persistent_connect(self) -> None:
         """Build a shared robot/camera SDK session on a worker thread."""
