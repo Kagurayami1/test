@@ -4,12 +4,10 @@ import numpy as np
 
 from welding_app.backend.simulation.workpiece_weld_overlay import (
     outward_visibility_offset_m,
+    transform_weld_direction_to_sim,
     transform_weld_normal_to_sim,
     transform_weld_points_to_sim,
     weld_lines_by_id_for_pose_result,
-    weld_pose_guides_from_point_cloud_by_id,
-    weld_pose_guide_catalog_for_pose_result,
-    weld_pose_guides_by_id_for_pose_result,
 )
 from welding_app.io.welds_catalog import WeldSeamDef
 
@@ -119,75 +117,21 @@ def test_transform_weld_normal_to_sim_uses_rotation_and_mesh_scale_signs() -> No
     np.testing.assert_allclose(transformed, [0.0, -1.0, 0.0])
 
 
-def test_weld_pose_guides_can_be_generated_from_pose_result(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "welding_app.backend.simulation.workpiece_weld_overlay.workpiece_transform_matrix_in_mujoco",
-        lambda _pose_result: np.eye(4, dtype=float),
-    )
-    seam = WeldSeamDef(
-        weld_id="W0001",
-        label="W0001",
-        points=[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
-        face_normal_a=np.array([0.0, 0.0, 1.0]),
-        face_normal_b=np.array([0.0, 1.0, 0.0]),
-    )
-
-    guides = weld_pose_guides_by_id_for_pose_result(
-        _PoseResult(),
-        [seam],
-        tangent_axis="y",
-        travel_angle_deg=45.0,
-    )
-
-    assert guides["W0001"].tangent_axis == "y"
-    assert guides["W0001"].travel_angle_deg == 45.0
-    np.testing.assert_allclose(guides["W0001"].normal_a_m, [0.0, 0.0, 1.0])
-
-
-def test_weld_pose_catalog_infers_bisector_for_opposing_face_normals(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "welding_app.backend.simulation.workpiece_weld_overlay.workpiece_transform_matrix_in_mujoco",
-        lambda _pose_result: np.eye(4, dtype=float),
-    )
-    seam = WeldSeamDef(
-        weld_id="W0001",
-        label="W0001",
-        points=[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
-        face_normal_a=np.array([0.0, 0.0, -1.0]),
-        face_normal_b=np.array([0.0, 0.0, 1.0]),
-    )
-
-    guides, skipped = weld_pose_guide_catalog_for_pose_result(_PoseResult(), [seam])
-
-    assert "W0001" in guides
-    assert "W0001" not in skipped
-    assert guides["W0001"].bisector_m is not None
-
-
-def test_weld_pose_guides_from_point_cloud_override_sidecar_normals() -> None:
-    x = np.linspace(0.0, 0.10, 30)
-    y = np.linspace(0.004, 0.030, 10)
-    z = np.linspace(0.004, 0.030, 10)
-    cloud = np.vstack(
+def test_transform_weld_direction_to_sim_is_pure_coordinate_conversion() -> None:
+    body_transform_m = np.eye(4, dtype=float)
+    body_transform_m[:3, :3] = np.array(
         [
-            np.array([[xi, yi, 0.0] for xi in x for yi in y], dtype=np.float64),
-            np.array([[xi, 0.0, zi] for xi in x for zi in z], dtype=np.float64),
-        ]
-    )
-    seam_lines = {
-        "W0001": np.array([[0.0, 0.0, 0.0], [0.10, 0.0, 0.0]], dtype=np.float64)
-    }
-
-    guides, skipped = weld_pose_guides_from_point_cloud_by_id(
-        cloud,
-        seam_lines,
-        tangent_axis="x",
-        travel_angle_deg=30.0,
+            [0.0, -1.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ],
+        dtype=float,
     )
 
-    assert "W0001" in guides
-    assert skipped == {}
-    assert guides["W0001"].travel_angle_deg == 30.0
-    normals = [guides["W0001"].normal_a_m, guides["W0001"].normal_b_m]
-    assert any(abs(float(np.dot(n, [0.0, 1.0, 0.0]))) > 0.98 for n in normals)
-    assert any(abs(float(np.dot(n, [0.0, 0.0, 1.0]))) > 0.98 for n in normals)
+    transformed = transform_weld_direction_to_sim(
+        np.array([0.0, 2.0, 0.0]),
+        body_transform_m,
+    )
+
+    np.testing.assert_allclose(transformed, [-1.0, 0.0, 0.0])
+

@@ -44,7 +44,7 @@ cd /d D:\visiable-weld-robot
 启动后的默认行为：
 
 - 主窗口默认最大化显示，可通过右上角窗口按钮最小化、最大化/还原、关闭。
-- 默认加载 `jaka_A5_rvbust` 仿真模型；可在右侧执行控制中切换 `jaka_A5`、`ur5e`、`kuka_iiwa_14` 等模型。
+- 默认加载 `jaka_A5_rvbust` 仿真模型；可在右侧执行控制中切换 `jaka_ros`（官方 ROS URDF 直转）、`jaka_A5`、`ur5e`、`kuka_iiwa_14` 等模型。
 - 后台会尝试建立机器人和相机常驻连接。
 - 当机器人连接正常后，系统会自动开启“实机关节同步到仿真”，并同步勾选右侧复选框。
 - 如果用户手动取消关节同步，本次启动内不会被健康检查再次自动打开。
@@ -259,65 +259,41 @@ P_sim = P_B/1000  →[可选 sim_from_base / flip / offset]→  MuJoCo 显示 (m
 | --- | --- | --- |
 | `backend/__init__.py` | Python 包标识。 | 后端包入口。 |
 | `backend/simulation/__init__.py` | Python 包标识。 | 仿真包入口。 |
-| `robot_demo_pyside6.py` | PySide6 版 MuJoCo 仿真主实现。包含 `MuJoCoGLWidget`、规划线程、障碍物弹窗、拖拽 IK、路径执行等。 | 当前主界面实际嵌入的 MuJoCo GL 组件来自这里。 |
+| `robot_demo_pyside6.py` | PySide6 版 MuJoCo 仿真主实现。包含 `MuJoCoGLWidget`、障碍物弹窗、拖拽 IK、模型显示等。 | 当前主界面实际嵌入的 MuJoCo GL 组件来自这里。 |
 | `interactive_arm_demo.py` | 更底层的交互式机械臂 demo。定义可用模型、控制状态、场景逻辑、GLFW 运行入口。 | 机器人模型配置和核心控制逻辑的重要来源。 |
-| `weld_path_runtime.py` | 焊缝路径仿真的运行参数，例如焊缝采样间距、最大采样点、接近/退离距离、TCP 间隙。 | 集中管理路径规划魔法数字，后续接 UI 参数时从这里向上扩展。 |
-| `weld_motion_plan.py` | 从焊缝折线生成“拍照位姿 → 接近点 → 焊缝采样点 → 退离点”的笛卡尔路点骨架，并提供焊缝切向计算。 | 只负责路点几何，不直接调用 MuJoCo 或 IK。 |
-| `weld_pose.py` | 根据焊缝切向、两面法向/角平分方向和前进角生成焊枪姿态候选，并计算 TCP 与焊缝的间隙偏移。 | 焊接姿态算法集中在这里，避免散落在 UI 或 GL widget。 |
-| `weld_point_cloud_geometry.py` | 从当前仿真坐标点云中截取焊缝附近 ROI，拟合两块局部板面，并生成点云驱动的 `WeldPoseGuide`。 | 用现场点云修正/替代 CAD sidecar 法向，让焊枪姿态更贴近真实工件。 |
-| `weld_preview_pose_source.py` | 为一次“仿真运行”选择焊接姿态来源：优先当前点云 ROI，失败时回退 `.welds.json` 姿态。 | 把姿态来源决策从主窗口中拆出，避免 UI 直接堆算法。 |
-| `weld_joint_planner.py` | 连接两个关节状态：优先直线插值，直线路径碰撞时调用 RRT-Connect。 | 路径连接策略层，屏蔽底层 RRT 参数。 |
-| `path_planner.py` | RRT-Connect 路径规划实现及规划结果结构。 | 纯关节空间搜索算法，不依赖 UI。 |
-| `weld_collision_filter.py` | MuJoCo contact body pair 的归一化和运动链碰撞过滤。 | 避免路径规划把初始已有接触、非机器人接触误判为阻塞。 |
-| `weld_path_preview.py` | 焊缝折线重采样工具。 | 控制仿真焊接段点数，避免过密点导致 UI 卡顿。 |
-| `workpiece_weld_overlay.py` | 将工件本地焊缝点/法向转换到仿真坐标系，并生成焊缝显示线和姿态 guide。 | 配准工件、焊缝任务、仿真路径之间的坐标桥。 |
+| `path_planner.py` | RRT-Connect 路径规划实现及规划结果结构。 | 目前仅供旧独立 MuJoCo 演示面板使用，主焊接界面不再调用。 |
+| `weld_collision_filter.py` | MuJoCo contact body pair 的归一化和运动链碰撞过滤。 | 目前仅供旧独立 MuJoCo 演示面板的碰撞检查复用。 |
+| `workpiece_weld_overlay.py` | 将工件本地焊缝点转换到仿真坐标系，并生成焊缝显示线。 | 配准工件、焊缝任务、仿真显示之间的坐标桥。 |
 | `workpiece_pose_runtime.py` | 将配准 JSON 的工件位姿注入 MuJoCo XML，并计算运行时工件变换矩阵。 | 配准工件显示和焊缝坐标转换的基础。 |
-| `tcp_sync/site_ik.py` | MuJoCo site 的位置 IK 和位姿 IK。 | 焊缝路径执行时让 `tool_tcp_site` 追踪目标 TCP 位姿。 |
+| `tcp_sync/site_ik.py` | MuJoCo site 的位置 IK 和位姿 IK。 | 当前用于拖拽/同步等基础仿真能力。 |
 | `line_overlay_gl.py` | OpenGL 焊缝线叠加绘制。 | 在 MuJoCo 视口中显示勾选焊缝或焊缝采样线。 |
 | `point_cloud_gl.py` | OpenGL 点云叠加绘制。 | 在 MuJoCo 视口中高效显示相机点云。 |
-| `collision_manager.py` | 障碍物数据结构和碰撞场景管理。 | 路径规划和避障功能基础。 |
+| `collision_manager.py` | 障碍物数据结构和碰撞场景管理。 | 旧独立仿真演示面板的障碍物基础能力。 |
 | `scene_floor_runtime.py` | 运行时给 MuJoCo XML 注入地面资源，输出 patched model。 | 保证不同模型加载时拥有统一地面显示。 |
 | `scene_floor.py` | 与 `scene_floor_runtime.py` 类似的地面注入工具。 | 可作为离线处理或历史兼容脚本。 |
 | `dependency_manager.py` | 依赖检测和安装辅助。 | demo 独立运行时的环境自检工具。 |
 | `demo_controller.py` | 自动演示流程控制。 | 演示机器人切换、轨迹、障碍物、规划等流程。 |
 
-### 焊缝路径规划链路
+### 焊缝显示链路
 
-当前主界面的“仿真运行”只在左侧焊缝任务列表勾选焊缝后执行。最小执行链路如下：
+当前主焊接界面已经移除内置焊缝路径规划、焊枪姿态角度计算、点云 ROI 姿态拟合和机器人焊接轨迹生成。
+“仿真运行”按钮在勾选焊缝后只提示路径规划功能已移除，不再生成或播放关节路径。
+
+保留的链路如下：
 
 ```text
-WeldingMainWindow._run_simulation_preview()
-  -> resolve_weld_preview_pose_guide()
-      -> analyze_weld_geometry_from_point_cloud()
-          # 当前点云存在时：焊缝附近 ROI -> 两面拟合 -> WeldPoseGuide
-          # 点云不足/拟合失败时：回退 .welds.json 中的法向/角平分姿态
-  -> SimulationView.run_weld_line_preview()
-      -> MuJoCoGLWidget.run_weld_line_preview()
-          -> build_weld_motion_waypoints()       # 生成接近/焊接/退离路点
-          -> iter_adaptive_weld_rotmat_candidates() / solve_site_pose_ik()
-                                                 # 姿态候选 -> TCP 位姿 IK
-          -> _weld_pose_state_is_acceptable()     # 每个候选做 MuJoCo 碰撞筛选
-          -> plan_joint_connection()             # 连接拍照位姿、接近点、退离点、回拍照位姿
-          -> _check_joint_path_collision()        # MuJoCo 碰撞抽检
-          -> core.path_scenario.set_path()        # 交给 MuJoCo 控制循环播放
+加载配准工件 JSON
+  -> load_welds_for_workpiece()             # 读取同主名 .welds.json
+  -> weld_lines_by_id_for_pose_result()     # 焊缝点 STL 本地坐标 -> MuJoCo 仿真坐标
+  -> WeldTaskPanel.set_tasks()              # 左侧焊缝任务列表
+  -> SimulationView.set_weld_line_overlay() # 勾选焊缝后在 3D 视口显示焊缝线
 ```
 
 数据坐标约定：
 
-- `.welds.json` 中焊缝点和面法向属于 STL/CAD 本地坐标。
-- `workpiece_weld_overlay.py` 根据配准工件位姿把焊缝点、面法向转换到 MuJoCo 仿真坐标。
-- 若仿真中已有相机点云叠加，“仿真运行”会优先使用当前点云在焊缝附近的局部两面拟合结果；这一步使用的是已转换到仿真/机器人基坐标系的点云。
-- 路径规划内部使用米（m），UI 和日志显示常转为毫米（mm）。
-- IK 追踪的是 MuJoCo 模型中的 `tool_tcp_site`，不是第六轴法兰中心；如果 TCP 偏差，需要优先检查模型 site 和真实 TCP 标定的对应关系。
-
-路径规划职责边界：
-
-- 调整焊缝采样、接近/退离点：优先改 `weld_motion_plan.py`。
-- 调整焊枪姿态、前进角、角平分方向：优先改 `weld_pose.py`。
-- 调整点云 ROI 半径、两面拟合、点云驱动姿态：优先改 `weld_point_cloud_geometry.py` 和 `weld_preview_pose_source.py`。
-- 调整关节空间避障、RRT 参数：优先改 `weld_joint_planner.py` 或 `path_planner.py`。
-- 调整 MuJoCo 碰撞过滤、忽略初始接触：优先看 `robot_demo_pyside6.py` 中 `_make_joint_collision_fn()` 和 `weld_collision_filter.py`。
-- 调整焊缝/工件坐标转换：优先改 `workpiece_weld_overlay.py` 和 `workpiece_pose_runtime.py`。
+- `.welds.json` 中焊缝点属于 STL/CAD 本地坐标。
+- `workpiece_weld_overlay.py` 根据配准工件位姿把焊缝点转换到 MuJoCo 仿真坐标。
+- 目前主焊接界面不再从焊缝点计算焊枪姿态，也不再调用 IK、碰撞筛选或 RRT。
 
 ## `moveit_gui/` 独立规划工作台
 
@@ -363,6 +339,7 @@ WeldingMainWindow._run_simulation_preview()
 | 目录 | 主文件 | 说明 |
 | --- | --- | --- |
 | `assets/jaka_A5_rvbust/` | `scene.xml` | JAKA A5 Rvbust 六轴机械臂，当前默认加载模型。 |
+| `assets/jaka_ros/` | `scene.xml` | 官方 JAKA ROS URDF/mesh 直接转换模型，不叠加历史 Link_6 偏转。 |
 | `assets/universal_robots_ur5e/` | `ur5e.xml` | UR5e 六轴机械臂，可在执行控制面板中切换加载。 |
 | `assets/franka_emika_panda/` | `panda.xml` / `panda_nohand.xml` / `hand.xml` | Franka Panda 七轴机械臂和夹爪。 |
 | `assets/kuka_iiwa_14/` | `iiwa14.xml` | KUKA LBR iiwa 14 七轴机械臂。 |

@@ -1214,6 +1214,13 @@ AVAILABLE_MODELS = {
         "description": "Same as jaka_A5; only assets/Link_6.stl from Rvbust",
         "position_actuators": True,
     },
+    "jaka_ros": {
+        "name": "JAKA A5 (Official ROS)",
+        "xml_file": "jaka_ros/scene.xml",
+        "joints": 6,
+        "description": "Official JAKA ROS URDF and meshes converted directly to MuJoCo",
+        "position_actuators": True,
+    },
 }
 
 
