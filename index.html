@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CypWeld (Demo Mode) Fusion</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <i class="fa-solid fa-cube" style="color: #0e639c;"></i>
+                <span class="app-title">CypWeld(Demo Mode) [10.2503.14.0] / 邦普工业自动化焊接执行软件</span>
+            </div>
+            <div class="header-right">
+                <span class="user-info">当前用户: admin</span>
+                <span class="time" id="current-time">2026-07-06 14:57:45</span>
+                <div class="window-controls">
+                    <i class="fa-solid fa-minus"></i>
+                    <i class="fa-regular fa-square"></i>
+                    <i class="fa-solid fa-xmark"></i>
+                </div>
+            </div>
+        </header>
+
+        <!-- Toolbar -->
+        <nav class="app-toolbar">
+            <div class="toolbar-group">
+                <div class="toolbar-item"><i class="fa-regular fa-folder-open"></i><span>文件</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-folder-open"></i><span>打开</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-file-import"></i><span>导入工件</span></div>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="toolbar-group">
+                <div class="toolbar-item"><i class="fa-solid fa-house-chimney-window"></i><span>回原点</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-robot"></i><span>焊机</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-location-crosshairs"></i><span>初定位</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-magnifying-glass-location"></i><span>寻缝器</span></div>
+                <div class="toolbar-item active-green"><i class="fa-solid fa-circle-check"></i><span>伺服状态</span></div>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="toolbar-group">
+                <div class="toolbar-item"><i class="fa-solid fa-cubes"></i><span>点云重建</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-route"></i><span>端部自动图</span></div>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="toolbar-group">
+                <div class="toolbar-item"><i class="fa-solid fa-toolbox"></i><span>工具</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-microchip"></i><span>PLC过程</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-sliders"></i><span>全局参数</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-gear"></i><span>工艺参数</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-ruler-combined"></i><span>偏移补偿</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-code"></i><span>离线编程</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-crosshairs"></i><span>标定参数</span></div>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="toolbar-group">
+                <div class="toolbar-item"><i class="fa-solid fa-circle-question"></i><span>帮助</span></div>
+                <div class="toolbar-item"><i class="fa-solid fa-chart-simple"></i><span>统计</span></div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Sidebar -->
+            <aside class="sidebar-left">
+                <div class="sidebar-header">
+                    <div class="selector-row">
+                        <label>工件:</label>
+                        <select><option>benchA</option><option>WELD-CELL-09</option></select>
+                    </div>
+                    <div class="selector-row">
+                        <label>焊缝组:</label>
+                        <select><option>焊缝组A1</option></select>
+                    </div>
+                </div>
+                <div class="panel-title">
+                    焊缝任务列表
+                    <div class="panel-actions">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                        <i class="fa-solid fa-play"></i>
+                    </div>
+                </div>
+                <div class="weld-list-toolbar">
+                    <i class="fa-solid fa-plus"></i>
+                    <i class="fa-solid fa-arrow-up"></i>
+                    <i class="fa-solid fa-arrow-down"></i>
+                    <i class="fa-solid fa-copy"></i>
+                    <i class="fa-solid fa-trash"></i>
+                    <i class="fa-solid fa-sliders"></i>
+                </div>
+                <div class="weld-list-container">
+                    <table class="weld-table">
+                        <thead>
+                            <tr>
+                                <th>选择</th>
+                                <th>编号</th>
+                                <th>工艺/类型</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="active-row">
+                                <td><input type="checkbox" checked></td>
+                                <td>001</td>
+                                <td>WPS-001</td>
+                                <td class="status-running">执行中</td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" checked></td>
+                                <td>002</td>
+                                <td>WPS-001</td>
+                                <td class="status-pending">待执行</td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" checked></td>
+                                <td>003</td>
+                                <td>WPS-002</td>
+                                <td class="status-pending">待执行</td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" checked></td>
+                                <td>004</td>
+                                <td>WPS-002</td>
+                                <td class="status-done">已完成</td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox"></td>
+                                <td>005</td>
+                                <td>修改图层</td>
+                                <td class="status-done">已完成</td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" checked></td>
+                                <td>006</td>
+                                <td>WPS-004</td>
+                                <td class="status-error">异常</td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" checked></td>
+                                <td>007</td>
+                                <td>WPS-004</td>
+                                <td class="status-running">待执行</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-text">已完成: 2 / 8 <span>任务进度: 25%</span></div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" style="width: 25%"></div>
+                    </div>
+                    <button class="btn-full">全选任务</button>
+                </div>
+            </aside>
+
+            <!-- Center Area -->
+            <main class="center-area">
+                <!-- 3D Viewport Area -->
+                <div class="viewport-3d" id="viewport-3d">
+                    <div class="grid-floor"></div>
+                    <div class="robot-placeholder">
+                        <i class="fa-solid fa-robot" style="font-size: 48px;"></i>
+                        <span>3D Simulation View</span>
+                    </div>
+                    
+                    <!-- System Status Overlay -->
+                    <div class="overlay-panel system-status">
+                        <div class="overlay-title">系统状态</div>
+                        <div class="status-row"><span>机器人</span> <span class="text-green">正常</span></div>
+                        <div class="status-row"><span>焊机</span> <span class="text-green">正常</span></div>
+                        <div class="status-row"><span>全局相机</span> <span class="text-green">正常</span></div>
+                        <div class="status-row"><span>局部相机</span> <span class="text-green">正常</span></div>
+                        <div class="status-row"><span>清枪装置</span> <span class="text-blue">就绪</span></div>
+                        <div class="status-row"><span>气保压检测</span> <span class="text-grey">关闭</span></div>
+                    </div>
+
+                    <!-- Playback Control Overlay -->
+                    <div class="overlay-panel playback-controls">
+                        <div class="playback-buttons">
+                            <i class="fa-solid fa-backward-step"></i>
+                            <i class="fa-solid fa-backward"></i>
+                            <i class="fa-solid fa-pause"></i>
+                            <i class="fa-solid fa-play" style="color: #1177bb;"></i>
+                            <i class="fa-solid fa-forward"></i>
+                        </div>
+                        <div class="playback-sliders">
+                            <div class="slider-row">
+                                <label>仿真速度</label>
+                                <input type="range" min="1" max="10" value="9">
+                                <span>9</span>
+                            </div>
+                            <div class="slider-row">
+                                <label>步进速度</label>
+                                <input type="range" min="1" max="10" value="10">
+                                <span>10</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- View cube (Top Right) -->
+                    <div class="view-cube">
+                        FRONT
+                    </div>
+                </div>
+
+                <!-- Bottom Panel -->
+                <div class="bottom-panel">
+                    <div class="bottom-tabs">
+                        <div class="tab active">运行日志</div>
+                        <div class="tab">报警信息</div>
+                        <div class="tab">IO状态监控</div>
+                    </div>
+                    <div class="bottom-content">
+                        <div class="log-area">
+                            <div class="log-line warning">[10:30:12] [WARN] 焊机未达点位</div>
+                            <div class="log-line error">[10:30:12] [ERROR] 局部相机连接失败</div>
+                            <div class="log-line info">[10:30:12] [INFO] 邦普工业自动化焊接执行软件启动完成</div>
+                            <div class="log-line info">[10:30:13] [INFO] 正在接入默认 UR5e 机器人仿真模型</div>
+                            <div class="log-line info">[10:30:13] [INFO] 已加载机器人模型: ur5e</div>
+                        </div>
+                        <div class="io-area">
+                            <div class="io-row">
+                                <label class="text-green">输入信号</label>
+                                <div class="io-leds">
+                                    <div class="led on"><span>DI_01</span></div>
+                                    <div class="led on"><span>DI_02</span></div>
+                                    <div class="led on"><span>DI_03</span></div>
+                                    <div class="led off"><span>DI_04</span></div>
+                                    <div class="led on"><span>DI_05</span></div>
+                                    <div class="led off"><span>DI_06</span></div>
+                                    <div class="led off"><span>DI_07</span></div>
+                                    <div class="led off"><span>DI_08</span></div>
+                                </div>
+                            </div>
+                            <div class="io-row">
+                                <label class="text-grey">输出信号</label>
+                                <div class="io-leds">
+                                    <div class="led off"><span>DO_01</span></div>
+                                    <div class="led off"><span>DO_02</span></div>
+                                    <div class="led off"><span>DO_03</span></div>
+                                    <div class="led off"><span>DO_04</span></div>
+                                    <div class="led off"><span>DO_05</span></div>
+                                    <div class="led off"><span>DO_06</span></div>
+                                    <div class="led off"><span>DO_07</span></div>
+                                    <div class="led off"><span>DO_08</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Right Sidebar -->
+            <aside class="sidebar-right">
+                <!-- Execution Control -->
+                <div class="panel-section">
+                    <div class="panel-title">执行控制</div>
+                    <div class="control-grid">
+                        <button class="btn-primary grid-full"><i class="fa-solid fa-play"></i> 开始任务</button>
+                        <button class="btn-warning"><i class="fa-solid fa-pause"></i> 暂停</button>
+                        <button class="btn-success"><i class="fa-solid fa-forward-step"></i> 继续</button>
+                        <button class="btn-danger"><i class="fa-solid fa-stop"></i> 停止</button>
+                        <button class="btn-outline"><i class="fa-solid fa-desktop"></i> 仿真运行</button>
+                    </div>
+                </div>
+
+                <!-- Process Params -->
+                <div class="panel-section">
+                    <div class="panel-title">工艺参数</div>
+                    <div class="param-list">
+                        <div class="param-row">
+                            <label>焊接电流</label>
+                            <input type="number" value="220">
+                            <span>A</span>
+                        </div>
+                        <div class="param-row">
+                            <label>焊接电压</label>
+                            <input type="number" value="24.0">
+                            <span>V</span>
+                        </div>
+                        <div class="param-row">
+                            <label>焊接速度</label>
+                            <input type="number" value="8.0">
+                            <span>mm/s</span>
+                        </div>
+                        <div class="param-row">
+                            <label>摆焊幅度</label>
+                            <input type="number" value="2.0">
+                            <span>mm</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Axis Jog -->
+                <div class="panel-section">
+                    <div class="panel-title">轴点动</div>
+                    <div class="jog-tabs">
+                        <label><input type="radio" name="jog_mode" checked> 关节</label>
+                        <label><input type="radio" name="jog_mode"> 世界</label>
+                        <label><input type="radio" name="jog_mode"> 工具</label>
+                        <label><input type="radio" name="jog_mode"> 基座</label>
+                    </div>
+                    <div class="jog-grid">
+                        <div class="jog-axis"><button>-</button> <span>W.X</span> <button>+</button></div>
+                        <div class="jog-axis"><button>-</button> <span>W.Y</span> <button>+</button></div>
+                        <div class="jog-axis"><button>-</button> <span>W.Z</span> <button>+</button></div>
+                        <div class="jog-axis"><button>-</button> <span>W.A</span> <button>+</button></div>
+                        <div class="jog-axis"><button>-</button> <span>W.B</span> <button>+</button></div>
+                        <div class="jog-axis"><button>-</button> <span>W.C</span> <button>+</button></div>
+                        <div class="jog-axis"><button>-</button> <span>G.X</span> <button>+</button></div>
+                        <div class="jog-axis"><button>-</button> <span>G.Y</span> <button>+</button></div>
+                    </div>
+                    <div class="jog-settings">
+                        <div class="setting-row">
+                            <label>速度倍率</label>
+                            <select style="flex:1; background: var(--bg-input); color: white; border: 1px solid var(--border-color); padding: 2px;"><option>1</option></select>
+                        </div>
+                        <div class="setting-row">
+                            <label>步进</label>
+                            <input type="range" value="50">
+                        </div>
+                        <div class="setting-row">
+                            <label>快速</label>
+                            <input type="range" value="80">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel-section flex-fill">
+                    <div class="panel-title">轴监控</div>
+                    <div class="axis-monitor-table">
+                        <div class="monitor-row header"><span>轴</span><span>坐标</span><span>速度</span></div>
+                        <div class="monitor-row"><span>J1</span><span>0.000°</span><span>0.000</span></div>
+                        <div class="monitor-row"><span>J2</span><span>0.000°</span><span>0.000</span></div>
+                        <div class="monitor-row"><span>J3</span><span>0.000°</span><span>0.000</span></div>
+                    </div>
+                </div>
+
+                <!-- Simulation Model -->
+                <div class="panel-section border-none">
+                    <div class="panel-title">仿真模型</div>
+                    <div class="model-select-row">
+                        <select><option>ur5e</option><option>kuka_kr6</option></select>
+                        <button class="btn-small">加载</button>
+                        <button class="btn-small">复位</button>
+                    </div>
+                </div>
+            </aside>
+        </div>
+        
+        <!-- Status Bar -->
+        <footer class="status-bar">
+            <div class="status-left">
+                <i class="fa-solid fa-circle-info"></i> 日志就绪
+            </div>
+            <div class="status-right">
+                <span class="coord-info">TCP X: 1234.567 Y: 234.567 Z: 345.678 Rx: 180.00 Ry: 0.00 Rz: 90.00</span>
+                <span class="electric-info">电流: 220 A | 电压: 24.0 V</span>
+                <span class="text-green" style="margin-left: 20px;">当前状态: 仿真就绪</span>
+                <span style="margin-left: 20px;">运行中 | 版本号: V1.0.0</span>
+            </div>
+        </footer>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
