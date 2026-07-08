@@ -16,27 +16,33 @@
 
 ## 快速启动
 
-推荐使用项目已有的 `robot-planning-sim` Conda 环境。
+推荐使用项目内 `.venv`。当前机器上 `.venv` 已由 `D:\miniconda\envs\robot-planning-sim\python.exe` 创建，并继承该环境已有依赖；后续启动和测试都优先走 `.venv`，不依赖系统 PATH 里是否有 `python`。
 
 ```powershell
-conda activate robot-planning-sim
-cd /d D:\visiable-weld-robot
-python main.py
+cd /d D:\QHY\visiable-weld-robot
+.\.venv\Scripts\python.exe main.py
 ```
 
-如果不想切换当前 shell 环境，也可以直接通过 `conda run` 启动：
+如果 `.venv` 被删除，可用现有 Conda 环境重建一次：
 
 ```powershell
-cd /d D:\visiable-weld-robot
-conda run -n robot-planning-sim python main.py
+cd /d D:\QHY\visiable-weld-robot
+D:\miniconda\envs\robot-planning-sim\python.exe -m venv --system-site-packages .venv
+.\.venv\Scripts\python.exe -m pytest tests/test_qml_bridge.py -q
 ```
 
 也可以使用 Windows 批处理入口：
 
 ```powershell
-conda activate robot-planning-sim
-cd /d D:\visiable-weld-robot
+cd /d D:\QHY\visiable-weld-robot
 .\start.bat
+```
+
+QML 重构入口使用：
+
+```powershell
+cd /d D:\QHY\visiable-weld-robot
+.\start_qml.bat
 ```
 
 启动后默认打开主窗口并最大化，默认加载 JAKA A5 Rvbust 仿真模型。

@@ -43,7 +43,7 @@ Rectangle {
                 fillMode: Image.PreserveAspectFit
             }
             Text {
-                text: "邦普工业自动化焊接执行软件"
+                text: appBridge.appName
                 color: Theme.textPrimary
                 font.family: Theme.fontFamily
                 font.bold: true
@@ -57,13 +57,13 @@ Rectangle {
             spacing: 15
             
             Text {
-                text: "当前用户: admin"
+                text: appBridge.userLabel
                 color: Theme.textSecondary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeNormal
             }
             Text {
-                text: "2026-07-06 14:57:45"
+                text: appBridge.currentTime
                 color: Theme.textSecondary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeNormal
@@ -81,7 +81,10 @@ Rectangle {
                     icon.height: 12
                     padding: 5
                     background: Item {}
-                    onClicked: Window.window.showMinimized()
+                    onClicked: {
+                        appBridge.requestWindowAction("minimize")
+                        Window.window.showMinimized()
+                    }
                 }
                 ToolButton { 
                     icon.source: "file:///d:/QHY/visiable-weld-robot/resources/icons/window_maximize.svg" 
@@ -91,6 +94,7 @@ Rectangle {
                     padding: 5
                     background: Item {}
                     onClicked: {
+                        appBridge.requestWindowAction("maximize")
                         if (Window.window.visibility === Window.Maximized)
                             Window.window.showNormal()
                         else
@@ -104,7 +108,10 @@ Rectangle {
                     icon.height: 12
                     padding: 5
                     background: Item {}
-                    onClicked: Qt.quit()
+                    onClicked: {
+                        appBridge.requestWindowAction("close")
+                        Qt.quit()
+                    }
                 }
             }
         }

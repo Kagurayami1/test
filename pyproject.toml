@@ -28,6 +28,7 @@ packages = [
     "welding_app.backend.simulation.tcp_sync",
     "welding_app.controllers",
     "welding_app.io",
+    "welding_app.qml_bridge",
     "welding_app.view_models",
     "welding_app.views",
     "welding_app.widgets",

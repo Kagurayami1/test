@@ -20,7 +20,7 @@ Rectangle {
         anchors.rightMargin: 10
         
         Text {
-            text: "就绪"
+            text: logModel.latestStatusText
             color: Theme.textSecondary
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
@@ -32,19 +32,25 @@ Rectangle {
             spacing: 15
             
             Text {
-                text: "TCP: X: 123.45 Y: 67.89 Z: 200.00"
+                text: telemetryBridge.tcpText
                 color: Theme.textSecondary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
             }
             Text {
-                text: "V: 0.0 cm/s"
+                text: telemetryBridge.electricText
                 color: Theme.textSecondary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
             }
             Text {
-                text: "v1.2.0"
+                text: telemetryBridge.currentStatusText
+                color: Theme.statusGreen
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+            }
+            Text {
+                text: appBridge.version
                 color: Theme.textSecondary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

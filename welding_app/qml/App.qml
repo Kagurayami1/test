@@ -9,7 +9,7 @@ Window {
     visible: true
     width: 1280
     height: 720
-    title: "CypWeld (Demo Mode) Fusion"
+    title: appBridge.appName
     color: Theme.bgMain
     
     // Remove standard window frame if we want custom title bar to handle dragging
