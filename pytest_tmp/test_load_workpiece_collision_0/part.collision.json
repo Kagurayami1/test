@@ -1,0 +1,1 @@
+{"schema_version": 1, "units": "mm", "parts": [{"name": "base_plate", "type": "box", "pos": [10.0, 20.0, 30.0], "quat": [1.0, 0.0, 0.0, 0.0], "size": [100.0, 40.0, 6.0]}]}

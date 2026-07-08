@@ -1,0 +1,1 @@
+<mujoco><include file='robot.xml'/><worldbody/></mujoco>

@@ -29,7 +29,7 @@ if exist "%PYTHON_BASE%\Library\lib\qt6\bin" set "PATH=%PYTHON_BASE%\Library\lib
 if exist "%PYTHON_BASE%\Library\lib\qt6\plugins" set "QT_PLUGIN_PATH=%PYTHON_BASE%\Library\lib\qt6\plugins"
 if exist "%PYTHON_BASE%\Library\lib\qt6\qml" set "QML2_IMPORT_PATH=%PYTHON_BASE%\Library\lib\qt6\qml"
 
-"%PYTHON_EXE%" welding_app\qml_app.py
+"%PYTHON_EXE%" main_qml.py
 if errorlevel 1 (
     echo.
     echo QML startup failed. Make sure .venv exists and has the required packages.

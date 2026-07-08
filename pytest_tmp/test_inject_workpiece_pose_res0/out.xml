@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mujoco model="robot"><asset><mesh name="registered_workpiece_mesh" file="D:/QHY/visiable-weld-robot/pytest_tmp/test_inject_workpiece_pose_res0/part.stl" scale="0.001 0.001 0.001" /></asset><worldbody><body name="registered_workpiece" pos="0 0 0" quat="1 0 0 0"><geom name="registered_workpiece_geom" type="mesh" mesh="registered_workpiece_mesh" rgba="0.15 0.7 1.0 1" group="2" contype="0" conaffinity="0" /></body></worldbody></mujoco>

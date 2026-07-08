@@ -27,6 +27,7 @@ class AppBridge(QObject):
     currentPageChanged = Signal()
     currentTimeChanged = Signal()
     windowActionRequested = Signal(str)
+    overlayGeometryChanged = Signal()
 
     def __init__(self, *, user: str = DEFAULT_USER) -> None:
         super().__init__()
@@ -86,6 +87,10 @@ class AppBridge(QObject):
     def requestWindowAction(self, action: str) -> None:
         if action in {"minimize", "maximize", "close"}:
             self.windowActionRequested.emit(action)
+
+    @Slot()
+    def notifyOverlayGeometryChanged(self) -> None:
+        self.overlayGeometryChanged.emit()
 
     def _update_time(self) -> None:
         value = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

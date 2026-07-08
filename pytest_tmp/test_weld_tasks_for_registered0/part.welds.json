@@ -1,0 +1,1 @@
+{"unit": "mm", "welds": [{"weld_id": "W0001", "status": "accepted", "polyline_points_cad": [[0, 0, 0], [10, 0, 0]]}, {"weld_id": "W0002", "status": "accepted", "polyline_points_cad": [[0, 1, 0], [10, 1, 0]]}]}

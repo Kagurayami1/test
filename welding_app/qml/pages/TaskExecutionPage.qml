@@ -25,19 +25,23 @@ Rectangle {
 
             Rectangle {
                 id: viewport
+                objectName: "simulationViewportHost"
+                property bool realSimulationActive: typeof simulationBridge !== "undefined"
+                                                    && simulationBridge.viewportAttached
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: "#111111"
+                color: realSimulationActive ? "transparent" : "#111111"
                 clip: true
 
                 gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#2a2a2a" }
-                    GradientStop { position: 1.0; color: "#111111" }
+                    GradientStop { position: 0.0; color: viewport.realSimulationActive ? "transparent" : "#2a2a2a" }
+                    GradientStop { position: 1.0; color: viewport.realSimulationActive ? "transparent" : "#111111" }
                 }
 
                 Canvas {
                     id: floorGrid
                     anchors.fill: parent
+                    visible: !viewport.realSimulationActive
                     opacity: 0.75
 
                     onPaint: {
@@ -74,6 +78,7 @@ Rectangle {
 
                 ColumnLayout {
                     anchors.centerIn: parent
+                    visible: !viewport.realSimulationActive
                     spacing: 10
 
                     ToolButton {
@@ -87,7 +92,7 @@ Rectangle {
                     }
 
                     Text {
-                        text: "3D Simulation View"
+                        text: typeof simulationBridge !== "undefined" ? simulationBridge.statusText : "3D Simulation View"
                         color: Theme.borderLight
                         font.family: Theme.fontFamily
                         font.pixelSize: 24
@@ -169,7 +174,14 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 15
 
-                PlaybackButton { text: "|<"; onClicked: taskExecutionBridge.requestAction("resetSimulation") }
+                PlaybackButton {
+                    text: "|<"
+                    onClicked: {
+                        taskExecutionBridge.requestAction("resetSimulation")
+                        if (typeof simulationBridge !== "undefined")
+                            simulationBridge.resetSimulation()
+                    }
+                }
                 PlaybackButton { text: "<<"; onClicked: taskExecutionBridge.requestAction("stepBackward") }
                 PlaybackButton {
                     text: playbackOverlayRoot.running ? "II" : ">"
@@ -178,9 +190,15 @@ Rectangle {
                     onClicked: {
                         if (playbackOverlayRoot.running) {
                             taskExecutionBridge.requestAction("pauseTask")
+                            if (typeof simulationBridge !== "undefined")
+                                simulationBridge.setPaused(true)
                             playbackOverlayRoot.running = false
                         } else {
                             taskExecutionBridge.requestAction("simulate")
+                            if (typeof simulationBridge !== "undefined") {
+                                simulationBridge.setPaused(false)
+                                simulationBridge.runPreview()
+                            }
                             playbackOverlayRoot.running = true
                         }
                     }

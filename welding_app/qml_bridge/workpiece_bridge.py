@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QRunnable, QThreadPool, QUrl, Signal, Slot
 
 from welding_app.config import WORKPIECE_STL_DIR, WORKPIECE_STL_THUMB_CACHE
 from welding_app.io.stl_catalog import (
     StlCatalogEntry,
     build_category_tree,
     import_stl_to_catalog,
+    is_thumbnail_cache_valid,
+    render_stl_thumbnail,
     remove_workpiece_entry,
     rename_workpiece_entry,
     scan_stl_directory,
@@ -16,6 +18,37 @@ from welding_app.io.stl_catalog import (
 )
 from welding_app.io.welds_catalog import load_welds_for_workpiece, welds_json_path_for_workpiece
 from welding_app.qml_bridge._list_model import DictListModel
+
+
+class _ThumbnailSignals(QObject):
+    finished = Signal(str, str, int)
+    failed = Signal(str, int)
+
+
+class _ThumbnailRunnable(QRunnable):
+    def __init__(
+        self,
+        signals: _ThumbnailSignals,
+        *,
+        entry: StlCatalogEntry,
+        cache_root: Path,
+        epoch: int,
+    ) -> None:
+        super().__init__()
+        self._signals = signals
+        self._entry = entry
+        self._cache_root = Path(cache_root)
+        self._epoch = int(epoch)
+        self.setAutoDelete(True)
+
+    def run(self) -> None:
+        try:
+            cache_path = self._entry.thumb_cache_path(self._cache_root)
+            if not is_thumbnail_cache_valid(self._entry, self._cache_root):
+                render_stl_thumbnail(self._entry.path, cache_path)
+            self._signals.finished.emit(str(self._entry.path), str(cache_path), self._epoch)
+        except Exception:
+            self._signals.failed.emit(str(self._entry.path), self._epoch)
 
 
 class WorkpieceBridge(QObject):
@@ -27,12 +60,26 @@ class WorkpieceBridge(QObject):
     actionRequested = Signal(str, object)
     operationFailed = Signal(str)
 
-    def __init__(self, workpiece_root: Path = WORKPIECE_STL_DIR) -> None:
+    def __init__(
+        self,
+        workpiece_root: Path = WORKPIECE_STL_DIR,
+        *,
+        thumbnail_cache_root: Path = WORKPIECE_STL_THUMB_CACHE,
+    ) -> None:
         super().__init__()
         self._root = Path(workpiece_root)
+        self._thumbnail_cache_root = Path(thumbnail_cache_root)
         self._entries: list[StlCatalogEntry] = []
         self._visible_entries: list[StlCatalogEntry] = []
         self._selected_path: Path | None = None
+        self._thumbnail_sources: dict[Path, str] = {}
+        self._thumbnail_failures: set[Path] = set()
+        self._thumbnail_pending: set[Path] = set()
+        self._thumbnail_epoch = 0
+        self._thread_pool = QThreadPool.globalInstance()
+        self._thumbnail_signals = _ThumbnailSignals()
+        self._thumbnail_signals.finished.connect(self._handle_thumbnail_ready)
+        self._thumbnail_signals.failed.connect(self._handle_thumbnail_failed)
         self._search_query = ""
         self._category_name = ""
         self._category_parent = ""
@@ -51,6 +98,8 @@ class WorkpieceBridge(QObject):
                 "hasWeldSidecar",
                 "weldSidecarName",
                 "weldCount",
+                "thumbnailSource",
+                "thumbnailState",
             ),
             [],
         )
@@ -94,6 +143,18 @@ class WorkpieceBridge(QObject):
         seams = load_welds_for_workpiece(entry.path)
         return len(seams or [])
 
+    @Property(str, notify=selectionChanged)
+    def selectedThumbnailSource(self) -> str:
+        entry = self._selected_entry()
+        if entry is None:
+            return ""
+        return self._thumbnail_source_for_entry(entry)
+
+    @Property(str, notify=selectionChanged)
+    def selectedKind(self) -> str:
+        entry = self._selected_entry()
+        return entry.kind.upper() if entry is not None else ""
+
     @Property(int, notify=selectionChanged)
     def selectedVisibleIndex(self) -> int:
         if self._selected_path is None:
@@ -126,6 +187,10 @@ class WorkpieceBridge(QObject):
     @Slot()
     def refreshCatalog(self) -> None:
         self._root.mkdir(parents=True, exist_ok=True)
+        self._thumbnail_cache_root.mkdir(parents=True, exist_ok=True)
+        self._thumbnail_epoch += 1
+        self._thumbnail_pending.clear()
+        self._thumbnail_failures.clear()
         self._entries = scan_stl_directory(self._root)
         if self._selected_path is None and self._entries:
             self._selected_path = self._entries[0].path
@@ -208,7 +273,8 @@ class WorkpieceBridge(QObject):
 
     @Slot(str, result=bool)
     def importWorkpiece(self, source_path: str) -> bool:
-        source = Path(source_path)
+        url = QUrl(source_path)
+        source = Path(url.toLocalFile()) if url.isLocalFile() else Path(source_path)
         if not source.is_file():
             self.operationFailed.emit("导入文件不存在")
             return False
@@ -227,6 +293,24 @@ class WorkpieceBridge(QObject):
         self.refreshCatalog()
         return True
 
+    @Slot(result=bool)
+    def importWorkpieceFromDialog(self) -> bool:
+        try:
+            from PySide6.QtWidgets import QFileDialog
+
+            source_path, _ = QFileDialog.getOpenFileName(
+                None,
+                "导入工件",
+                str(Path.home()),
+                "工件文件 (*.stl *.pcd);;STL 模型 (*.stl);;PCD 点云 (*.pcd)",
+            )
+        except Exception as exc:
+            self.operationFailed.emit(str(exc))
+            return False
+        if not source_path:
+            return False
+        return self.importWorkpiece(source_path)
+
     @Slot(str)
     def requestAction(self, action: str) -> None:
         payload = {}
@@ -234,6 +318,18 @@ class WorkpieceBridge(QObject):
         if entry is not None:
             payload = {"path": str(entry.path), "name": entry.name}
         self.actionRequested.emit(action, payload)
+
+    @Slot(int)
+    def requestThumbnail(self, row: int) -> None:
+        if not 0 <= row < len(self._visible_entries):
+            return
+        self._request_thumbnail_for_entry(self._visible_entries[row])
+
+    @Slot()
+    def requestSelectedThumbnail(self) -> None:
+        entry = self._selected_entry()
+        if entry is not None:
+            self._request_thumbnail_for_entry(entry)
 
     def _selected_entry(self) -> StlCatalogEntry | None:
         if self._selected_path is None:
@@ -306,6 +402,7 @@ class WorkpieceBridge(QObject):
         for entry in self._visible_entries:
             sidecar = welds_json_path_for_workpiece(entry.path)
             seams = load_welds_for_workpiece(entry.path)
+            thumb_source = self._thumbnail_source_for_entry(entry)
             rows.append(
                 {
                     "name": entry.name,
@@ -320,6 +417,91 @@ class WorkpieceBridge(QObject):
                     "hasWeldSidecar": sidecar.is_file(),
                     "weldSidecarName": sidecar.name if sidecar.is_file() else "",
                     "weldCount": len(seams or []),
+                    "thumbnailSource": thumb_source,
+                    "thumbnailState": self._thumbnail_state_for_entry(entry, thumb_source),
                 }
             )
         return rows
+
+    def _thumbnail_source_for_entry(self, entry: StlCatalogEntry) -> str:
+        if entry.kind != "stl":
+            return ""
+        path = entry.path.resolve()
+        source = self._thumbnail_sources.get(path)
+        if source:
+            return source
+        try:
+            if is_thumbnail_cache_valid(entry, self._thumbnail_cache_root):
+                source = QUrl.fromLocalFile(str(entry.thumb_cache_path(self._thumbnail_cache_root))).toString()
+                self._thumbnail_sources[path] = source
+                return source
+        except OSError:
+            return ""
+        return ""
+
+    def _thumbnail_state_for_entry(self, entry: StlCatalogEntry, source: str) -> str:
+        path = entry.path.resolve()
+        if entry.kind != "stl":
+            return "unsupported"
+        if source:
+            return "ready"
+        if path in self._thumbnail_failures:
+            return "failed"
+        if path in self._thumbnail_pending:
+            return "loading"
+        return "idle"
+
+    def _request_thumbnail_for_entry(self, entry: StlCatalogEntry) -> None:
+        if entry.kind != "stl":
+            return
+        path = entry.path.resolve()
+        source = self._thumbnail_source_for_entry(entry)
+        if source:
+            self._update_thumbnail_row(path, source, "ready")
+            return
+        if path in self._thumbnail_pending:
+            return
+        self._thumbnail_pending.add(path)
+        self._thumbnail_failures.discard(path)
+        self._update_thumbnail_row(path, "", "loading")
+        self._thread_pool.start(
+            _ThumbnailRunnable(
+                self._thumbnail_signals,
+                entry=entry,
+                cache_root=self._thumbnail_cache_root,
+                epoch=self._thumbnail_epoch,
+            )
+        )
+
+    @Slot(str, str, int)
+    def _handle_thumbnail_ready(self, path_text: str, cache_text: str, epoch: int) -> None:
+        if epoch != self._thumbnail_epoch:
+            return
+        path = Path(path_text).resolve()
+        self._thumbnail_pending.discard(path)
+        source = QUrl.fromLocalFile(cache_text).toString()
+        self._thumbnail_sources[path] = source
+        self._update_thumbnail_row(path, source, "ready")
+
+    @Slot(str, int)
+    def _handle_thumbnail_failed(self, path_text: str, epoch: int) -> None:
+        if epoch != self._thumbnail_epoch:
+            return
+        path = Path(path_text).resolve()
+        self._thumbnail_pending.discard(path)
+        self._thumbnail_failures.add(path)
+        self._update_thumbnail_row(path, "", "failed")
+
+    def _update_thumbnail_row(self, path: Path, source: str, state: str) -> None:
+        for index, entry in enumerate(self._visible_entries):
+            if entry.path.resolve() == path:
+                self.workpieceModel.update_row(
+                    index,
+                    {
+                        "thumbnailSource": source,
+                        "thumbnailState": state,
+                    },
+                )
+                break
+        if self._selected_path is not None and self._selected_path.resolve() == path:
+            self.selectionChanged.emit()

@@ -1,8 +1,16 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QCoreApplication
+from PySide6.QtCore import QObject, QCoreApplication, QUrl, Signal
 
-from welding_app.qml_bridge import AppBridge, DeviceBridge, LogModel, TaskExecutionBridge, WorkpieceBridge
+from welding_app.io.stl_catalog import scan_stl_directory
+from welding_app.qml_bridge import (
+    AppBridge,
+    DeviceBridge,
+    LogModel,
+    SimulationBridge,
+    TaskExecutionBridge,
+    WorkpieceBridge,
+)
 
 
 def _app() -> QCoreApplication:
@@ -108,6 +116,52 @@ def test_workpiece_bridge_scans_stl_and_pcd(tmp_path) -> None:
     assert bridge.visibleCount == 2
 
 
+def test_workpiece_bridge_exposes_cached_thumbnail_source(tmp_path) -> None:
+    _app()
+    stl_path = tmp_path / "part_a.stl"
+    thumb_root = tmp_path / "thumbs"
+    stl_path.write_text("solid part_a\nendsolid part_a\n", encoding="utf-8")
+    entry = scan_stl_directory(tmp_path)[0]
+    thumb_path = entry.thumb_cache_path(thumb_root)
+    thumb_path.parent.mkdir(parents=True, exist_ok=True)
+    thumb_path.write_bytes(b"cached-thumbnail")
+
+    bridge = WorkpieceBridge(tmp_path, thumbnail_cache_root=thumb_root)
+
+    assert bridge.workpieceModel.rowCount() == 1
+    source = _role_value(bridge.workpieceModel, 0, "thumbnailSource")
+    assert source.startswith("file:///")
+    assert source.endswith(".png")
+    assert _role_value(bridge.workpieceModel, 0, "thumbnailState") == "ready"
+    assert bridge.selectedThumbnailSource == source
+    assert bridge.selectedKind == "STL"
+
+
+def test_workpiece_bridge_imports_external_stl_and_pcd_url(tmp_path) -> None:
+    _app()
+    catalog_root = tmp_path / "catalog"
+    source_root = tmp_path / "source"
+    source_root.mkdir()
+    stl_source = source_root / "external_part.stl"
+    pcd_source = source_root / "external_cloud.pcd"
+    stl_source.write_text("solid external_part\nendsolid external_part\n", encoding="utf-8")
+    pcd_source.write_text("# .PCD v0.7\nDATA ascii\n", encoding="utf-8")
+
+    bridge = WorkpieceBridge(catalog_root)
+
+    assert bridge.importWorkpiece(str(stl_source)) is True
+    assert (catalog_root / "external_part.stl").is_file()
+    assert bridge.selectedName == "external_part"
+
+    assert bridge.importWorkpiece(QUrl.fromLocalFile(str(pcd_source)).toString()) is True
+    assert (catalog_root / "external_cloud.pcd").is_file()
+    assert bridge.selectedName == "external_cloud"
+    assert {
+        _role_value(bridge.workpieceModel, row, "kind")
+        for row in range(bridge.workpieceModel.rowCount())
+    } == {"STL", "PCD"}
+
+
 def test_workpiece_bridge_renames_and_deletes_selected(tmp_path) -> None:
     _app()
     (tmp_path / "part_a.stl").write_text("solid part_a\nendsolid part_a\n", encoding="utf-8")
@@ -157,3 +211,79 @@ def test_device_bridge_exposes_p5_models() -> None:
 
     assert bridge.reportBarModel.rowCount() == 2
     assert bridge.reportStatsModel.rowCount() >= 10
+
+
+class _FakeSimulationView(QObject):
+    logMessage = Signal(str, str)
+    modelLoaded = Signal(str)
+    realRobotMirrorDisabledForSimTest = Signal()
+    realRobotTcpMirrorDisabledForSimTest = Signal()
+    simulationPauseStateChanged = Signal(bool)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.loaded_models: list[str] = []
+        self.reset_count = 0
+        self.paused_states: list[bool] = []
+        self.joint_targets: list[tuple[float, ...]] = []
+        self.preview_count = 0
+        self.joint_mirror_states: list[bool] = []
+        self.tcp_mirror_states: list[bool] = []
+
+    def load_model(self, model_key: str) -> bool:
+        self.loaded_models.append(model_key)
+        self.modelLoaded.emit(model_key)
+        return True
+
+    def reset_simulation(self) -> None:
+        self.reset_count += 1
+
+    def set_paused(self, paused: bool) -> None:
+        self.paused_states.append(paused)
+        self.simulationPauseStateChanged.emit(paused)
+
+    def apply_simulation_joint_targets_degrees(self, degrees: object) -> None:
+        self.joint_targets.append(tuple(float(value) for value in degrees))
+
+    def run_weld_preview(self) -> None:
+        self.preview_count += 1
+
+    def set_real_robot_joint_mirror_enabled(self, enabled: bool) -> None:
+        self.joint_mirror_states.append(enabled)
+
+    def set_real_robot_tcp_mirror_enabled(self, enabled: bool) -> None:
+        self.tcp_mirror_states.append(enabled)
+
+
+def test_simulation_bridge_routes_qml_actions_to_view() -> None:
+    _app()
+    logs = LogModel()
+    bridge = SimulationBridge(logs)
+    view = _FakeSimulationView()
+
+    bridge.attach_view(view)
+    assert bridge.viewportAttached is True
+
+    assert bridge.loadModel("jaka_A5_rvbust") is True
+    assert view.loaded_models == ["jaka_A5_rvbust"]
+    assert bridge.currentModelKey == "jaka_A5_rvbust"
+
+    bridge.handleTaskAction("resetSimulation", {})
+    assert view.reset_count == 1
+
+    bridge.handleTaskAction("pauseTask", {})
+    bridge.handleTaskAction("resumeTask", {})
+    assert view.paused_states[-2:] == [True, False]
+
+    for idx, value in enumerate((1, 2, 3, 4, 5, 6)):
+        bridge.setJointValue(idx, float(value))
+    bridge.handleTaskAction("simulateJointMove", {})
+    assert view.joint_targets[-1] == (1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
+
+    bridge.handleTaskAction("simulate", {})
+    assert view.preview_count == 1
+
+    bridge.setTcpMirrorEnabled(True)
+    bridge.setJointMirrorEnabled(True)
+    assert view.tcp_mirror_states[-1] is False
+    assert view.joint_mirror_states[-1] is True

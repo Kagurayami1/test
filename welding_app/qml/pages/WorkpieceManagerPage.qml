@@ -9,7 +9,17 @@ Rectangle {
     id: root
 
     property bool largePreview: false
-    property bool detailVisible: workpieceBridge.selectedName !== ""
+    property string closedDetailPath: ""
+    readonly property bool detailVisible: workpieceBridge.selectedPath !== ""
+                                           && root.closedDetailPath !== workpieceBridge.selectedPath
+
+    function openDetailForCurrentSelection() {
+        root.closedDetailPath = ""
+    }
+
+    function closeDetailForCurrentSelection() {
+        root.closedDetailPath = workpieceBridge.selectedPath
+    }
 
     color: Theme.bgMain
 
@@ -27,8 +37,28 @@ Rectangle {
             anchors.fill: parent
             spacing: 0
 
+            property string detailPath: ""
+            property string detailName: ""
+            property string detailFormat: ""
+            property string detailModifiedTime: ""
+            property string detailWeldSidecarName: ""
+            property string detailThumbnailSource: ""
+            property int detailWeldCount: 0
+
+            Component.onCompleted: syncDetail()
+
+            function syncDetail() {
+                var nextPath = workpieceBridge.selectedPath
+                detailPath = nextPath
+                detailName = workpieceBridge.selectedName
+                detailFormat = workpieceBridge.selectedFormat
+                detailModifiedTime = workpieceBridge.selectedModifiedTime
+                detailWeldSidecarName = workpieceBridge.selectedWeldSidecarName
+                detailWeldCount = workpieceBridge.selectedWeldCount
+                detailThumbnailSource = workpieceBridge.selectedThumbnailSource
+            }
+
             function revealWorkpiece(row) {
-                root.detailVisible = true
                 Qt.callLater(function() {
                     var target = row >= 0 ? row : workpieceBridge.selectedVisibleIndex
                     if (target < 0 || target >= grid.count) {
@@ -50,7 +80,9 @@ Rectangle {
                 target: workpieceBridge
 
                 function onSelectionChanged() {
+                    defaultRoot.syncDetail()
                     defaultRoot.revealWorkpiece(workpieceBridge.selectedVisibleIndex)
+                    workpieceBridge.requestSelectedThumbnail()
                 }
             }
 
@@ -58,6 +90,7 @@ Rectangle {
                 Layout.preferredWidth: 250
                 Layout.fillHeight: true
                 onWorkpiecePicked: function(row) {
+                    root.openDetailForCurrentSelection()
                     defaultRoot.revealWorkpiece(row)
                 }
             }
@@ -86,12 +119,12 @@ Rectangle {
                             elide: Text.ElideRight
                         }
 
-                        ToolbarButton { text: "+ 新增"; onClicked: workpieceBridge.requestAction("add-workpiece") }
+                        ToolbarButton { text: "+ 新增"; onClicked: workpieceBridge.importWorkpieceFromDialog() }
                         ToolbarButton {
                             text: "重命名"
                             enabled: workpieceBridge.selectedName !== ""
                             onClicked: {
-                                root.detailVisible = true
+                                root.openDetailForCurrentSelection()
                                 detailPanel.openRenameDialog()
                             }
                         }
@@ -99,7 +132,7 @@ Rectangle {
                             text: "删除"
                             enabled: workpieceBridge.selectedName !== ""
                             onClicked: {
-                                root.detailVisible = true
+                                root.openDetailForCurrentSelection()
                                 detailPanel.openDeleteDialog()
                             }
                         }
@@ -149,12 +182,18 @@ Rectangle {
                                 selected: model.selected
                                 hasWeldSidecar: model.hasWeldSidecar
                                 weldCount: model.weldCount
+                                thumbnailSource: model.thumbnailSource
+                                thumbnailState: model.thumbnailState
+                                Component.onCompleted: workpieceBridge.requestThumbnail(index)
                                 onClicked: {
                                     workpieceBridge.selectWorkpiece(index)
-                                    root.detailVisible = true
+                                    root.openDetailForCurrentSelection()
+                                    workpieceBridge.requestThumbnail(index)
                                 }
                                 onDoubleClicked: {
                                     workpieceBridge.selectWorkpiece(index)
+                                    root.openDetailForCurrentSelection()
+                                    workpieceBridge.requestThumbnail(index)
                                     root.largePreview = true
                                 }
                             }
@@ -175,11 +214,27 @@ Rectangle {
 
             WorkpieceDetailPanel {
                 id: detailPanel
-                Layout.preferredWidth: 320
+                readonly property bool panelOpen: root.detailVisible && workpieceBridge.selectedName !== ""
+
+                Layout.preferredWidth: panelOpen ? 320 : 0
+                Layout.maximumWidth: panelOpen ? 320 : 0
+                Layout.minimumWidth: 0
                 Layout.fillHeight: true
-                visible: root.detailVisible && workpieceBridge.selectedName !== ""
-                onClosed: root.detailVisible = false
-                onLargePreviewRequested: root.largePreview = true
+                visible: panelOpen
+                workpieceName: defaultRoot.detailName
+                workpiecePath: defaultRoot.detailPath
+                workpieceFormat: defaultRoot.detailFormat
+                modifiedTime: defaultRoot.detailModifiedTime
+                weldSidecarName: defaultRoot.detailWeldSidecarName
+                weldCount: defaultRoot.detailWeldCount
+                previewSource: defaultRoot.detailThumbnailSource
+                onClosed: {
+                    root.closeDetailForCurrentSelection()
+                }
+                onLargePreviewRequested: {
+                    workpieceBridge.requestSelectedThumbnail()
+                    root.largePreview = true
+                }
             }
         }
     }
@@ -279,6 +334,7 @@ Rectangle {
                     width: Math.min(parent.width * 0.42, 360)
                     height: width
                     opacity: 0.55
+                    visible: workpieceBridge.selectedThumbnailSource.length === 0
 
                     onPaint: {
                         var ctx = getContext("2d")
@@ -309,6 +365,16 @@ Rectangle {
 
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
+                }
+
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: 30
+                    visible: workpieceBridge.selectedThumbnailSource.length > 0
+                    source: workpieceBridge.selectedThumbnailSource
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    asynchronous: true
                 }
 
                 Text {

@@ -143,18 +143,19 @@ def import_stl_to_catalog(
     subcategory: str | None,
 ) -> Path:
     source = Path(source)
-    if source.suffix.lower() != ".stl":
-        raise ValueError("仅支持导入 .stl 文件")
+    suffix = source.suffix.lower()
+    if suffix not in _WORKPIECE_SUFFIXES:
+        raise ValueError("仅支持导入 .stl / .pcd 文件")
     dest_dir = catalog_import_dir(stl_root, category, subcategory)
     dest_dir.mkdir(parents=True, exist_ok=True)
     stem = source.stem
     err = validate_workpiece_stem(stem)
     if err:
         raise ValueError(err)
-    dest = dest_dir / f"{stem}.stl"
+    dest = dest_dir / f"{stem}{suffix}"
     counter = 1
     while dest.exists():
-        dest = dest_dir / f"{stem}_{counter}.stl"
+        dest = dest_dir / f"{stem}_{counter}{suffix}"
         counter += 1
     shutil.copy2(source, dest)
     return dest.resolve()

@@ -24,7 +24,7 @@ Agent 的开发行为、记录方式、测试要求、结构继承规则统一�
 | P3 | 任务执行主工作台 | 最高 | 已完成 | 主页面按 `cankao` 完成三栏布局、右侧 Accordion、底部监控、视口浮层。 |
 | P4 | 工件管理页 | 高 | 已完成 | 左分类、中卡片、右详情、大窗口预览与参考页一致，复用现有工件扫描能力。 |
 | P5 | 设备管理、全局参数、生产报表 | 中 | 已完成 | 次级页面可从工具栏进入，已完成参考布局和可用数据占位。 |
-| P6 | 收口、验收与迁移清理 | 中 | 未开始 | QML 入口可稳定运行；旧 QWidget 页面决定保留、下线或仅作兼容入口。 |
+| P6 | 收口、验收与迁移清理 | 中 | 已完成 | QML 入口可稳定运行；旧 QWidget 页面决定保留、下线或仅作兼容入口。 |
 
 ## P0 参考定标与字典
 
@@ -152,7 +152,7 @@ qml/components/WeldTaskTable.qml
 
 **关键策略**
 
-- `SimulationView` / `GeometryView` 短期保留 QWidget 体系，QML 先承载外壳和控制层。
+- `SimulationView` / `GeometryView` 保留 QWidget 体系；任务执行页已通过 `QQuickWidget` 混合承载现有 MuJoCo `SimulationView`，QML 负责外壳、浮层和控制层。
 - 轴点动、轴监视当前没有完整主界面后端，第一版只做占位或只读显示，不接真实运动命令。
 - 焊机、电流、电压没有真实接入时，显示“未接入”或“模拟值”。
 
@@ -241,20 +241,21 @@ qml/panels/WorkpieceWeldToolbar.qml
 
 **重点工作**
 
-1. 入口选择： `main.py` 暂时不切到 QML，撰写 `main_qml.py` 作为新入口。
-2. 旧 QWidget 页面处理：保留兼容、逐步下线、或只保留 3D viewport host。
+1. 入口选择：`main.py` 继续保留旧 QWidget 兼容入口，`main_qml.py` 作为 QML 长期维护入口，`start_qml.bat` 指向该入口。
+2. 旧 QWidget 页面处理：主任务页保留 `SimulationView` 作为 QML 混合视口 host，其它旧 QWidget 页面作为兼容/回退入口保留。
 3. 样式清理：QML 主题归 `Theme.qml`，旧 QSS 只服务旧 QWidget。
 4. 文档补齐：README、启动方式、开发规范、对不上的能力清单。
-5. 验收截图：主任务页、工件管理页、设备页、参数页、报表页。
+5. 验收截图：主任务页、工件管理页、设备页、参数页、报表页；当前用 offscreen 加载与专项测试替代自动截图，真实窗口仍建议人工复核。
 
 **完成标准**
 
 - QML 主入口稳定启动。
 - 主工作流可以从任务执行到工件预览、设备查看、参数入口闭环。
+- 工件管理页可以显示 `resources/stl/` 中具体 STL 的真实缩略图；PCD 保持类型占位。
 - 现有核心测试通过，至少运行与改动相关的测试。
 - 新旧入口关系在 README 中写清楚。
 
-**状态**：未开始。
+**状态**：已完成。
 
 ## 当前优先级清单
 
@@ -269,13 +270,13 @@ qml/panels/WorkpieceWeldToolbar.qml
 | 7 | 接右侧控制动作 | `RightControlSidebar.qml`、`TaskExecutionBridge` | 已完成 |
 | 8 | 做工件管理 QML 页 | `WorkpieceManagerPage.qml`、`workpiece_bridge.py` | 已完成 |
 | 9 | 做设备/参数/报表 QML 页 | `DeviceManagementPage.qml`、`GlobalParamsPage.qml`、`ProductionReportPage.qml` | 已完成 |
-| 10 | 验收和入口切换 | `main.py`、`README.md`、测试 | 未开始 |
+| 10 | 验收和入口切换 | `main_qml.py`、`README.md`、测试 | 已完成 |
 
 ## 暂缓和占位项
 
 | 项 | 原因 | 当前处理 |
 | --- | --- | --- |
-| 纯 QML 3D 视口 | MuJoCo/PyVista 当前是 QWidget/OpenGL 体系，直接迁移风险高 | 保留 QWidget 视口，QML 先做外壳。 |
+| 纯 QML 3D 视口 | MuJoCo/PyVista 当前是 QWidget/OpenGL 体系，直接迁移风险高 | 不重写为纯 QML；当前通过 `QQuickWidget` 混合承载 QWidget `SimulationView`，模型加载、复位、暂停/继续和仿真关节测试已接入。 |
 | 轴点动真实控制 | 当前主界面没有完整真实运动命令链，安全风险高 | 先占位或只读，接真实命令前单独评审。 |
 | 轴监视面板 | 当前无独立 UI，需从硬件轮询整理数据 | 二期接 Bridge。 |
 | 焊机真实状态 | 焊机后端未接入 | 显示未接入或模拟值。 |

@@ -6,6 +6,14 @@ import theme 1.0
 Rectangle {
     id: root
 
+    property string workpieceName: workpieceBridge.selectedName
+    property string workpiecePath: workpieceBridge.selectedPath
+    property string workpieceFormat: workpieceBridge.selectedFormat
+    property string modifiedTime: workpieceBridge.selectedModifiedTime
+    property string weldSidecarName: workpieceBridge.selectedWeldSidecarName
+    property int weldCount: workpieceBridge.selectedWeldCount
+    property string previewSource: workpieceBridge.selectedThumbnailSource
+
     signal closed()
     signal largePreviewRequested()
 
@@ -31,7 +39,7 @@ Rectangle {
 
             Text {
                 Layout.fillWidth: true
-                text: workpieceBridge.selectedName || "未选择工件"
+                text: root.workpieceName || "未选择工件"
                 color: "white"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeLarge
@@ -82,6 +90,7 @@ Rectangle {
                 width: Math.min(parent.width * 0.75, 190)
                 height: width
                 opacity: 0.7
+                visible: root.previewSource.length === 0
 
                 onPaint: {
                     var ctx = getContext("2d")
@@ -114,6 +123,17 @@ Rectangle {
                 onHeightChanged: requestPaint()
             }
 
+            Image {
+                anchors.fill: parent
+                anchors.margins: 12
+                visible: root.previewSource.length > 0
+                source: root.previewSource
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                asynchronous: true
+                cache: false
+            }
+
             Text {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
@@ -138,14 +158,14 @@ Rectangle {
                 anchors.margins: 10
                 spacing: 7
 
-                DetailLine { label: "工件名称:"; value: workpieceBridge.selectedName }
-                DetailLine { label: "文件位置:"; value: workpieceBridge.selectedPath; wrap: true }
-                DetailLine { label: "格式:"; value: workpieceBridge.selectedFormat }
-                DetailLine { label: "修改时间:"; value: workpieceBridge.selectedModifiedTime }
+                DetailLine { label: "工件名称:"; value: root.workpieceName }
+                DetailLine { label: "文件位置:"; value: root.workpiecePath; wrap: true }
+                DetailLine { label: "格式:"; value: root.workpieceFormat }
+                DetailLine { label: "修改时间:"; value: root.modifiedTime }
                 DetailLine {
                     label: "焊缝文件:"
-                    value: workpieceBridge.selectedWeldSidecarName + " / " + workpieceBridge.selectedWeldCount + " 条"
-                    valueColor: workpieceBridge.selectedWeldCount > 0 ? Theme.statusGreen : Theme.textSecondary
+                    value: root.weldSidecarName + " / " + root.weldCount + " 条"
+                    valueColor: root.weldCount > 0 ? Theme.statusGreen : Theme.textSecondary
                 }
             }
         }

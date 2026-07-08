@@ -1,0 +1,8 @@
+
+<mujoco>
+  <worldbody>
+    <body name="Link_6">
+      <site name="attachment_site" pos="0 0 -0.040"/>
+    </body>
+  </worldbody>
+</mujoco>

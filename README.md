@@ -23,6 +23,13 @@ cd /d D:\QHY\visiable-weld-robot
 .\.venv\Scripts\python.exe main.py
 ```
 
+P6 后 QML 重构版是长期维护主入口，旧 QWidget 入口继续保留作兼容和回退：
+
+```powershell
+cd /d D:\QHY\visiable-weld-robot
+.\.venv\Scripts\python.exe main_qml.py
+```
+
 如果 `.venv` 被删除，可用现有 Conda 环境重建一次：
 
 ```powershell
@@ -38,7 +45,7 @@ cd /d D:\QHY\visiable-weld-robot
 .\start.bat
 ```
 
-QML 重构入口使用：
+QML 批处理入口使用：
 
 ```powershell
 cd /d D:\QHY\visiable-weld-robot

@@ -318,18 +318,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         
         # 设置相机
         self.camera = mujoco.MjvCamera()
-        mujoco.mjv_defaultFreeCamera(self.core.model, self.camera)
-        
-        # 根据模型类型调整相机
-        if model_key in ["go2", "spot"]:
-            self.camera.distance = 3.5
-            self.camera.azimuth = 90
-            self.camera.elevation = -15
-            self.camera.lookat[2] = 0.5
-        else:
-            self.camera.distance = 2.2
-            self.camera.azimuth = 145
-            self.camera.elevation = -20
+        self._reset_camera_for_model(model_key)
         
         self.opt = mujoco.MjvOption()
         mujoco.mjv_defaultOption(self.opt)
@@ -374,16 +363,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self.context = mujoco.MjrContext(self.core.model, mujoco.mjtFontScale.mjFONTSCALE_150)
         self._last_viewport_size = (0, 0)
         # 重置相机
-        mujoco.mjv_defaultFreeCamera(self.core.model, self.camera)
-        if model_key in ["go2", "spot"]:
-            self.camera.distance = 3.5
-            self.camera.azimuth = 90
-            self.camera.elevation = -15
-            self.camera.lookat[2] = 0.5
-        else:
-            self.camera.distance = 2.2
-            self.camera.azimuth = 145
-            self.camera.elevation = -20
+        self._reset_camera_for_model(model_key)
         self._enable_ground_reflection()
         self._ghost_data = None
         self._goal_drag_data = None
@@ -495,8 +475,65 @@ class MuJoCoGLWidget(QOpenGLWidget):
             radius = 0.35
         self.camera.lookat[:] = center
         # 视距过小会把相机放进点云内部，导致整团点被近裁剪面裁掉。
-        self.camera.distance = float(np.clip(max(radius * 4.5, 1.8), 1.8, 8.0))
+        self.camera.distance = self._clamped_camera_distance(max(radius * 4.5, 1.8))
         self.camera.elevation = -22.0
+
+    def _model_focus_bounds(self) -> tuple[np.ndarray, float]:
+        """Return a stable focus point/radius for the currently loaded model."""
+        if self.core is None:
+            return np.zeros(3, dtype=np.float64), 1.0
+
+        chunks: list[np.ndarray] = []
+        if self.core.model.ngeom > 0:
+            chunks.append(np.asarray(self.core.data.geom_xpos, dtype=np.float64))
+        if self.core.model.nbody > 1:
+            chunks.append(np.asarray(self.core.data.xpos[1:], dtype=np.float64))
+
+        if chunks:
+            points = np.vstack(chunks)
+            points = points[np.isfinite(points).all(axis=1)]
+        else:
+            points = np.empty((0, 3), dtype=np.float64)
+
+        if points.size == 0:
+            center = np.asarray(self.core.model.stat.center, dtype=np.float64).copy()
+            radius = max(float(self.core.model.stat.extent) * 0.5, 0.5)
+            return center, radius
+
+        mins = points.min(axis=0)
+        maxs = points.max(axis=0)
+        center = (mins + maxs) * 0.5
+        radius = float(np.linalg.norm(maxs - mins) * 0.5)
+        if not math.isfinite(radius) or radius < 0.05:
+            radius = max(float(self.core.model.stat.extent) * 0.5, 0.5)
+        return center, radius
+
+    def _camera_distance_limits(self) -> tuple[float, float]:
+        if self.core is None:
+            return 0.15, 12.0
+        extent = max(float(self.core.model.stat.extent), 0.5)
+        return max(0.12, extent * 0.12), max(2.5, extent * 8.0)
+
+    def _clamped_camera_distance(self, distance: float) -> float:
+        lo, hi = self._camera_distance_limits()
+        return float(np.clip(distance, lo, hi))
+
+    def _reset_camera_for_model(self, model_key: str) -> None:
+        if self.core is None or self.camera is None:
+            return
+        mujoco.mjv_defaultFreeCamera(self.core.model, self.camera)
+        center, radius = self._model_focus_bounds()
+        self.camera.lookat[:] = center
+        if model_key in ["go2", "spot"]:
+            self.camera.distance = self._clamped_camera_distance(max(radius * 4.4, 3.0))
+            self.camera.azimuth = 90
+            self.camera.elevation = -15
+            self.camera.lookat[2] = max(float(self.camera.lookat[2]), 0.45)
+        else:
+            self.camera.distance = self._clamped_camera_distance(max(radius * 4.2, 1.8))
+            self.camera.azimuth = 135
+            self.camera.elevation = -22
+            self.camera.lookat[2] = max(float(self.camera.lookat[2]), 0.22)
 
     def step_simulation(self):
         """步进仿真"""
@@ -764,6 +801,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
             self._last_viewport_size = (w, h)
         
     def mousePressEvent(self, event):
+        self.setFocus(Qt.FocusReason.MouseFocusReason)
         self.last_pos = event.pos()
         if event.button() == Qt.LeftButton:
             self.left_pressed = True
@@ -774,6 +812,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         elif event.button() == Qt.MiddleButton:
             self.middle_pressed = True
         self.mouse_3d_pos = self._get_mouse_3d_pos(event.pos())
+        event.accept()
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -783,6 +822,9 @@ class MuJoCoGLWidget(QOpenGLWidget):
             self.right_pressed = False
         elif event.button() == Qt.MiddleButton:
             self.middle_pressed = False
+        if not (self.left_pressed or self.right_pressed or self.middle_pressed):
+            self.last_pos = None
+        event.accept()
 
     def mouseMoveEvent(self, event):
         if self.last_pos is None or self.camera is None:
@@ -797,35 +839,59 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 and self._ik_target is not None):
             self._update_tcp_drag(pos)
             self.last_pos = pos
+            self.update()
+            event.accept()
             return
 
         if self.left_pressed or self.right_pressed or self.middle_pressed:
-            w, h = self.width(), self.height()
-            if self.left_pressed and self.drag_mode is None:
+            w, h = max(self.width(), 1), max(self.height(), 1)
+            shift_pan = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+            if self.drag_mode is not None:
+                if self.right_pressed:
+                    action = mujoco.mjtMouse.mjMOUSE_ROTATE_V
+                elif self.middle_pressed or (self.left_pressed and shift_pan):
+                    action = mujoco.mjtMouse.mjMOUSE_MOVE_H
+                else:
+                    self.last_pos = pos
+                    event.accept()
+                    return
+            elif self.middle_pressed or (self.left_pressed and shift_pan):
+                action = mujoco.mjtMouse.mjMOUSE_MOVE_H
+            elif self.left_pressed:
                 action = mujoco.mjtMouse.mjMOUSE_ROTATE_V
             elif self.right_pressed:
                 action = mujoco.mjtMouse.mjMOUSE_ZOOM
-            elif self.middle_pressed:
-                action = mujoco.mjtMouse.mjMOUSE_MOVE_H
             else:
                 self.last_pos = pos
+                event.accept()
                 return
             mujoco.mjv_moveCamera(
                 self.core.model, action, dx / w, dy / h,
                 self.scene, self.camera,
             )
+            self.camera.distance = self._clamped_camera_distance(self.camera.distance)
+            self.update()
         else:
             self.mouse_3d_pos = self._get_mouse_3d_pos(pos)
             if self.drag_mode is not None:
                 self._gizmo_hover_axis = self._hit_test_gizmo(pos)
         self.last_pos = pos
+        event.accept()
         
     def wheelEvent(self, event):
         """鼠标滚轮事件"""
         if self.camera is None:
             return
-        delta = event.angleDelta().y() / 120
-        self.camera.distance *= (0.9 if delta > 0 else 1.1)
+        angle_steps = event.angleDelta().y() / 120.0
+        pixel_steps = event.pixelDelta().y() / 120.0 if event.pixelDelta().y() else 0.0
+        steps = angle_steps if abs(angle_steps) > 1e-6 else pixel_steps
+        if abs(steps) < 1e-6:
+            return
+        self.camera.distance = self._clamped_camera_distance(
+            self.camera.distance * math.pow(0.88, steps)
+        )
+        self.update()
+        event.accept()
         
     def handle_key(self, key: int) -> bool:
         """处理仿真相关按键，返回 True 表示已处理。供主窗口转发按键时调用。"""
@@ -1575,7 +1641,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         return self._get_ee_pos()
 
     def _gizmo_length(self) -> float:
-        return max(0.06, self.camera.distance * 0.07) if self.camera else 0.1
+        return max(0.08, self.camera.distance * 0.09) if self.camera else 0.12
 
     def _draw_gizmo(self) -> None:
         if self.drag_mode is None or self.core is None or self.scene is None:
@@ -1681,7 +1747,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         if origin_s is None:
             return -1
         mx = np.array([mouse_pos.x(), mouse_pos.y()])
-        threshold = 18.0
+        threshold = 26.0
         best_ax, best_d = -1, threshold
         for i in range(3):
             tip = ee + self._GIZMO_AXES[i] * gl

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mujoco><include file="D:/QHY/visiable-weld-robot/pytest_tmp/test_inject_tool_tcp_marker_pa0/scene_out_robot_tool_tcp.xml" /><worldbody /></mujoco>

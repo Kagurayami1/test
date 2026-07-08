@@ -68,18 +68,40 @@ Rectangle {
                     PanelButton {
                         text: "加载"
                         Layout.preferredWidth: 54
-                        onClicked: taskExecutionBridge.loadSimulationModelAction()
+                        onClicked: {
+                            taskExecutionBridge.loadSimulationModelAction()
+                            if (typeof simulationBridge !== "undefined")
+                                simulationBridge.loadModel(taskExecutionBridge.selectedModelKey)
+                        }
                     }
 
                     PanelButton {
                         text: "复位"
                         Layout.preferredWidth: 54
-                        onClicked: taskExecutionBridge.requestAction("resetSimulation")
+                        onClicked: {
+                            taskExecutionBridge.requestAction("resetSimulation")
+                            if (typeof simulationBridge !== "undefined")
+                                simulationBridge.resetSimulation()
+                        }
                     }
                 }
 
-                CheckBoxLine { text: "实机关节同步到仿真" }
-                CheckBoxLine { text: "实机 TCP 同步到仿真" }
+                CheckBoxLine {
+                    text: "实机关节同步到仿真"
+                    checked: typeof simulationBridge !== "undefined" && simulationBridge.jointMirrorEnabled
+                    onToggled: {
+                        if (typeof simulationBridge !== "undefined")
+                            simulationBridge.setJointMirrorEnabled(checked)
+                    }
+                }
+                CheckBoxLine {
+                    text: "实机 TCP 同步到仿真"
+                    checked: typeof simulationBridge !== "undefined" && simulationBridge.tcpMirrorEnabled
+                    onToggled: {
+                        if (typeof simulationBridge !== "undefined")
+                            simulationBridge.setTcpMirrorEnabled(checked)
+                    }
+                }
             }
 
             AccordionSection {
@@ -91,19 +113,23 @@ Rectangle {
                     rowSpacing: 6
                     columnSpacing: 8
 
-                    JointInput { label: "J1°"; value: "-2.000" }
-                    JointInput { label: "J2°"; value: "-1.000" }
-                    JointInput { label: "J3°"; value: "0.000" }
-                    JointInput { label: "J4°"; value: "0.000" }
-                    JointInput { label: "J5°"; value: "0.000" }
-                    JointInput { label: "J6°"; value: "0.000" }
+                    JointInput { label: "J1°"; jointIndex: 0; value: "0.000" }
+                    JointInput { label: "J2°"; jointIndex: 1; value: "0.000" }
+                    JointInput { label: "J3°"; jointIndex: 2; value: "0.000" }
+                    JointInput { label: "J4°"; jointIndex: 3; value: "0.000" }
+                    JointInput { label: "J5°"; jointIndex: 4; value: "0.000" }
+                    JointInput { label: "J6°"; jointIndex: 5; value: "0.000" }
                 }
 
                 PanelButton {
                     text: "关节运动到该点 (仿真)"
                     primary: true
                     width: parent.width
-                    onClicked: taskExecutionBridge.requestAction("simulateJointMove")
+                    onClicked: {
+                        taskExecutionBridge.requestAction("simulateJointMove")
+                        if (typeof simulationBridge !== "undefined")
+                            simulationBridge.applyJointTest()
+                    }
                 }
             }
 
@@ -128,27 +154,45 @@ Rectangle {
                         text: "暂停"
                         warning: true
                         Layout.fillWidth: true
-                        onClicked: taskExecutionBridge.requestAction("pauseTask")
+                        onClicked: {
+                            taskExecutionBridge.requestAction("pauseTask")
+                            if (typeof simulationBridge !== "undefined")
+                                simulationBridge.setPaused(true)
+                        }
                     }
 
                     PanelButton {
                         text: "继续"
                         success: true
                         Layout.fillWidth: true
-                        onClicked: taskExecutionBridge.requestAction("resumeTask")
+                        onClicked: {
+                            taskExecutionBridge.requestAction("resumeTask")
+                            if (typeof simulationBridge !== "undefined")
+                                simulationBridge.setPaused(false)
+                        }
                     }
 
                     PanelButton {
                         text: "停止"
                         danger: true
                         Layout.fillWidth: true
-                        onClicked: taskExecutionBridge.requestAction("stopTask")
+                        onClicked: {
+                            taskExecutionBridge.requestAction("stopTask")
+                            if (typeof simulationBridge !== "undefined")
+                                simulationBridge.setPaused(true)
+                        }
                     }
 
                     PanelButton {
                         text: "仿真运行"
                         Layout.fillWidth: true
-                        onClicked: taskExecutionBridge.requestAction("simulate")
+                        onClicked: {
+                            taskExecutionBridge.requestAction("simulate")
+                            if (typeof simulationBridge !== "undefined") {
+                                simulationBridge.setPaused(false)
+                                simulationBridge.runPreview()
+                            }
+                        }
                     }
                 }
             }
@@ -262,6 +306,7 @@ Rectangle {
 
     component JointInput: RowLayout {
         property string label: ""
+        property int jointIndex: -1
         property string value: ""
 
         Layout.fillWidth: true
@@ -286,6 +331,13 @@ Rectangle {
             background: Rectangle {
                 color: Theme.bgInput
                 border.color: Theme.borderColor
+            }
+            onEditingFinished: {
+                if (typeof simulationBridge !== "undefined" && parent.jointIndex >= 0) {
+                    var numeric = Number(text)
+                    if (!isNaN(numeric))
+                        simulationBridge.setJointValue(parent.jointIndex, numeric)
+                }
             }
         }
     }

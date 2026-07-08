@@ -12,6 +12,8 @@ Rectangle {
     property bool selected: false
     property bool hasWeldSidecar: false
     property int weldCount: 0
+    property string thumbnailSource: ""
+    property string thumbnailState: "idle"
 
     signal clicked()
     signal doubleClicked()
@@ -34,9 +36,19 @@ Rectangle {
             border.color: Theme.borderColor
             border.width: 1
 
+            Image {
+                anchors.fill: parent
+                anchors.margins: 8
+                visible: root.thumbnailSource.length > 0
+                source: root.thumbnailSource
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                asynchronous: true
+            }
+
             Canvas {
                 anchors.fill: parent
-                visible: root.kind !== "PCD"
+                visible: root.thumbnailSource.length === 0 && root.kind !== "PCD"
                 opacity: 0.9
 
                 onPaint: {
@@ -74,7 +86,18 @@ Rectangle {
 
             Text {
                 anchors.centerIn: parent
-                text: root.kind === "PCD" ? "PCD" : ""
+                text: {
+                    if (root.thumbnailSource.length > 0) {
+                        return ""
+                    }
+                    if (root.kind === "PCD") {
+                        return "PCD"
+                    }
+                    if (root.thumbnailState === "loading") {
+                        return "Loading"
+                    }
+                    return ""
+                }
                 color: Theme.textSecondary
                 font.family: Theme.fontFamily
                 font.pixelSize: 24
