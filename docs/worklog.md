@@ -121,3 +121,10 @@
 - 决策：焊接参数卡片区从 `GridLayout + Repeater` 改为显式高度的 `GridView`，避免真实窗口中卡片区高度被压成 0；生产报表右侧信息统计改为固定两列统计格，展示完整统计模型；`生产日报`、`生产月报` 改为可点击切换的页签，标题和清空/打印动作随当前页签变化。
 - 验证：运行 `.venv\Scripts\python.exe -m py_compile welding_app\qml_app.py welding_app\qml_bridge\device_bridge.py` 通过；运行 `.venv\Scripts\python.exe -m pytest tests\test_qml_bridge.py tests\test_config_defaults.py tests\test_app_runtime.py -q`，结果 `8 passed`；使用 `QT_QPA_PLATFORM=offscreen` 加载 `App.qml` 并切换 `global-params-welding`、`report`，结果 `rootObjects=1`、`paramRows=8`、`statRows=11`。
 - 后续：真实窗口中再人工确认日报/月报点击后的视觉选中态和统计格滚动手感。
+
+## 2026-07-08 17:42 - 增加 AI 辅助图标动画组件
+
+- 范围：新增 `welding_app/qml/components/AIAssistButton.qml`，修改 `welding_app/qml/shell/TitleBar.qml` 引入该组件。
+- 决策：按 `cankao/AIicon.html` 和 `cankao/AIicon.css` 完全复刻 AI 辅助按钮在悬浮时的宽度展开、SVG 旋转与分层颜色渐变、文本浮现动画。为独立控制图标深浅部分的颜色，使用 `QtQuick.Shapes` (PathSvg) 原生绘制。按照参考要求放置在 `TitleBar.qml`（对应参考页面 Header）的当前用户与当前时间之间，严格不侵入其他业务逻辑。
+- 验证：纯 QML 视觉组件改动，未运行测试。
+- 后续：在真实窗口确认 SVG 图标渲染缩放是否平滑。
