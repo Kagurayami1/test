@@ -18,20 +18,28 @@ class _FakeQuick:
 
 
 class _FakeRoot:
+    def __init__(self, toolbar) -> None:
+        self._toolbar = toolbar
+
+    def findChild(self, _type, name: str):
+        return self._toolbar if name == "mainToolbar" else None
+
+
+class _FakeToolbar:
     def __init__(self) -> None:
         self._properties = {
             "globalParamsMenuOpen": True,
             "globalParamsMenuX": 505,
-            "globalParamsMenuY": 88,
+            "globalParamsMenuY": 58,
             "globalParamsMenuWidth": 120,
             "globalParamsMenuHeight": 185,
         }
 
-    def findChild(self, _type, name: str):
-        return None
-
     def property(self, name: str):
         return self._properties.get(name)
+
+    def mapToItem(self, _root, point):
+        return QPoint(int(point.x()), int(point.y()) + 30)
 
 
 def test_viewport_overlay_rects_match_qml_panels() -> None:
@@ -81,8 +89,9 @@ def test_simulation_view_mask_exposes_toolbar_dropdown() -> None:
     assert mask.contains(QPoint(320, 240))
 
 
-def test_hybrid_coordinator_reports_open_global_overlay_rect() -> None:
-    root = _FakeRoot()
+def test_hybrid_coordinator_reports_open_toolbar_dropdown_rect() -> None:
+    toolbar = _FakeToolbar()
+    root = _FakeRoot(toolbar)
     coordinator = object.__new__(HybridViewportCoordinator)
     coordinator._quick = _FakeQuick(root)
 

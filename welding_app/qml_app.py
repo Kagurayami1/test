@@ -212,20 +212,22 @@ class HybridViewportCoordinator:
         if root is None:
             return []
 
-        if not bool(root.property("globalParamsMenuOpen")):
+        toolbar = root.findChild(QObject, "mainToolbar")
+        if toolbar is None or not bool(toolbar.property("globalParamsMenuOpen")):
             return []
 
         try:
-            x = int(float(root.property("globalParamsMenuX") or 0))
-            y = int(float(root.property("globalParamsMenuY") or 0))
-            width = int(float(root.property("globalParamsMenuWidth") or 0))
-            height = int(float(root.property("globalParamsMenuHeight") or 0))
+            x = float(toolbar.property("globalParamsMenuX") or 0)
+            y = float(toolbar.property("globalParamsMenuY") or 0)
+            width = int(float(toolbar.property("globalParamsMenuWidth") or 0))
+            height = int(float(toolbar.property("globalParamsMenuHeight") or 0))
+            point = toolbar.mapToItem(root, QPointF(x, y))
         except Exception:
             return []
 
         if width <= 0 or height <= 0:
             return []
-        return [QRect(x - 2, y - 2, width + 4, height + 4)]
+        return [QRect(int(point.x()) - 2, int(point.y()) - 2, width + 4, height + 4)]
 
 
 class QmlHybridWindow(QWidget):
