@@ -2,6 +2,7 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import theme 1.0
+import "../components"
 import "../panels"
 
 Rectangle {
@@ -100,6 +101,10 @@ Rectangle {
                 }
 
                 SystemStatusOverlay {
+                    objectName: "hybridOverlay.systemStatus"
+                    property bool hybridViewportOverlay: true
+                    z: 200
+
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.topMargin: 15
@@ -107,33 +112,29 @@ Rectangle {
                 }
 
                 PlaybackOverlay {
+                    objectName: "hybridOverlay.playback"
+                    property bool hybridViewportOverlay: true
+
                     anchors.top: parent.top
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.topMargin: 15
                 }
 
-                Rectangle {
-                    width: 60
-                    height: 60
+                ViewCube {
+                    objectName: "hybridOverlay.viewCube"
+                    property bool hybridViewportOverlay: true
+                    z: 200
+
                     anchors.top: parent.top
                     anchors.right: parent.right
                     anchors.topMargin: 15
                     anchors.rightMargin: 15
-                    color: "#1affffff"
-                    border.color: "#4dffffff"
-                    border.width: 1
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "FRONT"
-                        color: "#80ffffff"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeNormal
-                        font.bold: true
-                    }
                 }
 
                 TcpTelemetryOverlay {
+                    objectName: "hybridOverlay.tcpTelemetry"
+                    property bool hybridViewportOverlay: true
+
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.rightMargin: 15

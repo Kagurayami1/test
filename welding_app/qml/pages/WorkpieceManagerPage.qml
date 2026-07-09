@@ -7,18 +7,26 @@ import "../panels"
 
 Rectangle {
     id: root
+    objectName: "workpieceManagerPage"
 
     property bool largePreview: false
-    property string closedDetailPath: ""
-    readonly property bool detailVisible: workpieceBridge.selectedPath !== ""
-                                           && root.closedDetailPath !== workpieceBridge.selectedPath
+    property bool detailPanelOpen: true
+    readonly property bool detailVisible: root.detailPanelOpen
+                                           && workpieceBridge.selectedPath !== ""
 
     function openDetailForCurrentSelection() {
-        root.closedDetailPath = ""
+        root.detailPanelOpen = true
     }
 
     function closeDetailForCurrentSelection() {
-        root.closedDetailPath = workpieceBridge.selectedPath
+        root.detailPanelOpen = false
+    }
+
+    function activateWorkpiece(row, openLargePreview) {
+        workpieceBridge.selectWorkpiece(row)
+        workpieceBridge.requestThumbnail(row)
+        if (openLargePreview)
+            root.largePreview = true
     }
 
     color: Theme.bgMain
@@ -80,9 +88,13 @@ Rectangle {
                 target: workpieceBridge
 
                 function onSelectionChanged() {
+                    root.detailPanelOpen = workpieceBridge.selectedPath !== ""
                     defaultRoot.syncDetail()
                     defaultRoot.revealWorkpiece(workpieceBridge.selectedVisibleIndex)
-                    workpieceBridge.requestSelectedThumbnail()
+                }
+
+                function onSelectedThumbnailChanged() {
+                    defaultRoot.syncDetail()
                 }
             }
 
@@ -90,8 +102,7 @@ Rectangle {
                 Layout.preferredWidth: 250
                 Layout.fillHeight: true
                 onWorkpiecePicked: function(row) {
-                    root.openDetailForCurrentSelection()
-                    defaultRoot.revealWorkpiece(row)
+                    root.activateWorkpiece(row, false)
                 }
             }
 
@@ -160,6 +171,7 @@ Rectangle {
 
                     GridView {
                         id: grid
+                        objectName: "workpieceGrid"
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
@@ -168,9 +180,19 @@ Rectangle {
                         cellHeight: 256
                         boundsBehavior: Flickable.StopAtBounds
 
+                        function activateWorkpiece(row, openLargePreview) {
+                            root.activateWorkpiece(row, openLargePreview)
+                        }
+
                         delegate: Item {
+                            id: cardDelegate
+
                             width: grid.cellWidth
                             height: grid.cellHeight
+
+                            function activate(openLargePreview) {
+                                cardDelegate.GridView.view.activateWorkpiece(index, openLargePreview)
+                            }
 
                             WorkpieceCard {
                                 anchors.fill: parent
@@ -185,17 +207,8 @@ Rectangle {
                                 thumbnailSource: model.thumbnailSource
                                 thumbnailState: model.thumbnailState
                                 Component.onCompleted: workpieceBridge.requestThumbnail(index)
-                                onClicked: {
-                                    workpieceBridge.selectWorkpiece(index)
-                                    root.openDetailForCurrentSelection()
-                                    workpieceBridge.requestThumbnail(index)
-                                }
-                                onDoubleClicked: {
-                                    workpieceBridge.selectWorkpiece(index)
-                                    root.openDetailForCurrentSelection()
-                                    workpieceBridge.requestThumbnail(index)
-                                    root.largePreview = true
-                                }
+                                onClicked: cardDelegate.activate(false)
+                                onDoubleClicked: cardDelegate.activate(true)
                             }
                         }
 
@@ -214,6 +227,7 @@ Rectangle {
 
             WorkpieceDetailPanel {
                 id: detailPanel
+                objectName: "workpieceDetailPanel"
                 readonly property bool panelOpen: root.detailVisible && workpieceBridge.selectedName !== ""
 
                 Layout.preferredWidth: panelOpen ? 320 : 0

@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QRect
 
-from welding_app.qml_app import (
+from welding_app.hybrid_viewport import (
     HybridViewportCoordinator,
     build_simulation_view_mask,
-    viewport_overlay_rects,
+    collect_hybrid_overlay_rects,
 )
 
 
@@ -18,59 +18,65 @@ class _FakeQuick:
 
 
 class _FakeRoot:
-    def __init__(self, toolbar) -> None:
-        self._toolbar = toolbar
+    def __init__(self, items) -> None:
+        self._items = items
 
-    def findChild(self, _type, name: str):
-        return self._toolbar if name == "mainToolbar" else None
+    def findChildren(self, _type):
+        return self._items
 
 
-class _FakeToolbar:
-    def __init__(self) -> None:
+class _FakeOverlayItem:
+    def __init__(
+        self,
+        *,
+        active: bool,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        margin: int = 0,
+    ) -> None:
         self._properties = {
-            "globalParamsMenuOpen": True,
-            "globalParamsMenuX": 505,
-            "globalParamsMenuY": 58,
-            "globalParamsMenuWidth": 120,
-            "globalParamsMenuHeight": 185,
+            "hybridViewportOverlay": active,
+            "hybridViewportOverlayMargin": margin,
+            "width": width,
+            "height": height,
         }
+        self._point = QPoint(x, y)
 
     def property(self, name: str):
         return self._properties.get(name)
 
     def mapToItem(self, _root, point):
-        return QPoint(int(point.x()), int(point.y()) + 30)
+        return self._point + QPoint(int(point.x()), int(point.y()))
 
 
-def test_viewport_overlay_rects_match_qml_panels() -> None:
+def test_collect_hybrid_overlay_rects_uses_registered_item_geometry() -> None:
     bounds = QRect(0, 0, 1280, 720)
-    viewport = QRect(320, 90, 640, 405)
+    root = _FakeRoot(
+        [
+            _FakeOverlayItem(active=True, x=505, y=88, width=120, height=185, margin=2),
+            _FakeOverlayItem(active=False, x=10, y=10, width=20, height=20),
+            _FakeOverlayItem(active=True, x=1275, y=715, width=20, height=20),
+        ]
+    )
 
-    overlays = viewport_overlay_rects(viewport, bounds)
+    overlays = collect_hybrid_overlay_rects(root, bounds)
 
-    assert len(overlays) == 4
-    assert overlays[0].contains(QPoint(335, 105))
-    assert overlays[1].contains(QPoint(640, 105))
-    assert overlays[2].contains(QPoint(930, 120))
-    assert overlays[3].contains(QPoint(620, 460))
-
-
-def test_viewport_overlay_rects_include_toolbar_dropdowns() -> None:
-    bounds = QRect(0, 0, 1280, 720)
-    viewport = QRect(320, 90, 640, 405)
-    dropdown = QRect(505, 88, 120, 185)
-
-    overlays = viewport_overlay_rects(viewport, bounds, [dropdown])
-
-    assert len(overlays) == 5
-    assert overlays[-1].contains(QPoint(520, 100))
+    assert overlays == [QRect(503, 86, 124, 189), QRect(1275, 715, 5, 5)]
 
 
 def test_simulation_view_mask_shows_gl_and_exposes_overlay_holes() -> None:
     bounds = QRect(0, 0, 1280, 720)
     viewport = QRect(320, 90, 640, 405)
+    overlays = [
+        QRect(335, 105, 210, 180),
+        QRect(475, 105, 330, 100),
+        QRect(885, 105, 60, 60),
+        QRect(615, 412, 330, 68),
+    ]
 
-    mask = build_simulation_view_mask(viewport, bounds)
+    mask = build_simulation_view_mask(viewport, bounds, overlays)
 
     assert mask.contains(QPoint(320, 240))
     assert not mask.contains(QPoint(15, 15))
@@ -78,7 +84,7 @@ def test_simulation_view_mask_shows_gl_and_exposes_overlay_holes() -> None:
     assert not mask.contains(QPoint(610, 30))
 
 
-def test_simulation_view_mask_exposes_toolbar_dropdown() -> None:
+def test_simulation_view_mask_exposes_registered_toolbar_dropdown() -> None:
     bounds = QRect(0, 0, 1280, 720)
     viewport = QRect(320, 90, 640, 405)
     dropdown = QRect(505, 88, 120, 185)
@@ -89,11 +95,13 @@ def test_simulation_view_mask_exposes_toolbar_dropdown() -> None:
     assert mask.contains(QPoint(320, 240))
 
 
-def test_hybrid_coordinator_reports_open_toolbar_dropdown_rect() -> None:
-    toolbar = _FakeToolbar()
-    root = _FakeRoot(toolbar)
+def test_hybrid_coordinator_reports_all_registered_overlay_rects() -> None:
+    root = _FakeRoot(
+        [_FakeOverlayItem(active=True, x=505, y=88, width=120, height=185, margin=2)]
+    )
     coordinator = object.__new__(HybridViewportCoordinator)
     coordinator._quick = _FakeQuick(root)
+    coordinator._quick.rect = lambda: QRect(0, 0, 1280, 720)
 
     rects = coordinator._qml_overlay_rects()
 

@@ -5,36 +5,18 @@ from pathlib import Path
 # Ensure the root directory is in sys.path so welding_app can be imported
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from welding_app.qt_runtime import configure_qt_runtime_paths
 
-def _configure_qt_runtime_paths() -> None:
-    """Make venvs that inherit conda PySide6 able to find Qt DLLs and QML plugins."""
-    base = Path(sys.base_prefix)
-    qt_root = base / "Library" / "lib" / "qt6"
-    qt_bin = base / "Library" / "bin"
-    qt_plugin = qt_root / "plugins"
-    qt_qml = qt_root / "qml"
+configure_qt_runtime_paths()
 
-    for dll_dir in (qt_bin, qt_root / "bin"):
-        if dll_dir.is_dir():
-            os.environ["PATH"] = f"{dll_dir}{os.pathsep}{os.environ.get('PATH', '')}"
-            if hasattr(os, "add_dll_directory"):
-                os.add_dll_directory(str(dll_dir))
-
-    if qt_plugin.is_dir():
-        os.environ.setdefault("QT_PLUGIN_PATH", str(qt_plugin))
-    if qt_qml.is_dir():
-        os.environ.setdefault("QML2_IMPORT_PATH", str(qt_qml))
-
-
-_configure_qt_runtime_paths()
-
-from PySide6.QtCore import QObject, QPointF, QPoint, QRect, QTimer, Qt, QUrl
-from PySide6.QtGui import QColor, QRegion, QSurfaceFormat
+from PySide6.QtCore import QTimer, Qt, QUrl
+from PySide6.QtGui import QColor, QSurfaceFormat
 from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
 from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtWidgets import QApplication, QWidget
 
 from welding_app.config import APP_NAME
+from welding_app.hybrid_viewport import HybridViewportCoordinator
 from welding_app.qml_bridge import (
     AppBridge,
     DeviceBridge,
@@ -54,180 +36,6 @@ def configure_qt_graphics_backend() -> None:
         QApplication.setAttribute(Qt.ApplicationAttribute.AA_UseDesktopOpenGL, True)
         QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGL)
-
-
-def viewport_overlay_rects(
-    view_rect: QRect,
-    bounds: QRect,
-    extra_overlay_rects: list[QRect] | None = None,
-) -> list[QRect]:
-    """QML overlays that remain visible above the live 3D viewport."""
-    margin = 15
-
-    def clipped(rect: QRect) -> QRect:
-        return rect.intersected(bounds)
-
-    rects: list[QRect] = []
-    overlay_width = min(210, max(180, view_rect.width() - margin * 2))
-    rects.append(
-        clipped(QRect(view_rect.left() + margin, view_rect.top() + margin, overlay_width, 180))
-    )
-
-    playback_width = min(330, max(220, view_rect.width() - margin * 2))
-    rects.append(
-        clipped(
-            QRect(
-                view_rect.left() + max(margin, (view_rect.width() - playback_width) // 2),
-                view_rect.top() + margin,
-                playback_width,
-                100,
-            )
-        )
-    )
-
-    rects.append(
-        clipped(QRect(view_rect.right() - margin - 60, view_rect.top() + margin, 60, 60))
-    )
-
-    tcp_width = min(330, max(260, view_rect.width() - margin * 2))
-    rects.append(
-        clipped(
-            QRect(
-                view_rect.right() - margin - tcp_width,
-                view_rect.bottom() - margin - 68,
-                tcp_width,
-                68,
-            )
-        )
-    )
-    for rect in extra_overlay_rects or []:
-        rects.append(clipped(QRect(rect)))
-    return [rect for rect in rects if rect.isValid() and not rect.isEmpty()]
-
-
-def build_simulation_view_mask(
-    view_rect: QRect,
-    bounds: QRect,
-    extra_overlay_rects: list[QRect] | None = None,
-) -> QRegion:
-    """Show the live GL viewport while cutting small holes for QML overlays."""
-    local_bounds = QRect(0, 0, view_rect.width(), view_rect.height())
-    region = QRegion(local_bounds)
-    for rect in viewport_overlay_rects(view_rect, bounds, extra_overlay_rects):
-        local_rect = QRect(rect)
-        local_rect.translate(-view_rect.left(), -view_rect.top())
-        region = region.subtracted(QRegion(local_rect.intersected(local_bounds)))
-    return region
-
-
-class HybridViewportCoordinator:
-    """Synchronize the QML placeholder with the live QWidget/OpenGL simulation view."""
-
-    def __init__(
-        self,
-        *,
-        window: QWidget,
-        quick: QQuickWidget,
-        simulation_view: QWidget,
-        app_bridge: AppBridge,
-    ) -> None:
-        self._window = window
-        self._quick = quick
-        self._simulation_view = simulation_view
-        self._app_bridge = app_bridge
-        self._last_view_rect = QRect()
-        self._attached = False
-
-    def sync(self) -> None:
-        rect = self._resolve_viewport_rect()
-        if rect is None:
-            self.detach()
-            return
-
-        self._attached = True
-        self._last_view_rect = rect
-        self._simulation_view.setGeometry(rect)
-        self._simulation_view.show()
-        if hasattr(self._simulation_view, "set_viewport_rendering_enabled"):
-            self._simulation_view.set_viewport_rendering_enabled(True)
-        self._quick.clearMask()
-        self._apply_simulation_mask(rect)
-        self._quick.lower()
-        self._simulation_view.raise_()
-
-    def detach(self) -> None:
-        if hasattr(self._simulation_view, "set_viewport_rendering_enabled"):
-            self._simulation_view.set_viewport_rendering_enabled(False)
-        self._simulation_view.hide()
-        self._quick.clearMask()
-        self._simulation_view.clearMask()
-        gl_widget = getattr(self._simulation_view, "gl_widget", None)
-        if gl_widget is not None:
-            gl_widget.clearMask()
-        self._last_view_rect = QRect()
-        self._attached = False
-
-    def _apply_simulation_mask(self, view_rect: QRect) -> None:
-        mask = build_simulation_view_mask(view_rect, self._quick.rect(), self._qml_overlay_rects())
-        self._simulation_view.setMask(mask)
-        gl_widget = getattr(self._simulation_view, "gl_widget", None)
-        if gl_widget is not None:
-            gl_widget.setMask(mask.translated(QPoint(0, 0)))
-
-    @property
-    def attached(self) -> bool:
-        return self._attached
-
-    @property
-    def last_view_rect(self) -> QRect:
-        return QRect(self._last_view_rect)
-
-    def _resolve_viewport_rect(self) -> QRect | None:
-        root = self._quick.rootObject()
-        if root is None or self._app_bridge.currentPage != "task-exec":
-            return None
-
-        host = root.findChild(QObject, "simulationViewportHost")
-        if host is None:
-            return None
-
-        width = int(float(host.property("width") or 0))
-        height = int(float(host.property("height") or 0))
-        if width <= 2 or height <= 2:
-            return None
-
-        try:
-            point = host.mapToItem(root, QPointF(0, 0))
-        except Exception:
-            return None
-
-        rect = QRect(int(point.x()), int(point.y()), width, height)
-        rect = rect.intersected(self._quick.rect())
-        if rect.width() <= 2 or rect.height() <= 2:
-            return None
-        return rect
-
-    def _qml_overlay_rects(self) -> list[QRect]:
-        root = self._quick.rootObject()
-        if root is None:
-            return []
-
-        toolbar = root.findChild(QObject, "mainToolbar")
-        if toolbar is None or not bool(toolbar.property("globalParamsMenuOpen")):
-            return []
-
-        try:
-            x = float(toolbar.property("globalParamsMenuX") or 0)
-            y = float(toolbar.property("globalParamsMenuY") or 0)
-            width = int(float(toolbar.property("globalParamsMenuWidth") or 0))
-            height = int(float(toolbar.property("globalParamsMenuHeight") or 0))
-            point = toolbar.mapToItem(root, QPointF(x, y))
-        except Exception:
-            return []
-
-        if width <= 0 or height <= 0:
-            return []
-        return [QRect(int(point.x()) - 2, int(point.y()) - 2, width + 4, height + 4)]
 
 
 class QmlHybridWindow(QWidget):
@@ -274,10 +82,9 @@ class QmlHybridWindow(QWidget):
 
         self.app_bridge.windowActionRequested.connect(self._handle_window_action)
         self.viewport_coordinator = HybridViewportCoordinator(
-            window=self,
             quick=self.quick,
             simulation_view=self.sim_view,
-            app_bridge=self.app_bridge,
+            is_viewport_active=lambda: self.app_bridge.currentPage == "task-exec",
         )
         self.app_bridge.currentPageChanged.connect(self._sync_simulation_view_geometry)
         self.app_bridge.overlayGeometryChanged.connect(self._sync_simulation_view_geometry)

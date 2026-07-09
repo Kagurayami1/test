@@ -55,6 +55,7 @@ class WorkpieceBridge(QObject):
     """Workpiece catalog data and safe file actions for the QML page."""
 
     selectionChanged = Signal()
+    selectedThumbnailChanged = Signal()
     catalogChanged = Signal()
     filterChanged = Signal()
     actionRequested = Signal(str, object)
@@ -143,7 +144,7 @@ class WorkpieceBridge(QObject):
         seams = load_welds_for_workpiece(entry.path)
         return len(seams or [])
 
-    @Property(str, notify=selectionChanged)
+    @Property(str, notify=selectedThumbnailChanged)
     def selectedThumbnailSource(self) -> str:
         entry = self._selected_entry()
         if entry is None:
@@ -504,4 +505,4 @@ class WorkpieceBridge(QObject):
                 )
                 break
         if self._selected_path is not None and self._selected_path.resolve() == path:
-            self.selectionChanged.emit()
+            self.selectedThumbnailChanged.emit()

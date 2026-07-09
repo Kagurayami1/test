@@ -144,7 +144,6 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        workpieceBridge.selectWorkpiece(index)
                         root.workpiecePicked(index)
                     }
                 }

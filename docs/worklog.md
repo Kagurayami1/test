@@ -128,3 +128,24 @@
 - 决策：按 `cankao/AIicon.html` 和 `cankao/AIicon.css` 完全复刻 AI 辅助按钮在悬浮时的宽度展开、SVG 旋转与分层颜色渐变、文本浮现动画。为独立控制图标深浅部分的颜色，使用 `QtQuick.Shapes` (PathSvg) 原生绘制。按照参考要求放置在 `TitleBar.qml`（对应参考页面 Header）的当前用户与当前时间之间，严格不侵入其他业务逻辑。
 - 验证：纯 QML 视觉组件改动，未运行测试。
 - 后续：在真实窗口确认 SVG 图标渲染缩放是否平滑。
+
+## 2026-07-09 10:01 - 修复工件详情栏关闭与 QML/QWidget 浮层遮挡
+
+- 范围：修改 `WorkpieceManagerPage.qml`、`TaskExecutionPage.qml`、`MainToolbar.qml`、`qml_app.py`、`test_qml_hybrid_window.py` 和 `docs/index.md`；新增 `hybrid_viewport.py`、`qt_runtime.py`。
+- 决策：工件详情栏的开关改为独立 UI 状态，不再用已关闭工件路径推导显示状态；QML/MuJoCo 混合层改为由 QML 项通过 `hybridViewportOverlay` 注册实际浮层几何，Python 协调器只生成 QWidget 遮罩，不再硬编码系统状态、TCP 或“全局参数”菜单的位置和业务名称；协调器从启动文件拆出，并通过回调注入页面激活策略；Qt DLL/QML 插件路径配置也独立为无 Qt 依赖的前置模块。
+- 验证：运行 `.venv\Scripts\python.exe -m py_compile welding_app\qml_app.py welding_app\hybrid_viewport.py welding_app\qt_runtime.py` 通过；运行 `.venv\Scripts\python.exe -m pytest tests\test_qml_hybrid_window.py tests\test_qml_bridge.py -q`，结果 `12 passed`；拆分后第一次完整测试因测试先于运行时路径配置加载 PySide6，出现 Windows 原生 DLL 异常，补齐 `qt_runtime.py` 前置配置后独立复跑 `.venv\Scripts\python.exe -m pytest -q`，结果 `112 passed, 1 skipped`；Qt offscreen 实例化 `QmlHybridWindow`，确认详情栏关闭后 `visible=false`，全局参数菜单实际区域 `(503, 86, 124, 188)` 已从仿真 QWidget 遮罩扣除。
+- 后续：需要在目标显卡/真实窗口下人工确认菜单动画和 MuJoCo OpenGL 合成效果；后续新增任何跨仿真视口 QML 浮层时，只需注册 `hybridViewportOverlay`，无需修改 Python 协调器。
+
+## 2026-07-09 10:17 - 重构全局参数浮层并补齐系统状态方向指示
+
+- 范围：新增 `GlobalParamsMenu.qml`、`ViewCube.qml`；修改 `AppContent.qml`、`MainToolbar.qml`、`TaskExecutionPage.qml`、`WorkpieceManagerPage.qml` 和 `docs/index.md`。
+- 决策：上一版仍使用 `QtQuick.Controls.Popup`，它属于 Controls Overlay 层，在真实 QQuickWidget/QWidget 混合窗口中不能保证与普通 QML 浮层使用相同合成路径。本次移除 Popup，将全局参数菜单改为 `AppContent` 直属的普通 QML `Rectangle`，与系统状态、TCP、视向浮层统一通过 `hybridViewportOverlay` 注册；系统状态显式提高层级，原 FRONT 占位块替换为带 X/Y/Z 三轴的 `ViewCube`；工件详情栏改为监听 `WorkpieceBridge.selectionChanged`，每次用户选择（包括同一工件）都重新展开。
+- 验证：运行 `.venv\Scripts\python.exe -m pytest tests\test_qml_hybrid_window.py tests\test_qml_bridge.py -q`，结果 `12 passed`；运行完整 `.venv\Scripts\python.exe -m pytest -q`，结果 `112 passed, 1 skipped`；Qt offscreen 鼠标点击真实“全局参数”按钮后确认菜单为普通 `GlobalParamsMenu_QMLTYPE`、成功显示，实际遮罩区域为 `(841, 86, 124, 188)`；关闭详情栏后再次选择当前工件，运行时断言详情栏重新可见；系统状态和 92×92 的三轴视向组件均被注册为跨视口浮层。
+- 后续：仍需在目标显卡的真实窗口中确认最终像素合成；如果后续需要“点击仿真空白区域关闭菜单”，应由窗口级输入协调器统一处理，不能重新引入 Controls Popup。
+
+## 2026-07-09 10:32 - 消除工件选择递归和 delegate 作用域错误
+
+- 范围：修改 `workpiece_bridge.py`、`WorkpieceSidebar.qml`、`WorkpieceManagerPage.qml`、`test_qml_bridge.py` 和 `docs/index.md`。
+- 决策：原实现把缩略图加载完成也通过 `selectionChanged` 通知，QML 的选择处理器又请求缩略图，形成 `selectionChanged -> requestSelectedThumbnail -> selectionChanged` 递归；现拆出 `selectedThumbnailChanged`，选择信号只管理选中态和详情栏，缩略图信号只刷新详情数据。卡片 delegate 不再跨组件边界访问页面 `root`，而是通过 `GridView.view` 把激活事件交给页面统一编排；左侧列表也只上报点击，不再同时直接操作 Bridge。
+- 验证：运行 `.venv\Scripts\python.exe -m py_compile welding_app\qml_bridge\workpiece_bridge.py` 通过；运行相关测试结果 `13 passed`；完整 `.venv\Scripts\python.exe -m pytest -q` 结果 `113 passed, 1 skipped`；Qt offscreen 关闭详情栏后使用真实鼠标事件点击 GridView 卡片，详情栏重新显示，并捕获确认没有 `RangeError`、`ReferenceError` 或 `Maximum call stack`。
+- 后续：工件选择、缩略图生成和页面显示现在由独立信号负责；后续新增加载状态时不得复用 `selectionChanged` 作为通用刷新信号。

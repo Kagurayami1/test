@@ -137,6 +137,27 @@ def test_workpiece_bridge_exposes_cached_thumbnail_source(tmp_path) -> None:
     assert bridge.selectedKind == "STL"
 
 
+def test_thumbnail_refresh_does_not_reemit_selection_changed(tmp_path) -> None:
+    _app()
+    stl_path = tmp_path / "part_a.stl"
+    thumb_root = tmp_path / "thumbs"
+    stl_path.write_text("solid part_a\nendsolid part_a\n", encoding="utf-8")
+    entry = scan_stl_directory(tmp_path)[0]
+    thumb_path = entry.thumb_cache_path(thumb_root)
+    thumb_path.parent.mkdir(parents=True, exist_ok=True)
+    thumb_path.write_bytes(b"cached-thumbnail")
+    bridge = WorkpieceBridge(tmp_path, thumbnail_cache_root=thumb_root)
+    selection_events: list[bool] = []
+    thumbnail_events: list[bool] = []
+    bridge.selectionChanged.connect(lambda: selection_events.append(True))
+    bridge.selectedThumbnailChanged.connect(lambda: thumbnail_events.append(True))
+
+    bridge.requestSelectedThumbnail()
+
+    assert selection_events == []
+    assert thumbnail_events == [True]
+
+
 def test_workpiece_bridge_imports_external_stl_and_pcd_url(tmp_path) -> None:
     _app()
     catalog_root = tmp_path / "catalog"

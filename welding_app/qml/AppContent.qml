@@ -17,8 +17,15 @@ Rectangle {
         }
 
         MainToolbar {
+            id: mainToolbar
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.toolbarHeight
+            z: 100
+
+            onGlobalParamsMenuRequested: function(menuX, menuY) {
+                globalParamsMenu.toggleAt(mainToolbar.x + menuX,
+                                          mainToolbar.y + menuY)
+            }
         }
 
         PageRouter {
@@ -30,5 +37,9 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.statusBarHeight
         }
+    }
+
+    GlobalParamsMenu {
+        id: globalParamsMenu
     }
 }
