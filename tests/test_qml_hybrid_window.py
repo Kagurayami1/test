@@ -4,7 +4,7 @@ from PySide6.QtCore import QPoint, QRect
 
 from welding_app.hybrid_viewport import (
     HybridViewportCoordinator,
-    build_simulation_view_mask,
+    build_qml_overlay_mask,
     collect_hybrid_overlay_rects,
 )
 
@@ -51,6 +51,45 @@ class _FakeOverlayItem:
         return self._point + QPoint(int(point.x()), int(point.y()))
 
 
+class _FakeLayer:
+    def __init__(self, *, bounds: QRect, raise_log: list[str], name: str) -> None:
+        self._bounds = bounds
+        self._mask = None
+        self._raise_log = raise_log
+        self._name = name
+        self.geometry = QRect()
+        self.visible = False
+        self.rendering_enabled = False
+        self.update_count = 0
+
+    def rect(self) -> QRect:
+        return QRect(self._bounds)
+
+    def setGeometry(self, rect: QRect) -> None:  # noqa: N802
+        self.geometry = QRect(rect)
+
+    def setMask(self, mask) -> None:  # noqa: N802
+        self._mask = mask
+
+    def clearMask(self) -> None:  # noqa: N802
+        self._mask = None
+
+    def show(self) -> None:
+        self.visible = True
+
+    def hide(self) -> None:
+        self.visible = False
+
+    def raise_(self) -> None:
+        self._raise_log.append(self._name)
+
+    def update(self) -> None:
+        self.update_count += 1
+
+    def set_viewport_rendering_enabled(self, enabled: bool) -> None:
+        self.rendering_enabled = enabled
+
+
 def test_collect_hybrid_overlay_rects_uses_registered_item_geometry() -> None:
     bounds = QRect(0, 0, 1280, 720)
     root = _FakeRoot(
@@ -66,7 +105,7 @@ def test_collect_hybrid_overlay_rects_uses_registered_item_geometry() -> None:
     assert overlays == [QRect(503, 86, 124, 189), QRect(1275, 715, 5, 5)]
 
 
-def test_simulation_view_mask_shows_gl_and_exposes_overlay_holes() -> None:
+def test_qml_overlay_mask_exposes_gl_and_keeps_registered_overlays() -> None:
     bounds = QRect(0, 0, 1280, 720)
     viewport = QRect(320, 90, 640, 405)
     overlays = [
@@ -76,23 +115,23 @@ def test_simulation_view_mask_shows_gl_and_exposes_overlay_holes() -> None:
         QRect(615, 412, 330, 68),
     ]
 
-    mask = build_simulation_view_mask(viewport, bounds, overlays)
+    mask = build_qml_overlay_mask(viewport, bounds, overlays)
 
-    assert mask.contains(QPoint(320, 240))
-    assert not mask.contains(QPoint(15, 15))
-    assert not mask.contains(QPoint(320, 15))
-    assert not mask.contains(QPoint(610, 30))
+    assert mask.contains(QPoint(15, 15))
+    assert not mask.contains(QPoint(610, 300))
+    assert mask.contains(QPoint(350, 120))
+    assert mask.contains(QPoint(630, 440))
 
 
-def test_simulation_view_mask_exposes_registered_toolbar_dropdown() -> None:
+def test_qml_overlay_mask_keeps_registered_toolbar_dropdown() -> None:
     bounds = QRect(0, 0, 1280, 720)
     viewport = QRect(320, 90, 640, 405)
     dropdown = QRect(505, 88, 120, 185)
 
-    mask = build_simulation_view_mask(viewport, bounds, [dropdown])
+    mask = build_qml_overlay_mask(viewport, bounds, [dropdown])
 
-    assert not mask.contains(QPoint(200, 20))
-    assert mask.contains(QPoint(320, 240))
+    assert mask.contains(QPoint(520, 100))
+    assert not mask.contains(QPoint(640, 300))
 
 
 def test_hybrid_coordinator_reports_all_registered_overlay_rects() -> None:
@@ -106,3 +145,37 @@ def test_hybrid_coordinator_reports_all_registered_overlay_rects() -> None:
     rects = coordinator._qml_overlay_rects()
 
     assert rects == [QRect(503, 86, 124, 189)]
+
+
+def test_hybrid_coordinator_keeps_simulation_below_masked_qml_overlays() -> None:
+    bounds = QRect(0, 0, 1280, 720)
+    viewport = QRect(320, 90, 640, 405)
+    overlay = QRect(335, 105, 180, 193)
+    raise_log: list[str] = []
+    quick = _FakeLayer(bounds=bounds, raise_log=raise_log, name="qml")
+    simulation = _FakeLayer(bounds=viewport, raise_log=raise_log, name="simulation")
+    simulation.gl_widget = _FakeLayer(
+        bounds=QRect(0, 0, viewport.width(), viewport.height()),
+        raise_log=raise_log,
+        name="gl",
+    )
+    coordinator = HybridViewportCoordinator(
+        quick=quick,
+        simulation_view=simulation,
+        is_viewport_active=lambda: True,
+    )
+    coordinator._resolve_viewport_rect = lambda: QRect(viewport)
+    coordinator._qml_overlay_rects = lambda: [QRect(overlay)]
+
+    coordinator.sync()
+
+    assert simulation.geometry == viewport
+    assert simulation.visible
+    assert simulation.rendering_enabled
+    assert simulation._mask is None
+    assert simulation.gl_widget._mask is None
+    assert quick._mask.contains(QPoint(15, 15))
+    assert not quick._mask.contains(viewport.center())
+    assert quick._mask.contains(overlay.center())
+    assert quick.update_count == 1
+    assert raise_log == ["simulation", "qml"]

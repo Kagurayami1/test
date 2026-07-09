@@ -4,7 +4,7 @@ from welding_app.qt_runtime import configure_qt_runtime_paths
 
 configure_qt_runtime_paths()
 
-from PySide6.QtCore import QObject, QPoint, QPointF, QRect
+from PySide6.QtCore import QObject, QPointF, QRect
 from PySide6.QtGui import QRegion
 from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtWidgets import QWidget
@@ -43,18 +43,23 @@ def collect_hybrid_overlay_rects(root: QObject, bounds: QRect) -> list[QRect]:
     return rects
 
 
-def build_simulation_view_mask(
+def build_qml_overlay_mask(
     view_rect: QRect,
     bounds: QRect,
     overlay_rects: list[QRect] | None = None,
 ) -> QRegion:
-    """Show the live GL viewport while cutting holes for registered QML overlays."""
-    local_bounds = QRect(0, 0, view_rect.width(), view_rect.height())
-    region = QRegion(local_bounds)
+    """Expose the live viewport while keeping registered QML overlays on top.
+
+    The QML host owns the application chrome outside ``view_rect``. Inside the
+    viewport it only participates in composition and hit testing where a QML
+    item explicitly registered itself as a hybrid overlay.
+    """
+    clipped_view = view_rect.intersected(bounds)
+    region = QRegion(bounds).subtracted(QRegion(clipped_view))
     for rect in overlay_rects or []:
-        local_rect = QRect(rect)
-        local_rect.translate(-view_rect.left(), -view_rect.top())
-        region = region.subtracted(QRegion(local_rect.intersected(local_bounds)))
+        clipped_overlay = QRect(rect).intersected(bounds).intersected(clipped_view)
+        if clipped_overlay.isValid() and not clipped_overlay.isEmpty():
+            region = region.united(QRegion(clipped_overlay))
     return region
 
 
@@ -92,11 +97,11 @@ class HybridViewportCoordinator:
         self._simulation_view.show()
         if hasattr(self._simulation_view, "set_viewport_rendering_enabled"):
             self._simulation_view.set_viewport_rendering_enabled(True)
-        self._quick.clearMask()
+        self._clear_simulation_masks()
         if geometry_changed or overlays_changed:
-            self._apply_simulation_mask(rect, overlay_rects)
-        self._quick.lower()
+            self._apply_qml_overlay_mask(rect, overlay_rects)
         self._simulation_view.raise_()
+        self._quick.raise_()
         self._last_view_rect = rect
         self._last_overlay_rects = overlay_rects
 
@@ -107,20 +112,22 @@ class HybridViewportCoordinator:
             self._simulation_view.set_viewport_rendering_enabled(False)
         self._simulation_view.hide()
         self._quick.clearMask()
-        self._simulation_view.clearMask()
-        gl_widget = getattr(self._simulation_view, "gl_widget", None)
-        if gl_widget is not None:
-            gl_widget.clearMask()
+        self._clear_simulation_masks()
+        self._quick.raise_()
         self._last_view_rect = QRect()
         self._last_overlay_rects = []
         self._attached = False
 
-    def _apply_simulation_mask(self, view_rect: QRect, overlay_rects: list[QRect]) -> None:
-        mask = build_simulation_view_mask(view_rect, self._quick.rect(), overlay_rects)
-        self._simulation_view.setMask(mask)
+    def _apply_qml_overlay_mask(self, view_rect: QRect, overlay_rects: list[QRect]) -> None:
+        mask = build_qml_overlay_mask(view_rect, self._quick.rect(), overlay_rects)
+        self._quick.setMask(mask)
+        self._quick.update()
+
+    def _clear_simulation_masks(self) -> None:
+        self._simulation_view.clearMask()
         gl_widget = getattr(self._simulation_view, "gl_widget", None)
         if gl_widget is not None:
-            gl_widget.setMask(mask.translated(QPoint(0, 0)))
+            gl_widget.clearMask()
 
     @property
     def attached(self) -> bool:

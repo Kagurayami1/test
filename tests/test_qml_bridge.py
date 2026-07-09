@@ -240,6 +240,7 @@ class _FakeSimulationView(QObject):
     realRobotMirrorDisabledForSimTest = Signal()
     realRobotTcpMirrorDisabledForSimTest = Signal()
     simulationPauseStateChanged = Signal(bool)
+    cameraOrientationChanged = Signal(float, float)
 
     def __init__(self) -> None:
         super().__init__()
@@ -308,3 +309,10 @@ def test_simulation_bridge_routes_qml_actions_to_view() -> None:
     bridge.setJointMirrorEnabled(True)
     assert view.tcp_mirror_states[-1] is False
     assert view.joint_mirror_states[-1] is True
+
+    camera_events: list[bool] = []
+    bridge.cameraOrientationChanged.connect(lambda: camera_events.append(True))
+    view.cameraOrientationChanged.emit(215.0, -35.0)
+    assert bridge.cameraAzimuth == 215.0
+    assert bridge.cameraElevation == -35.0
+    assert camera_events == [True]

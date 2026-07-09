@@ -211,6 +211,8 @@ class MuJoCoGLWidget(QOpenGLWidget):
     MuJoCo OpenGL 渲染窗口
     使用 Qt 的 OpenGL 支持进行渲染
     """
+    cameraOrientationChanged = Signal(float, float)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumSize(800, 600)
@@ -236,6 +238,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self.right_pressed = False
         self.middle_pressed = False
         self.last_pos = None
+        self._last_camera_orientation_degrees: tuple[float, float] | None = None
         
         # 渲染 / 仿真定时器：模型加载且视口可见时再启动（见 set_viewport_rendering_enabled）
         self.render_timer = QTimer(self)
@@ -430,6 +433,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         self.camera.azimuth = azimuth
         self.camera.elevation = elevation
         self.camera.lookat[:] = lookat
+        self._emit_camera_orientation_changed()
         self._ghost_data = None
         self._goal_drag_data = None
         self._sync_viewport_timers()
@@ -477,6 +481,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
         # 视距过小会把相机放进点云内部，导致整团点被近裁剪面裁掉。
         self.camera.distance = self._clamped_camera_distance(max(radius * 4.5, 1.8))
         self.camera.elevation = -22.0
+        self._emit_camera_orientation_changed()
 
     def _model_focus_bounds(self) -> tuple[np.ndarray, float]:
         """Return a stable focus point/radius for the currently loaded model."""
@@ -534,6 +539,17 @@ class MuJoCoGLWidget(QOpenGLWidget):
             self.camera.azimuth = 135
             self.camera.elevation = -22
             self.camera.lookat[2] = max(float(self.camera.lookat[2]), 0.22)
+        self._emit_camera_orientation_changed()
+
+    def _emit_camera_orientation_changed(self) -> None:
+        """Publish camera rotation without coupling consumers to MuJoCo objects."""
+        if self.camera is None:
+            return
+        orientation = (float(self.camera.azimuth), float(self.camera.elevation))
+        if orientation == self._last_camera_orientation_degrees:
+            return
+        self._last_camera_orientation_degrees = orientation
+        self.cameraOrientationChanged.emit(*orientation)
 
     def step_simulation(self):
         """步进仿真"""
@@ -870,6 +886,7 @@ class MuJoCoGLWidget(QOpenGLWidget):
                 self.scene, self.camera,
             )
             self.camera.distance = self._clamped_camera_distance(self.camera.distance)
+            self._emit_camera_orientation_changed()
             self.update()
         else:
             self.mouse_3d_pos = self._get_mouse_3d_pos(pos)

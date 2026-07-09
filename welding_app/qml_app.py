@@ -69,7 +69,11 @@ class QmlHybridWindow(QWidget):
         self.quick = QQuickWidget(self)
         self.quick.setGeometry(self.rect())
         self.quick.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
-        self.quick.setClearColor(QColor("#06111b"))
+        # The viewport portion of this widget is transparent. Registered QML
+        # overlays are composited above the sibling OpenGL widget by the
+        # HybridViewportCoordinator.
+        self.quick.setClearColor(QColor(0, 0, 0, 0))
+        self.quick.setAttribute(Qt.WidgetAttribute.WA_AlwaysStackOnTop, True)
 
         self._install_context(self.quick.engine())
         qml_dir = Path(__file__).parent / "qml"
@@ -86,14 +90,10 @@ class QmlHybridWindow(QWidget):
             simulation_view=self.sim_view,
             is_viewport_active=lambda: self.app_bridge.currentPage == "task-exec",
         )
-        self.app_bridge.currentPageChanged.connect(self._sync_simulation_view_geometry)
-        self.app_bridge.overlayGeometryChanged.connect(self._sync_simulation_view_geometry)
-        self.quick.lower()
-
-        self._geometry_timer = QTimer(self)
-        self._geometry_timer.setInterval(80)
-        self._geometry_timer.timeout.connect(self._sync_simulation_view_geometry)
-        self._geometry_timer.start()
+        self.app_bridge.currentPageChanged.connect(self._schedule_viewport_sync)
+        self.app_bridge.overlayGeometryChanged.connect(self._schedule_viewport_sync)
+        self._viewport_sync_pending = False
+        self._schedule_viewport_sync()
 
         QTimer.singleShot(150, lambda: self.simulation_bridge.loadModel(self.task_execution_bridge.selectedModelKey))
 
@@ -119,8 +119,11 @@ class QmlHybridWindow(QWidget):
 
     def resizeEvent(self, event) -> None:  # noqa: N802
         super().resizeEvent(event)
-        self.quick.setGeometry(self.rect())
-        self._sync_simulation_view_geometry()
+        quick = getattr(self, "quick", None)
+        if quick is None:
+            return
+        quick.setGeometry(self.rect())
+        self._schedule_viewport_sync()
 
     def _handle_window_action(self, action: str) -> None:
         if action == "minimize":
@@ -134,7 +137,15 @@ class QmlHybridWindow(QWidget):
             self.close()
 
     def _sync_simulation_view_geometry(self) -> None:
+        self._viewport_sync_pending = False
         self.viewport_coordinator.sync()
+
+    def _schedule_viewport_sync(self) -> None:
+        """Coalesce QML layout changes into one post-layout synchronization."""
+        if self._viewport_sync_pending:
+            return
+        self._viewport_sync_pending = True
+        QTimer.singleShot(0, self._sync_simulation_view_geometry)
 
 
 def main():

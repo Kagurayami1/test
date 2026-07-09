@@ -5,10 +5,8 @@ import theme 1.0
 import "../components"
 import "../panels"
 
-Rectangle {
+Item {
     id: root
-
-    color: Theme.bgMain
 
     RowLayout {
         anchors.fill: parent
@@ -124,6 +122,10 @@ Rectangle {
                     objectName: "hybridOverlay.viewCube"
                     property bool hybridViewportOverlay: true
                     z: 200
+                    azimuth: typeof simulationBridge !== "undefined"
+                             ? simulationBridge.cameraAzimuth : 135
+                    elevation: typeof simulationBridge !== "undefined"
+                               ? simulationBridge.cameraElevation : -22
 
                     anchors.top: parent.top
                     anchors.right: parent.right

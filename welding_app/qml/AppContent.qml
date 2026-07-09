@@ -3,9 +3,8 @@ import QtQuick.Layouts 1.15
 import theme 1.0
 import "shell"
 
-Rectangle {
+Item {
     id: root
-    color: Theme.bgMain
 
     ColumnLayout {
         anchors.fill: parent

@@ -3,9 +3,8 @@ import QtQuick.Layouts 1.15
 import theme 1.0
 import "../pages"
 
-Rectangle {
+Item {
     id: root
-    color: Theme.bgMain
 
     TaskExecutionPage {
         anchors.fill: parent

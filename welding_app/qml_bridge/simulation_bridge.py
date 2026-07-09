@@ -12,6 +12,7 @@ class SimulationBridge(QObject):
     """Connect QML task controls to the existing QWidget MuJoCo simulation view."""
 
     stateChanged = Signal()
+    cameraOrientationChanged = Signal()
 
     def __init__(self, log_model: LogModel | None = None) -> None:
         super().__init__()
@@ -24,6 +25,8 @@ class SimulationBridge(QObject):
         self._joint_values = [0.0] * 6
         self._joint_mirror_enabled = False
         self._tcp_mirror_enabled = False
+        self._camera_azimuth = 135.0
+        self._camera_elevation = -22.0
 
     @Property(bool, notify=stateChanged)
     def viewportAttached(self) -> bool:
@@ -49,6 +52,14 @@ class SimulationBridge(QObject):
     def tcpMirrorEnabled(self) -> bool:
         return self._tcp_mirror_enabled
 
+    @Property(float, notify=cameraOrientationChanged)
+    def cameraAzimuth(self) -> float:
+        return self._camera_azimuth
+
+    @Property(float, notify=cameraOrientationChanged)
+    def cameraElevation(self) -> float:
+        return self._camera_elevation
+
     def attach_view(self, view: Any) -> None:
         self._view = view
         self._viewport_attached = True
@@ -67,6 +78,8 @@ class SimulationBridge(QObject):
             )
         if hasattr(view, "simulationPauseStateChanged"):
             view.simulationPauseStateChanged.connect(self._on_pause_state_changed)
+        if hasattr(view, "cameraOrientationChanged"):
+            view.cameraOrientationChanged.connect(self._on_camera_orientation_changed)
         self.stateChanged.emit()
 
     @Slot(str, object)
@@ -182,7 +195,13 @@ class SimulationBridge(QObject):
         self._paused = bool(paused)
         self.stateChanged.emit()
 
+    def _on_camera_orientation_changed(self, azimuth: float, elevation: float) -> None:
+        orientation = (float(azimuth), float(elevation))
+        if orientation == (self._camera_azimuth, self._camera_elevation):
+            return
+        self._camera_azimuth, self._camera_elevation = orientation
+        self.cameraOrientationChanged.emit()
+
     def _append_log(self, level: str, message: str) -> None:
         if self._log_model is not None:
             self._log_model.append(level, message)
-

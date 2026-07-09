@@ -149,3 +149,16 @@
 - 决策：原实现把缩略图加载完成也通过 `selectionChanged` 通知，QML 的选择处理器又请求缩略图，形成 `selectionChanged -> requestSelectedThumbnail -> selectionChanged` 递归；现拆出 `selectedThumbnailChanged`，选择信号只管理选中态和详情栏，缩略图信号只刷新详情数据。卡片 delegate 不再跨组件边界访问页面 `root`，而是通过 `GridView.view` 把激活事件交给页面统一编排；左侧列表也只上报点击，不再同时直接操作 Bridge。
 - 验证：运行 `.venv\Scripts\python.exe -m py_compile welding_app\qml_bridge\workpiece_bridge.py` 通过；运行相关测试结果 `13 passed`；完整 `.venv\Scripts\python.exe -m pytest -q` 结果 `113 passed, 1 skipped`；Qt offscreen 关闭详情栏后使用真实鼠标事件点击 GridView 卡片，详情栏重新显示，并捕获确认没有 `RangeError`、`ReferenceError` 或 `Maximum call stack`。
 - 后续：工件选择、缩略图生成和页面显示现在由独立信号负责；后续新增加载状态时不得复用 `selectionChanged` 作为通用刷新信号。
+
+## 2026-07-09 10:50 - 按老页面层级重构仿真浮层合成
+
+- 范围：修改 `hybrid_viewport.py`、`qml_app.py`、`AppContent.qml`、`PageRouter.qml`、`TaskExecutionPage.qml`、`test_qml_hybrid_window.py` 和 `docs/index.md`。
+- 决策：原补丁通过在仿真 QWidget 上挖洞露出下层 QML，虽然能避免遮挡，但半透明面板下方不再是 3D 内容，且依赖 80 ms 轮询同步。现改为与 `start.bat` 老 QWidget 页面相同的层级方向：仿真 QWidget 完整渲染在下，透明 QQuickWidget 在上；QML 遮罩仅保留应用外壳和声明了 `hybridViewportOverlay` 的浮层区域，视口其余区域显示仿真并透传鼠标事件。Python 协调器仍只处理几何与层级，不识别系统状态或菜单业务；同步改为页面、菜单和尺寸变化触发的合并更新。
+- 验证：相关测试 `14 passed`；Qt offscreen 真实实例中确认系统状态、播放控制、X/Y/Z 视向、TCP 和全局参数菜单共 5 个区域进入 QML 顶层遮罩，视口中心不在 QML 遮罩内，仿真控件及其 GL 子控件均无挖洞遮罩；真实鼠标事件可打开/关闭“全局参数”，切换到工件页后仿真隐藏且 QML 恢复完整遮罩。
+- 后续：最终半透明像素与目标显卡驱动有关，仍应使用 `start_qml.bat` 在目标机做一次人工视觉验收。
+
+## 2026-07-09 11:07 - 视向三轴跟随仿真镜头旋转
+
+- 范围：修改 `robot_demo_pyside6.py`、`simulation_view.py`、`simulation_bridge.py`、`ViewCube.qml`、`TaskExecutionPage.qml`、`test_qml_bridge.py`、`docs/index.md`。
+- 决策：MuJoCo 控件仅在自由相机方位角或俯仰角变化时发布旋转状态，`SimulationView` 转发信号，`SimulationBridge` 暴露与具体 3D 后端无关的 `cameraAzimuth`、`cameraElevation` 属性；QML 使用相机屏幕平面的 right/up 基向量投影世界 X/Y/Z 三轴。平移、缩放不改变方向轴，拖动旋转、模型视角重置和点云聚焦会更新。
+- 验证：相关测试 `14 passed`；Qt offscreen 完整链路验证中，从实际 `MuJoCoGLWidget` 发布相机角度后，Bridge 从 `135°/-22°` 更新到 `45°/-10°`，ViewCube 的 X/Y/Z 端点坐标同步改变。

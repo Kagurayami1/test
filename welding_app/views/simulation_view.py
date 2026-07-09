@@ -17,6 +17,7 @@ class SimulationView(QWidget):
     realRobotMirrorDisabledForSimTest = Signal()
     realRobotTcpMirrorDisabledForSimTest = Signal()
     simulationPauseStateChanged = Signal(bool)
+    cameraOrientationChanged = Signal(float, float)
 
     def __init__(self) -> None:
         super().__init__()
@@ -34,6 +35,9 @@ class SimulationView(QWidget):
         from welding_app.backend.simulation.robot_demo_pyside6 import MuJoCoGLWidget
 
         self.gl_widget = MuJoCoGLWidget(self)
+        self.gl_widget.cameraOrientationChanged.connect(
+            self.cameraOrientationChanged.emit
+        )
         self.gl_widget.setMinimumSize(640, 420)
         layout.addWidget(self.gl_widget)
 
