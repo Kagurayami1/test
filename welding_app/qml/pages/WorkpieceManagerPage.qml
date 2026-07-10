@@ -68,19 +68,12 @@ Rectangle {
 
             function revealWorkpiece(row) {
                 Qt.callLater(function() {
-                    var target = row >= 0 ? row : workpieceBridge.selectedVisibleIndex
-                    if (target < 0 || target >= grid.count) {
+                    if (row < 0 || row >= grid.count) {
                         return
                     }
                     grid.forceLayout()
-                    grid.currentIndex = target
-                    grid.positionViewAtIndex(target, GridView.Center)
-
-                    var columns = Math.max(1, Math.floor(grid.width / grid.cellWidth))
-                    var targetRow = Math.floor(target / columns)
-                    var centeredY = targetRow * grid.cellHeight - Math.max(0, (grid.height - grid.cellHeight) / 2)
-                    var maxY = Math.max(0, grid.contentHeight - grid.height)
-                    grid.contentY = Math.max(0, Math.min(centeredY, maxY))
+                    grid.currentIndex = row
+                    grid.positionViewAtIndex(row, GridView.Center)
                 })
             }
 
@@ -90,7 +83,6 @@ Rectangle {
                 function onSelectionChanged() {
                     root.detailPanelOpen = workpieceBridge.selectedPath !== ""
                     defaultRoot.syncDetail()
-                    defaultRoot.revealWorkpiece(workpieceBridge.selectedVisibleIndex)
                 }
 
                 function onSelectedThumbnailChanged() {
@@ -103,6 +95,7 @@ Rectangle {
                 Layout.fillHeight: true
                 onWorkpiecePicked: function(row) {
                     root.activateWorkpiece(row, false)
+                    defaultRoot.revealWorkpiece(row)
                 }
             }
 
@@ -191,6 +184,7 @@ Rectangle {
                             height: grid.cellHeight
 
                             function activate(openLargePreview) {
+                                cardDelegate.GridView.view.currentIndex = index
                                 cardDelegate.GridView.view.activateWorkpiece(index, openLargePreview)
                             }
 

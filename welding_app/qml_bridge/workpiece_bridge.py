@@ -14,6 +14,7 @@ from welding_app.io.stl_catalog import (
     remove_workpiece_entry,
     rename_workpiece_entry,
     scan_stl_directory,
+    thumbnail_cache_path_for_workpiece,
     validate_workpiece_stem,
 )
 from welding_app.io.welds_catalog import load_welds_for_workpiece, welds_json_path_for_workpiece
@@ -203,10 +204,16 @@ class WorkpieceBridge(QObject):
     def selectWorkpiece(self, row: int) -> None:
         if not 0 <= row < len(self._visible_entries):
             return
-        self._selected_path = self._visible_entries[row].path
-        self.workpieceModel.replace_rows(self._workpiece_rows())
+        previous_path = self._selected_path
+        selected_path = self._visible_entries[row].path
+        self._selected_path = selected_path
+        if previous_path != selected_path:
+            for index, entry in enumerate(self._visible_entries):
+                if entry.path == previous_path:
+                    self.workpieceModel.update_row(index, {"selected": False})
+                elif entry.path == selected_path:
+                    self.workpieceModel.update_row(index, {"selected": True})
         self.selectionChanged.emit()
-        self.catalogChanged.emit()
 
     @Slot(str)
     def selectWorkpieceByPath(self, path: str) -> None:
@@ -247,11 +254,14 @@ class WorkpieceBridge(QObject):
             self.operationFailed.emit(err)
             return False
         try:
-            self._selected_path = rename_workpiece_entry(
+            old_path = entry.path.resolve()
+            new_path = rename_workpiece_entry(
                 entry,
                 new_name.strip(),
-                thumb_cache_root=WORKPIECE_STL_THUMB_CACHE,
+                thumb_cache_root=self._thumbnail_cache_root,
             )
+            self._selected_path = new_path
+            self._migrate_thumbnail_state(old_path, new_path)
         except Exception as exc:
             self.operationFailed.emit(str(exc))
             return False
@@ -264,7 +274,11 @@ class WorkpieceBridge(QObject):
         if entry is None:
             return False
         try:
-            remove_workpiece_entry(entry, thumb_cache_root=WORKPIECE_STL_THUMB_CACHE)
+            path = entry.path.resolve()
+            remove_workpiece_entry(entry, thumb_cache_root=self._thumbnail_cache_root)
+            self._thumbnail_sources.pop(path, None)
+            self._thumbnail_failures.discard(path)
+            self._thumbnail_pending.discard(path)
         except Exception as exc:
             self.operationFailed.emit(str(exc))
             return False
@@ -451,6 +465,22 @@ class WorkpieceBridge(QObject):
         if path in self._thumbnail_pending:
             return "loading"
         return "idle"
+
+    def _migrate_thumbnail_state(self, old_path: Path, new_path: Path) -> None:
+        """Re-key in-memory thumbnail state after a file rename."""
+        old_path = Path(old_path).resolve()
+        new_path = Path(new_path).resolve()
+        if old_path == new_path:
+            return
+
+        self._thumbnail_sources.pop(old_path, None)
+        self._thumbnail_failures.discard(old_path)
+        self._thumbnail_pending.discard(old_path)
+        new_thumbnail = thumbnail_cache_path_for_workpiece(self._thumbnail_cache_root, new_path)
+        if new_thumbnail.is_file():
+            self._thumbnail_sources[new_path] = QUrl.fromLocalFile(str(new_thumbnail)).toString()
+        else:
+            self._thumbnail_sources.pop(new_path, None)
 
     def _request_thumbnail_for_entry(self, entry: StlCatalogEntry) -> None:
         if entry.kind != "stl":

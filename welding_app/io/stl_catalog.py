@@ -12,6 +12,13 @@ _INVALID_STEM = re.compile(r'[<>:"/\\|?*\x00]')
 _WORKPIECE_SUFFIXES = {".stl", ".pcd"}
 
 
+def thumbnail_cache_path_for_workpiece(cache_root: Path, workpiece_path: Path) -> Path:
+    """Return the cache location keyed by a workpiece's resolved path."""
+    path = Path(workpiece_path).resolve()
+    digest = hashlib.sha1(str(path).encode("utf-8")).hexdigest()[:16]
+    return Path(cache_root) / f"{path.stem}_{digest}.png"
+
+
 @dataclass(frozen=True)
 class StlCatalogEntry:
     path: Path
@@ -48,8 +55,7 @@ class StlCatalogEntry:
         return "点云 PCD" if self.kind == "pcd" else "STL"
 
     def thumb_cache_path(self, cache_root: Path) -> Path:
-        digest = hashlib.sha1(str(self.path.resolve()).encode("utf-8")).hexdigest()[:16]
-        return cache_root / f"{self.name}_{digest}.png"
+        return thumbnail_cache_path_for_workpiece(cache_root, self.path)
 
 
 @dataclass
@@ -199,8 +205,14 @@ def rename_workpiece_entry(
         welds_new.parent.mkdir(parents=True, exist_ok=True)
         welds_old.rename(welds_new)
     thumb_old = entry.thumb_cache_path(thumb_cache_root)
+    thumb_new = thumbnail_cache_path_for_workpiece(thumb_cache_root, new_path)
     if thumb_old.is_file():
-        thumb_old.unlink()
+        thumb_new.parent.mkdir(parents=True, exist_ok=True)
+        thumb_old.replace(thumb_new)
+    elif thumb_new.is_file():
+        # A deleted workpiece may have left a cache entry with this future name.
+        # It cannot be trusted for the newly renamed file.
+        thumb_new.unlink()
     return new_path.resolve()
 
 

@@ -116,6 +116,42 @@ def test_workpiece_bridge_scans_stl_and_pcd(tmp_path) -> None:
     assert bridge.visibleCount == 2
 
 
+def test_workpiece_selection_updates_rows_without_resetting_model(tmp_path) -> None:
+    _app()
+    for name in ("part_a", "part_b", "part_c"):
+        (tmp_path / f"{name}.stl").write_text(f"solid {name}\nendsolid {name}\n", encoding="utf-8")
+
+    bridge = WorkpieceBridge(tmp_path)
+    model_resets: list[bool] = []
+    catalog_events: list[bool] = []
+    selection_events: list[bool] = []
+    changed_rows: list[int] = []
+    bridge.workpieceModel.modelAboutToBeReset.connect(lambda: model_resets.append(True))
+    bridge.workpieceModel.dataChanged.connect(
+        lambda top_left, _bottom_right, _roles: changed_rows.append(top_left.row())
+    )
+    bridge.catalogChanged.connect(lambda: catalog_events.append(True))
+    bridge.selectionChanged.connect(lambda: selection_events.append(True))
+
+    target_row = next(
+        row
+        for row in range(bridge.workpieceModel.rowCount())
+        if _role_value(bridge.workpieceModel, row, "name") != bridge.selectedName
+    )
+    target_name = _role_value(bridge.workpieceModel, target_row, "name")
+    bridge.selectWorkpiece(target_row)
+
+    assert bridge.selectedName == target_name
+    assert model_resets == []
+    assert catalog_events == []
+    assert selection_events == [True]
+    assert target_row in changed_rows
+    assert [
+        _role_value(bridge.workpieceModel, row, "selected")
+        for row in range(bridge.workpieceModel.rowCount())
+    ].count(True) == 1
+
+
 def test_workpiece_bridge_exposes_cached_thumbnail_source(tmp_path) -> None:
     _app()
     stl_path = tmp_path / "part_a.stl"
@@ -190,18 +226,30 @@ def test_workpiece_bridge_renames_and_deletes_selected(tmp_path) -> None:
         '{"unit":"mm","welds":[{"weld_id":"W001","polyline_points_cad":[[0,0,0],[1,0,0]]}]}',
         encoding="utf-8",
     )
+    thumb_root = tmp_path / "thumbs"
+    old_entry = scan_stl_directory(tmp_path)[0]
+    old_thumb = old_entry.thumb_cache_path(thumb_root)
+    old_thumb.parent.mkdir(parents=True, exist_ok=True)
+    old_thumb.write_bytes(b"cached-thumbnail")
 
-    bridge = WorkpieceBridge(tmp_path)
+    bridge = WorkpieceBridge(tmp_path, thumbnail_cache_root=thumb_root)
 
     assert bridge.selectedName == "part_a"
+    assert bridge.selectedThumbnailSource.endswith(old_thumb.name)
     assert bridge.renameSelected("part_b") is True
     assert bridge.selectedName == "part_b"
     assert (tmp_path / "part_b.stl").is_file()
     assert (tmp_path / "part_b.welds.json").is_file()
+    new_entry = scan_stl_directory(tmp_path)[0]
+    new_thumb = new_entry.thumb_cache_path(thumb_root)
+    assert not old_thumb.exists()
+    assert new_thumb.read_bytes() == b"cached-thumbnail"
+    assert bridge.selectedThumbnailSource.endswith(new_thumb.name)
     assert bridge.deleteSelected() is True
     assert bridge.workpieceModel.rowCount() == 0
     assert not (tmp_path / "part_b.stl").exists()
     assert not (tmp_path / "part_b.welds.json").exists()
+    assert not new_thumb.exists()
 
 
 def test_device_bridge_exposes_p5_models() -> None:
