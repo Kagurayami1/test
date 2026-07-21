@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "data_source": "demo",
+  "workpiece": "WELD-CELL-09",
+  "seam_group": "焊缝组A1",
+  "tasks": [
+    {
+      "seam_id": "W001",
+      "selected": true,
+      "status": "执行中",
+      "process_no": "WPS-001"
+    },
+    {
+      "seam_id": "W002",
+      "selected": false,
+      "status": "待执行",
+      "process_no": "WPS-001"
+    },
+    {
+      "seam_id": "W003",
+      "selected": false,
+      "status": "待执行",
+      "process_no": "WPS-002"
+    },
+    {
+      "seam_id": "W004",
+      "selected": true,
+      "status": "已完成",
+      "process_no": "WPS-002"
+    },
+    {
+      "seam_id": "W005",
+      "selected": true,
+      "status": "已完成",
+      "process_no": "WPS-003"
+    },
+    {
+      "seam_id": "W006",
+      "selected": false,
+      "status": "异常",
+      "process_no": "WPS-004"
+    },
+    {
+      "seam_id": "W007",
+      "selected": false,
+      "status": "待执行",
+      "process_no": "WPS-005"
+    },
+    {
+      "seam_id": "W008",
+      "selected": false,
+      "status": "待执行",
+      "process_no": "WPS-005"
+    }
+  ]
+}

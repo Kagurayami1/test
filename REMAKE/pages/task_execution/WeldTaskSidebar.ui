@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>WeldTaskSidebar</class>
+ <widget class="QWidget" name="weldTaskSidebarPanel">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>320</width>
+    <height>785</height>
+   </rect>
+  </property>
+  <property name="sizePolicy">
+   <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+    <horstretch>0</horstretch>
+    <verstretch>0</verstretch>
+   </sizepolicy>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QWidget#weldTaskSidebarPanel {
+    background-color: #252526;
+    color: #d4d4d4;
+    font: 12px &quot;Segoe UI&quot;;
+}
+QFrame#taskSelectionFrame, QFrame#taskListHeaderFrame,
+QFrame#taskListToolbarFrame, QFrame#taskProgressFrame {
+    border: 1px solid #3e3e42;
+}
+QFrame#taskSelectionFrame, QFrame#taskListToolbarFrame {
+    background-color: #252526;
+}
+QFrame#taskListHeaderFrame, QFrame#taskProgressFrame {
+    background-color: #2d2d30;
+}
+QLabel { color: #d4d4d4; }
+QLabel#selectedSummaryLabel, QLabel#selectedProgressPercentLabel {
+    font-size: 10px;
+}
+QLineEdit {
+    min-height: 23px;
+    background-color: #3c3c3c;
+    color: #d4d4d4;
+    border: 1px solid #3e3e42;
+    padding: 0 7px;
+}
+QToolButton {
+    min-width: 18px;
+    max-width: 18px;
+    min-height: 20px;
+    max-height: 20px;
+    padding: 0;
+    color: #999999;
+    background: transparent;
+    border: 0;
+}
+QToolButton:hover { color: #d4d4d4; }
+QLabel[toolGlyph=&quot;true&quot;] {
+    color: #999999;
+    font-size: 15px;
+}
+QTableView#weldTaskTableView {
+    background-color: #252526;
+    alternate-background-color: #252526;
+    color: #d4d4d4;
+    border: 1px solid #3e3e42;
+    gridline-color: #3e3e42;
+    outline: none;
+    selection-background-color: #094771;
+    selection-color: #d4d4d4;
+}
+QTableView#weldTaskTableView::item {
+    padding-left: 5px;
+    border-bottom: 1px solid #3e3e42;
+}
+QTableView#weldTaskTableView::item:selected {
+    background-color: #094771;
+}
+QHeaderView::section {
+    min-height: 28px;
+    max-height: 28px;
+    background-color: #2d2d30;
+    color: #999999;
+    border: 1px solid #3e3e42;
+    padding-left: 5px;
+}
+QComboBox {
+    background-color: #3c3c3c;
+    color: #d4d4d4;
+    border: 1px solid #3e3e42;
+}
+QProgressBar#selectedProgressBar {
+    min-height: 8px;
+    max-height: 8px;
+    background-color: #3c3c3c;
+    border: 0;
+    border-radius: 4px;
+}
+QProgressBar#selectedProgressBar::chunk {
+    background-color: #1177bb;
+    border-radius: 4px;
+}
+QPushButton#selectAllTasksButton {
+    min-height: 28px;
+    max-height: 28px;
+    background-color: #404040;
+    color: #d4d4d4;
+    border: 1px solid #3e3e42;
+    border-radius: 3px;
+}
+QPushButton#selectAllTasksButton:hover { background-color: #505050; }
+QPushButton#selectAllTasksButton:disabled { color: #666666; }</string>
+  </property>
+  <layout class="QVBoxLayout" name="weldTaskSidebarLayout">
+   <property name="spacing">
+    <number>0</number>
+   </property>
+   <property name="leftMargin">
+    <number>0</number>
+   </property>
+   <property name="topMargin">
+    <number>0</number>
+   </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
+   <property name="bottomMargin">
+    <number>0</number>
+   </property>
+   <item>
+    <widget class="QFrame" name="taskSelectionFrame">
+     <property name="minimumSize">
+      <size><width>0</width><height>74</height></size>
+     </property>
+     <property name="maximumSize">
+      <size><width>16777215</width><height>74</height></size>
+     </property>
+     <layout class="QGridLayout" name="taskSelectionLayout">
+      <property name="horizontalSpacing"><number>8</number></property>
+      <property name="verticalSpacing"><number>5</number></property>
+      <property name="leftMargin"><number>10</number></property>
+      <property name="topMargin"><number>10</number></property>
+      <property name="rightMargin"><number>10</number></property>
+      <property name="bottomMargin"><number>10</number></property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="workpieceLabel">
+        <property name="minimumSize"><size><width>52</width><height>0</height></size></property>
+        <property name="text"><string>工件:</string></property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="currentWorkpieceLineEdit">
+        <property name="readOnly"><bool>true</bool></property>
+        <property name="placeholderText"><string>未加载</string></property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="seamGroupLabel">
+        <property name="text"><string>焊缝组:</string></property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QLineEdit" name="currentSeamGroupLineEdit">
+        <property name="readOnly"><bool>true</bool></property>
+        <property name="placeholderText"><string>未加载</string></property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="taskListHeaderFrame">
+     <property name="minimumSize"><size><width>0</width><height>30</height></size></property>
+     <property name="maximumSize"><size><width>16777215</width><height>30</height></size></property>
+     <layout class="QHBoxLayout" name="taskListHeaderLayout">
+      <property name="spacing"><number>5</number></property>
+      <property name="leftMargin"><number>10</number></property>
+      <property name="topMargin"><number>0</number></property>
+      <property name="rightMargin"><number>10</number></property>
+      <property name="bottomMargin"><number>0</number></property>
+      <item>
+       <widget class="QLabel" name="taskListTitleLabel">
+        <property name="font"><font><bold>true</bold></font></property>
+        <property name="text"><string>焊缝任务列表</string></property>
+       </widget>
+      </item>
+      <item>
+       <spacer name="taskListHeaderSpacer">
+        <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+        <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QToolButton" name="refreshTaskListButton">
+        <property name="toolTip"><string>重新加载任务</string></property>
+        <property name="text"><string>↻</string></property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="previewTaskGlyph">
+        <property name="toolTip"><string>任务预览由 E03 接入</string></property>
+        <property name="text"><string>▶</string></property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="taskListToolbarFrame">
+     <property name="minimumSize"><size><width>0</width><height>34</height></size></property>
+     <property name="maximumSize"><size><width>16777215</width><height>34</height></size></property>
+     <layout class="QHBoxLayout" name="taskListToolbarLayout">
+      <property name="spacing"><number>12</number></property>
+      <property name="leftMargin"><number>10</number></property>
+      <property name="topMargin"><number>0</number></property>
+      <property name="rightMargin"><number>10</number></property>
+      <property name="bottomMargin"><number>0</number></property>
+      <item><widget class="QLabel" name="addTaskGlyph"><property name="toolGlyph" stdset="0"><bool>true</bool></property><property name="text"><string>+</string></property></widget></item>
+      <item><widget class="QLabel" name="moveTaskUpGlyph"><property name="toolGlyph" stdset="0"><bool>true</bool></property><property name="text"><string>↑</string></property></widget></item>
+      <item><widget class="QLabel" name="moveTaskDownGlyph"><property name="toolGlyph" stdset="0"><bool>true</bool></property><property name="text"><string>↓</string></property></widget></item>
+      <item><widget class="QLabel" name="duplicateTaskGlyph"><property name="toolGlyph" stdset="0"><bool>true</bool></property><property name="text"><string>⧉</string></property></widget></item>
+      <item><widget class="QLabel" name="deleteTaskGlyph"><property name="toolGlyph" stdset="0"><bool>true</bool></property><property name="text"><string>×</string></property></widget></item>
+      <item><widget class="QLabel" name="taskSettingsGlyph"><property name="toolGlyph" stdset="0"><bool>true</bool></property><property name="text"><string>☷</string></property></widget></item>
+      <item>
+       <spacer name="taskListToolbarSpacer">
+        <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+        <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+       </spacer>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTableView" name="weldTaskTableView">
+     <property name="editTriggers">
+      <set>QAbstractItemView::EditTrigger::DoubleClicked|QAbstractItemView::EditTrigger::EditKeyPressed</set>
+     </property>
+     <property name="selectionMode"><enum>QAbstractItemView::SelectionMode::SingleSelection</enum></property>
+     <property name="selectionBehavior"><enum>QAbstractItemView::SelectionBehavior::SelectRows</enum></property>
+     <property name="showGrid"><bool>true</bool></property>
+     <property name="gridStyle"><enum>Qt::PenStyle::SolidLine</enum></property>
+     <property name="cornerButtonEnabled"><bool>false</bool></property>
+     <attribute name="horizontalHeaderDefaultSectionSize"><number>70</number></attribute>
+     <attribute name="horizontalHeaderMinimumSectionSize"><number>40</number></attribute>
+     <attribute name="horizontalHeaderStretchLastSection"><bool>false</bool></attribute>
+     <attribute name="verticalHeaderVisible"><bool>false</bool></attribute>
+     <attribute name="verticalHeaderDefaultSectionSize"><number>31</number></attribute>
+     <attribute name="verticalHeaderMinimumSectionSize"><number>31</number></attribute>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="taskProgressFrame">
+     <property name="minimumSize"><size><width>0</width><height>86</height></size></property>
+     <property name="maximumSize"><size><width>16777215</width><height>86</height></size></property>
+     <layout class="QVBoxLayout" name="taskProgressLayout">
+      <property name="spacing"><number>6</number></property>
+      <property name="leftMargin"><number>10</number></property>
+      <property name="topMargin"><number>10</number></property>
+      <property name="rightMargin"><number>10</number></property>
+      <property name="bottomMargin"><number>10</number></property>
+      <item>
+       <layout class="QHBoxLayout" name="taskProgressSummaryLayout">
+        <property name="spacing"><number>5</number></property>
+        <item><widget class="QLabel" name="selectedSummaryLabel"><property name="text"><string/></property></widget></item>
+        <item>
+         <spacer name="taskProgressSummarySpacer">
+          <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+          <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+         </spacer>
+        </item>
+        <item><widget class="QLabel" name="selectedProgressPercentLabel"><property name="text"><string/></property></widget></item>
+       </layout>
+      </item>
+      <item>
+       <widget class="QProgressBar" name="selectedProgressBar">
+        <property name="maximum"><number>100</number></property>
+        <property name="value"><number>0</number></property>
+        <property name="textVisible"><bool>false</bool></property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="selectAllTasksButton">
+        <property name="text"><string>全选任务</string></property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

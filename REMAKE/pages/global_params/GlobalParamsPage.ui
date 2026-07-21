@@ -1,0 +1,615 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>GlobalParamsPage</class>
+ <widget class="QWidget" name="GlobalParamsPage">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1600</width>
+    <height>900</height>
+   </rect>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>920</width>
+    <height>620</height>
+   </size>
+  </property>
+  <property name="windowTitle">
+   <string>全局参数</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QWidget#GlobalParamsPage {
+    background-color: #181818;
+    color: #d4d4d4;
+    font-family: &quot;Segoe UI&quot;;
+}
+QScrollArea#globalParamsScrollArea, QWidget#globalParamsScrollContents {
+    border: none;
+    background-color: #181818;
+}
+QFrame#paramListHeaderFrame {
+    background-color: #2d2d30;
+    border: 1px solid #3e3e42;
+    border-radius: 4px;
+}
+QFrame#arcCurrentCard, QFrame#arcVoltageCard, QFrame#weldCurrentCard, QFrame#weldVoltageCard,
+QFrame#weldSpeedCard, QFrame#weaveFrequencyCard, QFrame#spotTimeCard, QFrame#weaveAmplitudeCard {
+    background-color: #252526;
+    border: 1px solid #3e3e42;
+    border-radius: 6px;
+}
+QLineEdit {
+    background-color: #181818;
+    border: 1px solid #3e3e42;
+    border-radius: 4px;
+    color: white;
+    padding: 4px 6px;
+}
+QPushButton#restoreDefaultsButton {
+    background-color: transparent;
+    border: 1px solid #555555;
+    border-radius: 3px;
+    color: white;
+    padding: 6px 12px;
+}
+QPushButton#saveSettingsButton {
+    background-color: #1177bb;
+    border: 1px solid #1177bb;
+    border-radius: 3px;
+    color: white;
+    padding: 6px 12px;
+}
+QFrame#parameterNoticeFrame {
+    background-color: #102b3d;
+    border: 1px solid #1177bb;
+    border-radius: 4px;
+}</string>
+  </property>
+  <layout class="QVBoxLayout" name="globalParamsRootLayout">
+   <property name="leftMargin">
+    <number>0</number>
+   </property>
+   <property name="topMargin">
+    <number>0</number>
+   </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
+   <property name="bottomMargin">
+    <number>0</number>
+   </property>
+   <item>
+    <widget class="QStackedWidget" name="globalParamsStackedWidget">
+     <property name="currentIndex">
+      <number>0</number>
+     </property>
+     <widget class="QWidget" name="weldingParamsPage">
+      <layout class="QVBoxLayout" name="weldingParamsPageLayout">
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QScrollArea" name="globalParamsScrollArea">
+         <property name="frameShape">
+          <enum>QFrame::NoFrame</enum>
+         </property>
+         <property name="widgetResizable">
+          <bool>true</bool>
+         </property>
+         <widget class="QWidget" name="globalParamsScrollContents">
+          <property name="geometry">
+           <rect>
+            <x>0</x>
+            <y>0</y>
+            <width>1580</width>
+            <height>860</height>
+           </rect>
+          </property>
+          <property name="minimumSize">
+           <size>
+            <width>900</width>
+            <height>0</height>
+           </size>
+          </property>
+          <layout class="QVBoxLayout" name="globalParamsContentLayout">
+           <property name="spacing">
+            <number>15</number>
+           </property>
+           <property name="leftMargin">
+            <number>15</number>
+           </property>
+           <property name="topMargin">
+            <number>14</number>
+           </property>
+           <property name="rightMargin">
+            <number>15</number>
+           </property>
+           <property name="bottomMargin">
+            <number>18</number>
+           </property>
+           <item>
+            <widget class="QFrame" name="globalParamsHeaderFrame">
+             <property name="frameShape">
+              <enum>QFrame::NoFrame</enum>
+             </property>
+             <layout class="QHBoxLayout" name="globalParamsHeaderLayout">
+              <property name="spacing">
+               <number>12</number>
+              </property>
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="QWidget" name="globalParamsHeaderTextContainer">
+                <layout class="QVBoxLayout" name="globalParamsHeaderTextLayout">
+                 <property name="spacing">
+                  <number>6</number>
+                 </property>
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                 <item>
+                  <layout class="QHBoxLayout" name="globalParamsTitleRowLayout">
+                   <property name="spacing">
+                    <number>8</number>
+                   </property>
+                   <property name="leftMargin">
+                    <number>0</number>
+                   </property>
+                   <property name="topMargin">
+                    <number>0</number>
+                   </property>
+                   <property name="rightMargin">
+                    <number>0</number>
+                   </property>
+                   <property name="bottomMargin">
+                    <number>0</number>
+                   </property>
+                   <item>
+                    <widget class="QLabel" name="globalParamsIconLabel">
+                     <property name="styleSheet">
+                      <string notr="true">color: #ff6b6b;</string>
+                     </property>
+                     <property name="text">
+                      <string>●</string>
+                     </property>
+                     <property name="alignment">
+                      <set>Qt::AlignCenter</set>
+                     </property>
+                     <property name="font">
+                      <font>
+                       <pointsize>20</pointsize>
+                       <bold>true</bold>
+                      </font>
+                     </property>
+                    </widget>
+                   </item>
+                   <item>
+                    <widget class="QLabel" name="globalParamsTitleLabel">
+                     <property name="styleSheet">
+                      <string notr="true">color: white;</string>
+                     </property>
+                     <property name="text">
+                      <string>焊接参数</string>
+                     </property>
+                     <property name="font">
+                      <font>
+                       <pointsize>16</pointsize>
+                       <bold>true</bold>
+                      </font>
+                     </property>
+                    </widget>
+                   </item>
+                   <item>
+                    <spacer name="globalParamsTitleRowSpacer">
+                     <property name="orientation">
+                      <enum>Qt::Horizontal</enum>
+                     </property>
+                     <property name="sizeHint" stdset="0">
+                      <size>
+                       <width>0</width>
+                       <height>20</height>
+                      </size>
+                     </property>
+                    </spacer>
+                   </item>
+                  </layout>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="globalParamsDescriptionLabel">
+                   <property name="styleSheet">
+                    <string notr="true">color: #999999;</string>
+                   </property>
+                   <property name="text">
+                    <string>配置焊接电流、电压、速度及焊缝相关工艺参数</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </widget>
+              </item>
+              <item>
+               <spacer name="globalParamsHeaderSpacer">
+                <property name="orientation">
+                 <enum>Qt::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+              <item>
+               <widget class="QPushButton" name="restoreDefaultsButton">
+                <property name="minimumSize">
+                 <size>
+                  <width>88</width>
+                  <height>34</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>恢复默认</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="saveSettingsButton">
+                <property name="minimumSize">
+                 <size>
+                  <width>88</width>
+                  <height>34</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>保存设置</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="globalParamsHeaderDivider">
+             <property name="frameShape">
+              <enum>QFrame::HLine</enum>
+             </property>
+             <property name="frameShadow">
+              <enum>QFrame::Sunken</enum>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="paramListHeaderFrame">
+             <property name="minimumSize">
+              <size>
+               <width>0</width>
+               <height>36</height>
+              </size>
+             </property>
+             <property name="maximumSize">
+              <size>
+               <width>16777215</width>
+               <height>36</height>
+              </size>
+             </property>
+             <property name="frameShape">
+              <enum>QFrame::StyledPanel</enum>
+             </property>
+             <layout class="QHBoxLayout" name="paramListHeaderLayout">
+              <property name="leftMargin">
+               <number>12</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>12</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="QLabel" name="paramListTitleLabel">
+                <property name="styleSheet">
+                 <string notr="true">color: white;</string>
+                </property>
+                <property name="text">
+                 <string>参数列表</string>
+                </property>
+                <property name="font">
+                 <font>
+                  <bold>true</bold>
+                 </font>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <spacer name="paramListHeaderSpacer">
+                <property name="orientation">
+                 <enum>Qt::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QWidget" name="paramCardsContainer">
+             <layout class="QGridLayout" name="paramCardsGridLayout">
+              <property name="horizontalSpacing">
+               <number>15</number>
+              </property>
+              <property name="verticalSpacing">
+               <number>15</number>
+              </property>
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item row="0" column="0">
+               <widget class="QFrame" name="arcCurrentCard">
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>77</height>
+                 </size>
+                </property>
+                <property name="frameShape">
+                 <enum>QFrame::StyledPanel</enum>
+                </property>
+                <layout class="QHBoxLayout" name="arcCurrentCardLayout">
+                 <property name="spacing">
+                  <number>15</number>
+                 </property>
+                 <property name="leftMargin">
+                  <number>15</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>15</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>15</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>15</number>
+                 </property>
+                 <item>
+                  <widget class="QFrame" name="arcCurrentIconFrame">
+                   <property name="minimumSize">
+                    <size><width>44</width><height>44</height></size>
+                   </property>
+                   <property name="maximumSize">
+                    <size><width>44</width><height>44</height></size>
+                   </property>
+                   <property name="styleSheet">
+                    <string notr="true">background-color: #123022; border: 1px solid #2e7d32; border-radius: 5px;</string>
+                   </property>
+                   <layout class="QVBoxLayout" name="arcCurrentIconLayout">
+                    <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+                    <item><widget class="QLabel" name="arcCurrentIconLabel"><property name="styleSheet"><string notr="true">color: #ffeb3b; font-weight: bold;</string></property><property name="text"><string>I</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QWidget" name="arcCurrentInfoContainer">
+                   <layout class="QVBoxLayout" name="arcCurrentInfoLayout">
+                    <property name="spacing"><number>5</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+                    <item><widget class="QLabel" name="arcCurrentTitleLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>起弧电流</string></property></widget></item>
+                    <item><widget class="QLabel" name="arcCurrentDescriptionLabel"><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>点焊起弧阶段的电流大小</string></property></widget></item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QWidget" name="arcCurrentInputGroup">
+                   <property name="minimumSize"><size><width>170</width><height>34</height></size></property>
+                   <layout class="QHBoxLayout" name="arcCurrentInputLayout">
+                    <property name="spacing"><number>12</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+                    <item><widget class="QLineEdit" name="arcCurrentLineEdit"><property name="minimumSize"><size><width>86</width><height>30</height></size></property><property name="text"><string>220.0</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property></widget></item>
+                    <item><widget class="QLabel" name="arcCurrentUnitLabel"><property name="minimumSize"><size><width>40</width><height>0</height></size></property><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>A</string></property></widget></item>
+                   </layout>
+                  </widget>
+                 </item>
+                </layout>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="QFrame" name="arcVoltageCard">
+                <property name="minimumSize"><size><width>0</width><height>77</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+                <layout class="QHBoxLayout" name="arcVoltageCardLayout">
+                 <property name="spacing"><number>15</number></property><property name="leftMargin"><number>15</number></property><property name="topMargin"><number>15</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>15</number></property>
+                 <item><widget class="QFrame" name="arcVoltageIconFrame"><property name="minimumSize"><size><width>44</width><height>44</height></size></property><property name="maximumSize"><size><width>44</width><height>44</height></size></property><property name="styleSheet"><string notr="true">background-color: #123022; border: 1px solid #2e7d32; border-radius: 5px;</string></property><layout class="QVBoxLayout" name="arcVoltageIconLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="arcVoltageIconLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>V</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="arcVoltageInfoContainer"><layout class="QVBoxLayout" name="arcVoltageInfoLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="arcVoltageTitleLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>起弧电压</string></property></widget></item><item><widget class="QLabel" name="arcVoltageDescriptionLabel"><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>点焊起弧阶段的电压大小</string></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="arcVoltageInputGroup"><property name="minimumSize"><size><width>170</width><height>34</height></size></property><layout class="QHBoxLayout" name="arcVoltageInputLayout"><property name="spacing"><number>12</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLineEdit" name="arcVoltageLineEdit"><property name="minimumSize"><size><width>86</width><height>30</height></size></property><property name="text"><string>24.0</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property></widget></item><item><widget class="QLabel" name="arcVoltageUnitLabel"><property name="minimumSize"><size><width>40</width><height>0</height></size></property><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>V</string></property></widget></item></layout></widget></item>
+                </layout>
+               </widget>
+              </item>
+              <item row="1" column="0">
+               <widget class="QFrame" name="weldCurrentCard">
+                <property name="minimumSize"><size><width>0</width><height>77</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+                <layout class="QHBoxLayout" name="weldCurrentCardLayout">
+                 <property name="spacing"><number>15</number></property><property name="leftMargin"><number>15</number></property><property name="topMargin"><number>15</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>15</number></property>
+                 <item><widget class="QFrame" name="weldCurrentIconFrame"><property name="minimumSize"><size><width>44</width><height>44</height></size></property><property name="maximumSize"><size><width>44</width><height>44</height></size></property><property name="styleSheet"><string notr="true">background-color: #123022; border: 1px solid #2e7d32; border-radius: 5px;</string></property><layout class="QVBoxLayout" name="weldCurrentIconLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="weldCurrentIconLabel"><property name="styleSheet"><string notr="true">color: #ffeb3b; font-weight: bold;</string></property><property name="text"><string>I</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="weldCurrentInfoContainer"><layout class="QVBoxLayout" name="weldCurrentInfoLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="weldCurrentTitleLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>焊接电流</string></property></widget></item><item><widget class="QLabel" name="weldCurrentDescriptionLabel"><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>稳定焊接阶段的电流大小</string></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="weldCurrentInputGroup"><property name="minimumSize"><size><width>170</width><height>34</height></size></property><layout class="QHBoxLayout" name="weldCurrentInputLayout"><property name="spacing"><number>12</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLineEdit" name="weldCurrentLineEdit"><property name="minimumSize"><size><width>86</width><height>30</height></size></property><property name="text"><string>220.0</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property></widget></item><item><widget class="QLabel" name="weldCurrentUnitLabel"><property name="minimumSize"><size><width>40</width><height>0</height></size></property><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>A</string></property></widget></item></layout></widget></item>
+                </layout>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QFrame" name="weldVoltageCard">
+                <property name="minimumSize"><size><width>0</width><height>77</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+                <layout class="QHBoxLayout" name="weldVoltageCardLayout">
+                 <property name="spacing"><number>15</number></property><property name="leftMargin"><number>15</number></property><property name="topMargin"><number>15</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>15</number></property>
+                 <item><widget class="QFrame" name="weldVoltageIconFrame"><property name="minimumSize"><size><width>44</width><height>44</height></size></property><property name="maximumSize"><size><width>44</width><height>44</height></size></property><property name="styleSheet"><string notr="true">background-color: #123022; border: 1px solid #2e7d32; border-radius: 5px;</string></property><layout class="QVBoxLayout" name="weldVoltageIconLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="weldVoltageIconLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>V</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="weldVoltageInfoContainer"><layout class="QVBoxLayout" name="weldVoltageInfoLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="weldVoltageTitleLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>焊接电压</string></property></widget></item><item><widget class="QLabel" name="weldVoltageDescriptionLabel"><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>稳定焊接阶段的电压大小</string></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="weldVoltageInputGroup"><property name="minimumSize"><size><width>170</width><height>34</height></size></property><layout class="QHBoxLayout" name="weldVoltageInputLayout"><property name="spacing"><number>12</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLineEdit" name="weldVoltageLineEdit"><property name="minimumSize"><size><width>86</width><height>30</height></size></property><property name="text"><string>23.5</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property></widget></item><item><widget class="QLabel" name="weldVoltageUnitLabel"><property name="minimumSize"><size><width>40</width><height>0</height></size></property><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>V</string></property></widget></item></layout></widget></item>
+                </layout>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="QFrame" name="weldSpeedCard">
+                <property name="minimumSize"><size><width>0</width><height>77</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+                <layout class="QHBoxLayout" name="weldSpeedCardLayout">
+                 <property name="spacing"><number>15</number></property><property name="leftMargin"><number>15</number></property><property name="topMargin"><number>15</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>15</number></property>
+                 <item><widget class="QFrame" name="weldSpeedIconFrame"><property name="minimumSize"><size><width>44</width><height>44</height></size></property><property name="maximumSize"><size><width>44</width><height>44</height></size></property><property name="styleSheet"><string notr="true">background-color: #22262b; border: 1px solid #4b5563; border-radius: 5px;</string></property><layout class="QVBoxLayout" name="weldSpeedIconLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="weldSpeedIconLabel"><property name="styleSheet"><string notr="true">color: #81c784; font-weight: bold;</string></property><property name="text"><string>&gt;&gt;</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="weldSpeedInfoContainer"><layout class="QVBoxLayout" name="weldSpeedInfoLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="weldSpeedTitleLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>焊接速度</string></property></widget></item><item><widget class="QLabel" name="weldSpeedDescriptionLabel"><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>焊枪沿焊缝移动的速度</string></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="weldSpeedInputGroup"><property name="minimumSize"><size><width>170</width><height>34</height></size></property><layout class="QHBoxLayout" name="weldSpeedInputLayout"><property name="spacing"><number>12</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLineEdit" name="weldSpeedLineEdit"><property name="minimumSize"><size><width>86</width><height>30</height></size></property><property name="text"><string>8.0</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property></widget></item><item><widget class="QLabel" name="weldSpeedUnitLabel"><property name="minimumSize"><size><width>40</width><height>0</height></size></property><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>mm/s</string></property></widget></item></layout></widget></item>
+                </layout>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="QFrame" name="weaveFrequencyCard">
+                <property name="minimumSize"><size><width>0</width><height>77</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+                <layout class="QHBoxLayout" name="weaveFrequencyCardLayout">
+                 <property name="spacing"><number>15</number></property><property name="leftMargin"><number>15</number></property><property name="topMargin"><number>15</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>15</number></property>
+                 <item><widget class="QFrame" name="weaveFrequencyIconFrame"><property name="minimumSize"><size><width>44</width><height>44</height></size></property><property name="maximumSize"><size><width>44</width><height>44</height></size></property><property name="styleSheet"><string notr="true">background-color: #2f1014; border: 1px solid #e53935; border-radius: 5px;</string></property><layout class="QVBoxLayout" name="weaveFrequencyIconLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="weaveFrequencyIconLabel"><property name="styleSheet"><string notr="true">color: #ff8a80; font-weight: bold;</string></property><property name="text"><string>∿</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="weaveFrequencyInfoContainer"><layout class="QVBoxLayout" name="weaveFrequencyInfoLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="weaveFrequencyTitleLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>摆焊频率</string></property></widget></item><item><widget class="QLabel" name="weaveFrequencyDescriptionLabel"><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>摆焊动作的频率</string></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="weaveFrequencyInputGroup"><property name="minimumSize"><size><width>170</width><height>34</height></size></property><layout class="QHBoxLayout" name="weaveFrequencyInputLayout"><property name="spacing"><number>12</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLineEdit" name="weaveFrequencyLineEdit"><property name="minimumSize"><size><width>86</width><height>30</height></size></property><property name="text"><string>2.0</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property></widget></item><item><widget class="QLabel" name="weaveFrequencyUnitLabel"><property name="minimumSize"><size><width>40</width><height>0</height></size></property><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>Hz</string></property></widget></item></layout></widget></item>
+                </layout>
+               </widget>
+              </item>
+              <item row="3" column="0">
+               <widget class="QFrame" name="spotTimeCard">
+                <property name="minimumSize"><size><width>0</width><height>77</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+                <layout class="QHBoxLayout" name="spotTimeCardLayout">
+                 <property name="spacing"><number>15</number></property><property name="leftMargin"><number>15</number></property><property name="topMargin"><number>15</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>15</number></property>
+                 <item><widget class="QFrame" name="spotTimeIconFrame"><property name="minimumSize"><size><width>44</width><height>44</height></size></property><property name="maximumSize"><size><width>44</width><height>44</height></size></property><property name="styleSheet"><string notr="true">background-color: #22262b; border: 1px solid #4b5563; border-radius: 5px;</string></property><layout class="QVBoxLayout" name="spotTimeIconLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="spotTimeIconLabel"><property name="styleSheet"><string notr="true">color: #e57373; font-weight: bold;</string></property><property name="text"><string>T</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="spotTimeInfoContainer"><layout class="QVBoxLayout" name="spotTimeInfoLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="spotTimeTitleLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>点焊时间</string></property></widget></item><item><widget class="QLabel" name="spotTimeDescriptionLabel"><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>单点焊接的持续时间</string></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="spotTimeInputGroup"><property name="minimumSize"><size><width>170</width><height>34</height></size></property><layout class="QHBoxLayout" name="spotTimeInputLayout"><property name="spacing"><number>12</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLineEdit" name="spotTimeLineEdit"><property name="minimumSize"><size><width>86</width><height>30</height></size></property><property name="text"><string>0.50</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property></widget></item><item><widget class="QLabel" name="spotTimeUnitLabel"><property name="minimumSize"><size><width>40</width><height>0</height></size></property><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>s</string></property></widget></item></layout></widget></item>
+                </layout>
+               </widget>
+              </item>
+              <item row="3" column="1">
+               <widget class="QFrame" name="weaveAmplitudeCard">
+                <property name="minimumSize"><size><width>0</width><height>77</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+                <layout class="QHBoxLayout" name="weaveAmplitudeCardLayout">
+                 <property name="spacing"><number>15</number></property><property name="leftMargin"><number>15</number></property><property name="topMargin"><number>15</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>15</number></property>
+                 <item><widget class="QFrame" name="weaveAmplitudeIconFrame"><property name="minimumSize"><size><width>44</width><height>44</height></size></property><property name="maximumSize"><size><width>44</width><height>44</height></size></property><property name="styleSheet"><string notr="true">background-color: #123022; border: 1px solid #2e7d32; border-radius: 5px;</string></property><layout class="QVBoxLayout" name="weaveAmplitudeIconLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="weaveAmplitudeIconLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>&lt;&gt;</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="weaveAmplitudeInfoContainer"><layout class="QVBoxLayout" name="weaveAmplitudeInfoLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="weaveAmplitudeTitleLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>摆幅</string></property></widget></item><item><widget class="QLabel" name="weaveAmplitudeDescriptionLabel"><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>摆焊动作的振幅</string></property></widget></item></layout></widget></item>
+                 <item><widget class="QWidget" name="weaveAmplitudeInputGroup"><property name="minimumSize"><size><width>170</width><height>34</height></size></property><layout class="QHBoxLayout" name="weaveAmplitudeInputLayout"><property name="spacing"><number>12</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLineEdit" name="weaveAmplitudeLineEdit"><property name="minimumSize"><size><width>86</width><height>30</height></size></property><property name="text"><string>2.0</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property></widget></item><item><widget class="QLabel" name="weaveAmplitudeUnitLabel"><property name="minimumSize"><size><width>40</width><height>0</height></size></property><property name="styleSheet"><string notr="true">color: #999999;</string></property><property name="text"><string>mm</string></property></widget></item></layout></widget></item>
+                </layout>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="parameterNoticeFrame">
+             <property name="minimumSize">
+              <size><width>0</width><height>52</height></size>
+             </property>
+             <property name="frameShape">
+              <enum>QFrame::StyledPanel</enum>
+             </property>
+             <layout class="QHBoxLayout" name="parameterNoticeLayout">
+              <property name="spacing"><number>10</number></property>
+              <property name="leftMargin"><number>12</number></property>
+              <property name="topMargin"><number>8</number></property>
+              <property name="rightMargin"><number>12</number></property>
+              <property name="bottomMargin"><number>8</number></property>
+              <item>
+               <widget class="QLabel" name="parameterNoticeIconLabel">
+                <property name="minimumSize"><size><width>18</width><height>18</height></size></property>
+                <property name="styleSheet"><string notr="true">color: #6ec8f0; font-weight: bold;</string></property>
+                <property name="text"><string>i</string></property>
+                <property name="alignment"><set>Qt::AlignCenter</set></property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QLabel" name="parameterNoticeLabel">
+                <property name="styleSheet"><string notr="true">color: #d4d4d4;</string></property>
+                <property name="text"><string>参数说明：修改焊接参数后请点击「保存设置」生效。建议在试焊件上验证参数后再用于正式生产，确保焊接质量与设备安全。</string></property>
+                <property name="wordWrap"><bool>true</bool></property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="globalParamsPlaceholderPage">
+      <layout class="QVBoxLayout" name="globalParamsPlaceholderLayout">
+       <item>
+        <spacer name="globalParamsPlaceholderTopSpacer">
+         <property name="orientation"><enum>Qt::Vertical</enum></property>
+         <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QLabel" name="placeholderPageTitleLabel">
+         <property name="styleSheet"><string notr="true">color: #999999;</string></property>
+         <property name="text"><string>全局参数</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="font"><font><pointsize>18</pointsize><bold>true</bold></font></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="placeholderPageMessageLabel">
+         <property name="styleSheet"><string notr="true">color: #666666;</string></property>
+         <property name="text"><string>页面开发中，暂时占位</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="globalParamsPlaceholderBottomSpacer">
+         <property name="orientation"><enum>Qt::Vertical</enum></property>
+         <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+        </spacer>
+       </item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

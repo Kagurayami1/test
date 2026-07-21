@@ -1,0 +1,398 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>ProductionReportPage</class>
+ <widget class="QWidget" name="ProductionReportPage">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1600</width>
+    <height>900</height>
+   </rect>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>1120</width>
+    <height>650</height>
+   </size>
+  </property>
+  <property name="windowTitle">
+   <string>生产报表</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QWidget#ProductionReportPage {
+    background-color: #07111b;
+    color: #d4d4d4;
+    font-family: &quot;Segoe UI&quot;;
+}
+QFrame#reportHeaderFrame {
+    background-color: #080f17;
+    border: 1px solid #2a3f52;
+}
+QPushButton#dailyReportButton, QPushButton#monthlyReportButton {
+    min-width: 86px;
+    min-height: 48px;
+    background-color: #0f2230;
+    border: 1px solid #2a4a62;
+    border-radius: 2px;
+    color: #b8ccdd;
+    font-weight: bold;
+}
+QPushButton#dailyReportButton:checked, QPushButton#monthlyReportButton:checked {
+    background-color: #123d56;
+    border-color: #28a6df;
+    color: white;
+}
+QPushButton#clearReportButton, QPushButton#printReportButton {
+    min-width: 86px;
+    min-height: 46px;
+    background-color: transparent;
+    border: 1px solid #4a6d88;
+    border-radius: 2px;
+    color: white;
+    font-weight: bold;
+}
+QFrame#weldLengthBarPanel, QFrame#weldCountBarPanel, QFrame#weldLengthDonutPanel,
+QFrame#weldCountDonutPanel, QFrame#productionStatisticsPanel {
+    background-color: #0b141d;
+    border: 1px solid #165a86;
+    border-radius: 4px;
+}
+QFrame#weldLengthBarPlotFrame, QFrame#weldCountBarPlotFrame {
+    border: 1px solid #294257;
+    border-bottom: 2px solid #294257;
+}
+QProgressBar {
+    border: 1px solid #294257;
+    background-color: #0f1a26;
+}
+QProgressBar::chunk { background-color: #35cbbd; }
+QFrame#powerOnStatCard, QFrame#workTimeStatCard, QFrame#totalWorkpiecesStatCard,
+QFrame#totalWeldsStatCard, QFrame#flatWeldStatCard, QFrame#verticalWeldStatCard,
+QFrame#singleLayerStatCard, QFrame#multiLayerStatCard, QFrame#totalLengthStatCard,
+QFrame#arcTimeStatCard, QFrame#arcRateStatCard {
+    background-color: #0f1a26;
+    border: 1px solid #243746;
+    border-radius: 3px;
+}</string>
+  </property>
+  <layout class="QVBoxLayout" name="productionReportRootLayout">
+   <property name="spacing">
+    <number>10</number>
+   </property>
+   <property name="leftMargin">
+    <number>0</number>
+   </property>
+   <property name="topMargin">
+    <number>0</number>
+   </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
+   <property name="bottomMargin">
+    <number>0</number>
+   </property>
+   <item>
+    <widget class="QFrame" name="reportHeaderFrame">
+     <property name="minimumSize">
+      <size><width>0</width><height>80</height></size>
+     </property>
+     <property name="maximumSize">
+      <size><width>16777215</width><height>80</height></size>
+     </property>
+     <property name="frameShape">
+      <enum>QFrame::StyledPanel</enum>
+     </property>
+     <layout class="QHBoxLayout" name="reportHeaderLayout">
+      <property name="spacing"><number>16</number></property>
+      <property name="leftMargin"><number>8</number></property>
+      <property name="topMargin"><number>0</number></property>
+      <property name="rightMargin"><number>12</number></property>
+      <property name="bottomMargin"><number>0</number></property>
+      <item>
+       <widget class="QWidget" name="reportTabsContainer">
+        <layout class="QHBoxLayout" name="reportTabsLayout">
+         <property name="spacing"><number>6</number></property>
+         <property name="leftMargin"><number>0</number></property>
+         <property name="topMargin"><number>0</number></property>
+         <property name="rightMargin"><number>0</number></property>
+         <property name="bottomMargin"><number>0</number></property>
+         <item>
+          <widget class="QPushButton" name="dailyReportButton">
+           <property name="checkable"><bool>true</bool></property>
+           <property name="checked"><bool>true</bool></property>
+           <property name="text"><string>生产日报</string></property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="monthlyReportButton">
+           <property name="checkable"><bool>true</bool></property>
+           <property name="text"><string>生产月报</string></property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <spacer name="reportHeaderLeftSpacer">
+        <property name="orientation"><enum>Qt::Horizontal</enum></property>
+        <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QWidget" name="reportTitleContainer">
+        <property name="minimumSize"><size><width>420</width><height>0</height></size></property>
+        <property name="maximumSize"><size><width>420</width><height>16777215</height></size></property>
+        <layout class="QVBoxLayout" name="reportTitleLayout">
+         <property name="spacing"><number>8</number></property>
+         <property name="leftMargin"><number>0</number></property>
+         <property name="topMargin"><number>0</number></property>
+         <property name="rightMargin"><number>0</number></property>
+         <property name="bottomMargin"><number>0</number></property>
+         <item>
+          <widget class="QLabel" name="reportTitleLabel">
+           <property name="styleSheet"><string notr="true">color: white;</string></property>
+           <property name="text"><string>生产日报报表</string></property>
+           <property name="alignment"><set>Qt::AlignCenter</set></property>
+           <property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="reportCurrentTimeLabel">
+           <property name="styleSheet"><string notr="true">color: #d4d4d4;</string></property>
+           <property name="text"><string>当前时间: --:--:--</string></property>
+           <property name="alignment"><set>Qt::AlignCenter</set></property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <spacer name="reportHeaderRightSpacer">
+        <property name="orientation"><enum>Qt::Horizontal</enum></property>
+        <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QWidget" name="reportActionsContainer">
+        <layout class="QHBoxLayout" name="reportActionsLayout">
+         <property name="spacing"><number>6</number></property>
+         <property name="leftMargin"><number>0</number></property>
+         <property name="topMargin"><number>0</number></property>
+         <property name="rightMargin"><number>0</number></property>
+         <property name="bottomMargin"><number>0</number></property>
+         <item><widget class="QPushButton" name="clearReportButton"><property name="text"><string>清空</string></property></widget></item>
+         <item><widget class="QPushButton" name="printReportButton"><property name="text"><string>打印</string></property></widget></item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="reportGridContainer">
+     <layout class="QHBoxLayout" name="reportGridLayout" stretch="7,6,5">
+      <property name="spacing"><number>10</number></property>
+      <property name="leftMargin"><number>0</number></property>
+      <property name="topMargin"><number>0</number></property>
+      <property name="rightMargin"><number>0</number></property>
+      <property name="bottomMargin"><number>0</number></property>
+      <item>
+       <widget class="QWidget" name="barChartsColumn">
+        <property name="minimumSize"><size><width>390</width><height>0</height></size></property>
+        <layout class="QVBoxLayout" name="barChartsColumnLayout" stretch="1,1">
+         <property name="spacing"><number>10</number></property>
+         <property name="leftMargin"><number>0</number></property>
+         <property name="topMargin"><number>0</number></property>
+         <property name="rightMargin"><number>0</number></property>
+         <property name="bottomMargin"><number>0</number></property>
+         <item>
+          <widget class="QFrame" name="weldLengthBarPanel">
+           <property name="minimumSize"><size><width>0</width><height>260</height></size></property>
+           <property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+           <layout class="QVBoxLayout" name="weldLengthBarPanelLayout">
+            <property name="spacing"><number>8</number></property>
+            <property name="leftMargin"><number>12</number></property>
+            <property name="topMargin"><number>12</number></property>
+            <property name="rightMargin"><number>12</number></property>
+            <property name="bottomMargin"><number>12</number></property>
+            <item><widget class="QLabel" name="weldLengthBarTitleLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>焊接长度统计表</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="font"><font><bold>true</bold></font></property></widget></item>
+            <item>
+             <widget class="QWidget" name="weldLengthLegendContainer">
+              <layout class="QHBoxLayout" name="weldLengthLegendLayout">
+               <property name="spacing"><number>6</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+               <item><widget class="QFrame" name="weldLengthLegendMarker"><property name="minimumSize"><size><width>10</width><height>10</height></size></property><property name="maximumSize"><size><width>10</width><height>10</height></size></property><property name="styleSheet"><string notr="true">background-color: #35cbbd; border-radius: 2px;</string></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property></widget></item>
+               <item><widget class="QLabel" name="weldLengthLegendLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>累计焊接长度/m</string></property></widget></item>
+               <item><spacer name="weldLengthLegendSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QWidget" name="weldLengthChartContainer">
+              <property name="minimumSize"><size><width>0</width><height>180</height></size></property>
+              <layout class="QHBoxLayout" name="weldLengthChartLayout">
+               <property name="spacing"><number>8</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+               <item>
+                <widget class="QWidget" name="weldLengthYAxisContainer">
+                 <property name="minimumSize"><size><width>42</width><height>0</height></size></property>
+                 <layout class="QVBoxLayout" name="weldLengthYAxisLayout">
+                  <property name="spacing"><number>0</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>18</number></property>
+                  <item><widget class="QLabel" name="weldLengthYAxis100Label"><property name="styleSheet"><string notr="true">color: #d7ecfa;</string></property><property name="text"><string>100.0</string></property><property name="alignment"><set>Qt::AlignRight</set></property></widget></item>
+                  <item><widget class="QLabel" name="weldLengthYAxis75Label"><property name="styleSheet"><string notr="true">color: #d7ecfa;</string></property><property name="text"><string>75.0</string></property><property name="alignment"><set>Qt::AlignRight</set></property></widget></item>
+                  <item><widget class="QLabel" name="weldLengthYAxis50Label"><property name="styleSheet"><string notr="true">color: #d7ecfa;</string></property><property name="text"><string>50.0</string></property><property name="alignment"><set>Qt::AlignRight</set></property></widget></item>
+                  <item><widget class="QLabel" name="weldLengthYAxis25Label"><property name="styleSheet"><string notr="true">color: #d7ecfa;</string></property><property name="text"><string>25.0</string></property><property name="alignment"><set>Qt::AlignRight</set></property></widget></item>
+                  <item><widget class="QLabel" name="weldLengthYAxis0Label"><property name="styleSheet"><string notr="true">color: #d7ecfa;</string></property><property name="text"><string>0.0</string></property><property name="alignment"><set>Qt::AlignRight</set></property></widget></item>
+                 </layout>
+                </widget>
+               </item>
+               <item>
+                <widget class="QFrame" name="weldLengthBarPlotFrame">
+                 <property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+                 <layout class="QHBoxLayout" name="weldLengthBarsLayout">
+                  <property name="spacing"><number>30</number></property><property name="leftMargin"><number>24</number></property><property name="topMargin"><number>8</number></property><property name="rightMargin"><number>24</number></property><property name="bottomMargin"><number>6</number></property>
+                  <item>
+                   <widget class="QWidget" name="flatWeldLengthBarGroup">
+                    <layout class="QVBoxLayout" name="flatWeldLengthBarGroupLayout">
+                     <property name="spacing"><number>4</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+                     <item><widget class="QLabel" name="flatWeldLengthValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>14.16</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+                     <item><widget class="QProgressBar" name="flatWeldLengthProgressBar"><property name="minimumSize"><size><width>56</width><height>115</height></size></property><property name="orientation"><enum>Qt::Vertical</enum></property><property name="textVisible"><bool>false</bool></property><property name="maximum"><number>100</number></property><property name="value"><number>81</number></property></widget></item>
+                     <item><widget class="QLabel" name="flatWeldLengthLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>平焊缝</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QWidget" name="verticalWeldLengthBarGroup">
+                    <layout class="QVBoxLayout" name="verticalWeldLengthBarGroupLayout">
+                     <property name="spacing"><number>4</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+                     <item><widget class="QLabel" name="verticalWeldLengthValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>3.23</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+                     <item><widget class="QProgressBar" name="verticalWeldLengthProgressBar"><property name="minimumSize"><size><width>56</width><height>115</height></size></property><property name="orientation"><enum>Qt::Vertical</enum></property><property name="textVisible"><bool>false</bool></property><property name="maximum"><number>100</number></property><property name="value"><number>19</number></property></widget></item>
+                     <item><widget class="QLabel" name="verticalWeldLengthLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>立焊缝</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <widget class="QFrame" name="weldCountBarPanel">
+           <property name="minimumSize"><size><width>0</width><height>260</height></size></property>
+           <property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+           <layout class="QVBoxLayout" name="weldCountBarPanelLayout">
+            <property name="spacing"><number>8</number></property><property name="leftMargin"><number>12</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>12</number></property><property name="bottomMargin"><number>12</number></property>
+            <item><widget class="QLabel" name="weldCountBarTitleLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>焊接数量统计表</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="font"><font><bold>true</bold></font></property></widget></item>
+            <item><widget class="QWidget" name="weldCountLegendContainer"><layout class="QHBoxLayout" name="weldCountLegendLayout"><property name="spacing"><number>6</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QFrame" name="weldCountLegendMarker"><property name="minimumSize"><size><width>10</width><height>10</height></size></property><property name="maximumSize"><size><width>10</width><height>10</height></size></property><property name="styleSheet"><string notr="true">background-color: #35cbbd; border-radius: 2px;</string></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property></widget></item><item><widget class="QLabel" name="weldCountLegendLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>累计焊缝数量/条</string></property></widget></item><item><spacer name="weldCountLegendSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item></layout></widget></item>
+            <item>
+             <widget class="QWidget" name="weldCountChartContainer">
+              <property name="minimumSize"><size><width>0</width><height>180</height></size></property>
+              <layout class="QHBoxLayout" name="weldCountChartLayout">
+               <property name="spacing"><number>8</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+               <item><widget class="QWidget" name="weldCountYAxisContainer"><property name="minimumSize"><size><width>42</width><height>0</height></size></property><layout class="QVBoxLayout" name="weldCountYAxisLayout"><property name="spacing"><number>0</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>18</number></property><item><widget class="QLabel" name="weldCountYAxis100Label"><property name="styleSheet"><string notr="true">color: #d7ecfa;</string></property><property name="text"><string>100.0</string></property><property name="alignment"><set>Qt::AlignRight</set></property></widget></item><item><widget class="QLabel" name="weldCountYAxis75Label"><property name="styleSheet"><string notr="true">color: #d7ecfa;</string></property><property name="text"><string>75.0</string></property><property name="alignment"><set>Qt::AlignRight</set></property></widget></item><item><widget class="QLabel" name="weldCountYAxis50Label"><property name="styleSheet"><string notr="true">color: #d7ecfa;</string></property><property name="text"><string>50.0</string></property><property name="alignment"><set>Qt::AlignRight</set></property></widget></item><item><widget class="QLabel" name="weldCountYAxis25Label"><property name="styleSheet"><string notr="true">color: #d7ecfa;</string></property><property name="text"><string>25.0</string></property><property name="alignment"><set>Qt::AlignRight</set></property></widget></item><item><widget class="QLabel" name="weldCountYAxis0Label"><property name="styleSheet"><string notr="true">color: #d7ecfa;</string></property><property name="text"><string>0.0</string></property><property name="alignment"><set>Qt::AlignRight</set></property></widget></item></layout></widget></item>
+               <item>
+                <widget class="QFrame" name="weldCountBarPlotFrame">
+                 <property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+                 <layout class="QHBoxLayout" name="weldCountBarsLayout">
+                  <property name="spacing"><number>30</number></property><property name="leftMargin"><number>24</number></property><property name="topMargin"><number>8</number></property><property name="rightMargin"><number>24</number></property><property name="bottomMargin"><number>6</number></property>
+                  <item><widget class="QWidget" name="flatWeldCountBarGroup"><layout class="QVBoxLayout" name="flatWeldCountBarGroupLayout"><property name="spacing"><number>4</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="flatWeldCountValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>21</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item><item><widget class="QProgressBar" name="flatWeldCountProgressBar"><property name="minimumSize"><size><width>56</width><height>115</height></size></property><property name="orientation"><enum>Qt::Vertical</enum></property><property name="textVisible"><bool>false</bool></property><property name="maximum"><number>100</number></property><property name="value"><number>70</number></property></widget></item><item><widget class="QLabel" name="flatWeldCountLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>平焊缝</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item></layout></widget></item>
+                  <item><widget class="QWidget" name="verticalWeldCountBarGroup"><layout class="QVBoxLayout" name="verticalWeldCountBarGroupLayout"><property name="spacing"><number>4</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="verticalWeldCountValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>9</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item><item><widget class="QProgressBar" name="verticalWeldCountProgressBar"><property name="minimumSize"><size><width>56</width><height>115</height></size></property><property name="orientation"><enum>Qt::Vertical</enum></property><property name="textVisible"><bool>false</bool></property><property name="maximum"><number>100</number></property><property name="value"><number>30</number></property></widget></item><item><widget class="QLabel" name="verticalWeldCountLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>立焊缝</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item></layout></widget></item>
+                 </layout>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QWidget" name="donutChartsColumn">
+        <property name="minimumSize"><size><width>350</width><height>0</height></size></property>
+        <layout class="QVBoxLayout" name="donutChartsColumnLayout" stretch="1,1">
+         <property name="spacing"><number>10</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+         <item>
+          <widget class="QFrame" name="weldLengthDonutPanel">
+           <property name="minimumSize"><size><width>0</width><height>260</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+           <layout class="QVBoxLayout" name="weldLengthDonutPanelLayout">
+            <property name="spacing"><number>8</number></property><property name="leftMargin"><number>12</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>12</number></property><property name="bottomMargin"><number>12</number></property>
+            <item><widget class="QLabel" name="weldLengthDonutTitleLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>焊接长度统计图</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="font"><font><bold>true</bold></font></property></widget></item>
+            <item>
+             <widget class="QWidget" name="weldLengthDonutChartContainer">
+              <property name="minimumSize"><size><width>0</width><height>180</height></size></property>
+              <layout class="QHBoxLayout" name="weldLengthDonutChartLayout">
+               <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+               <item><spacer name="weldLengthDonutLeftSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+               <item>
+                <widget class="QFrame" name="weldLengthDonutChartFrame">
+                 <property name="minimumSize"><size><width>180</width><height>180</height></size></property><property name="maximumSize"><size><width>180</width><height>180</height></size></property>
+                 <property name="styleSheet"><string notr="true">background-color: #6ec8f0; border: 30px solid #6ec8f0; border-right-color: #1e5a8c; border-radius: 90px;</string></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+                 <widget class="QFrame" name="weldLengthDonutHoleFrame">
+                  <property name="geometry"><rect><x>50</x><y>50</y><width>80</width><height>80</height></rect></property><property name="styleSheet"><string notr="true">background-color: #0b141d; border: none; border-radius: 40px;</string></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+                 </widget>
+                </widget>
+               </item>
+               <item><spacer name="weldLengthDonutRightSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+              </layout>
+             </widget>
+            </item>
+            <item><widget class="QWidget" name="weldLengthDonutLegendContainer"><layout class="QHBoxLayout" name="weldLengthDonutLegendLayout"><property name="spacing"><number>18</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QWidget" name="flatWeldLengthLegend"><layout class="QHBoxLayout" name="flatWeldLengthLegendLayout"><property name="spacing"><number>7</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QFrame" name="flatWeldLengthLegendMarker"><property name="minimumSize"><size><width>10</width><height>10</height></size></property><property name="maximumSize"><size><width>10</width><height>10</height></size></property><property name="styleSheet"><string notr="true">background-color: #6ec8f0; border-radius: 2px;</string></property></widget></item><item><widget class="QLabel" name="flatWeldLengthLegendLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>平焊缝 81.4%</string></property></widget></item></layout></widget></item><item><widget class="QWidget" name="verticalWeldLengthLegend"><layout class="QHBoxLayout" name="verticalWeldLengthLegendLayout"><property name="spacing"><number>7</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QFrame" name="verticalWeldLengthLegendMarker"><property name="minimumSize"><size><width>10</width><height>10</height></size></property><property name="maximumSize"><size><width>10</width><height>10</height></size></property><property name="styleSheet"><string notr="true">background-color: #1e5a8c; border-radius: 2px;</string></property></widget></item><item><widget class="QLabel" name="verticalWeldLengthLegendLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>立焊缝 18.6%</string></property></widget></item></layout></widget></item></layout></widget></item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <widget class="QFrame" name="weldCountDonutPanel">
+           <property name="minimumSize"><size><width>0</width><height>260</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+           <layout class="QVBoxLayout" name="weldCountDonutPanelLayout">
+            <property name="spacing"><number>8</number></property><property name="leftMargin"><number>12</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>12</number></property><property name="bottomMargin"><number>12</number></property>
+            <item><widget class="QLabel" name="weldCountDonutTitleLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>焊接数量统计图</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="font"><font><bold>true</bold></font></property></widget></item>
+            <item><widget class="QWidget" name="weldCountDonutChartContainer"><property name="minimumSize"><size><width>0</width><height>180</height></size></property><layout class="QHBoxLayout" name="weldCountDonutChartLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><spacer name="weldCountDonutLeftSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item><item><widget class="QFrame" name="weldCountDonutChartFrame"><property name="minimumSize"><size><width>180</width><height>180</height></size></property><property name="maximumSize"><size><width>180</width><height>180</height></size></property><property name="styleSheet"><string notr="true">background-color: #6ec8f0; border: 30px solid #6ec8f0; border-right-color: #1e5a8c; border-radius: 90px;</string></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><widget class="QFrame" name="weldCountDonutHoleFrame"><property name="geometry"><rect><x>50</x><y>50</y><width>80</width><height>80</height></rect></property><property name="styleSheet"><string notr="true">background-color: #0b141d; border: none; border-radius: 40px;</string></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property></widget></widget></item><item><spacer name="weldCountDonutRightSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item></layout></widget></item>
+            <item><widget class="QWidget" name="weldCountDonutLegendContainer"><layout class="QHBoxLayout" name="weldCountDonutLegendLayout"><property name="spacing"><number>18</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QWidget" name="flatWeldCountLegend"><layout class="QHBoxLayout" name="flatWeldCountLegendLayout"><property name="spacing"><number>7</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QFrame" name="flatWeldCountLegendMarker"><property name="minimumSize"><size><width>10</width><height>10</height></size></property><property name="maximumSize"><size><width>10</width><height>10</height></size></property><property name="styleSheet"><string notr="true">background-color: #6ec8f0; border-radius: 2px;</string></property></widget></item><item><widget class="QLabel" name="flatWeldCountLegendLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>平焊缝 70.0%</string></property></widget></item></layout></widget></item><item><widget class="QWidget" name="verticalWeldCountLegend"><layout class="QHBoxLayout" name="verticalWeldCountLegendLayout"><property name="spacing"><number>7</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QFrame" name="verticalWeldCountLegendMarker"><property name="minimumSize"><size><width>10</width><height>10</height></size></property><property name="maximumSize"><size><width>10</width><height>10</height></size></property><property name="styleSheet"><string notr="true">background-color: #1e5a8c; border-radius: 2px;</string></property></widget></item><item><widget class="QLabel" name="verticalWeldCountLegendLabel"><property name="styleSheet"><string notr="true">color: white; font-weight: bold;</string></property><property name="text"><string>立焊缝 30.0%</string></property></widget></item></layout></widget></item></layout></widget></item>
+           </layout>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QFrame" name="productionStatisticsPanel">
+        <property name="minimumSize"><size><width>300</width><height>0</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+        <layout class="QVBoxLayout" name="productionStatisticsPanelLayout">
+         <property name="spacing"><number>10</number></property><property name="leftMargin"><number>12</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>12</number></property><property name="bottomMargin"><number>12</number></property>
+         <item><widget class="QFrame" name="productionStatisticsHeaderFrame"><property name="minimumSize"><size><width>0</width><height>28</height></size></property><property name="maximumSize"><size><width>16777215</width><height>28</height></size></property><property name="styleSheet"><string notr="true">background-color: #071018;</string></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property><layout class="QHBoxLayout" name="productionStatisticsHeaderLayout"><property name="leftMargin"><number>8</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>8</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QLabel" name="productionStatisticsTitleLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>信息统计</string></property><property name="font"><font><bold>true</bold></font></property></widget></item><item><spacer name="productionStatisticsHeaderSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item></layout></widget></item>
+         <item>
+          <widget class="QWidget" name="productionStatsGridContainer">
+           <layout class="QGridLayout" name="productionStatsGridLayout">
+            <property name="horizontalSpacing"><number>10</number></property><property name="verticalSpacing"><number>10</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+            <item row="0" column="0"><widget class="QFrame" name="powerOnStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="powerOnStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="powerOnStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>开机时长</string></property></widget></item><item><widget class="QLabel" name="powerOnStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>108.1 min</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+            <item row="0" column="1"><widget class="QFrame" name="workTimeStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="workTimeStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="workTimeStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>工作时长</string></property></widget></item><item><widget class="QLabel" name="workTimeStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>78.3 min</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+            <item row="1" column="0"><widget class="QFrame" name="totalWorkpiecesStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="totalWorkpiecesStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="totalWorkpiecesStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>总工件数</string></property></widget></item><item><widget class="QLabel" name="totalWorkpiecesStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>102 个</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+            <item row="1" column="1"><widget class="QFrame" name="totalWeldsStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="totalWeldsStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="totalWeldsStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>总焊缝数</string></property></widget></item><item><widget class="QLabel" name="totalWeldsStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>30 个</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+            <item row="2" column="0"><widget class="QFrame" name="flatWeldStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="flatWeldStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="flatWeldStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>平焊缝</string></property></widget></item><item><widget class="QLabel" name="flatWeldStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>21 个</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+            <item row="2" column="1"><widget class="QFrame" name="verticalWeldStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="verticalWeldStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="verticalWeldStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>立焊缝</string></property></widget></item><item><widget class="QLabel" name="verticalWeldStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>9 个</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+            <item row="3" column="0"><widget class="QFrame" name="singleLayerStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="singleLayerStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="singleLayerStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>单层单道</string></property></widget></item><item><widget class="QLabel" name="singleLayerStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>30 个</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+            <item row="3" column="1"><widget class="QFrame" name="multiLayerStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="multiLayerStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="multiLayerStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>多层多道</string></property></widget></item><item><widget class="QLabel" name="multiLayerStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>0 个</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+            <item row="4" column="0"><widget class="QFrame" name="totalLengthStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="totalLengthStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="totalLengthStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>累计焊接长度</string></property></widget></item><item><widget class="QLabel" name="totalLengthStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>17.4 m</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+            <item row="4" column="1"><widget class="QFrame" name="arcTimeStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="arcTimeStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="arcTimeStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>起弧焊接时长</string></property></widget></item><item><widget class="QLabel" name="arcTimeStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>53.9 min</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+            <item row="5" column="0"><widget class="QFrame" name="arcRateStatCard"><property name="minimumSize"><size><width>0</width><height>62</height></size></property><property name="frameShape"><enum>QFrame::StyledPanel</enum></property><layout class="QVBoxLayout" name="arcRateStatCardLayout"><property name="spacing"><number>5</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property><item><widget class="QLabel" name="arcRateStatLabel"><property name="styleSheet"><string notr="true">color: #9db4c8;</string></property><property name="text"><string>燃弧率</string></property></widget></item><item><widget class="QLabel" name="arcRateStatValueLabel"><property name="styleSheet"><string notr="true">color: white;</string></property><property name="text"><string>68.8 %</string></property><property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property></widget></item></layout></widget></item>
+           </layout>
+          </widget>
+         </item>
+         <item><spacer name="productionStatisticsBottomSpacer"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property></spacer></item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

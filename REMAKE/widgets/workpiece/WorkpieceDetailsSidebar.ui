@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>WorkpieceDetailsSidebar</class>
+ <widget class="QFrame" name="WorkpieceDetailsSidebar">
+  <property name="minimumSize"><size><width>320</width><height>0</height></size></property>
+  <property name="maximumSize"><size><width>320</width><height>16777215</height></size></property>
+  <property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+  <property name="frameShadow"><enum>QFrame::Plain</enum></property>
+  <property name="styleSheet">
+<string notr="true">QFrame#WorkpieceDetailsSidebar, QFrame#workpieceDetailPanel { background-color: #252526; border: 1px solid #3e3e42; }
+QFrame#WorkpieceDetailsSidebar QLabel, QFrame#workpieceDetailPanel QLabel { color: white; }
+QPlainTextEdit#workpiecePathValueEdit { color: white; background: transparent; border: 0; padding: 0; selection-background-color: #094771; }
+QFrame#workpiecePreviewFrame { background-color: #1a1a1a; border: 1px solid #3e3e42; border-radius: 4px; }
+QFrame#workpieceDetailInfoFrame { background-color: #2d2d30; border: 1px solid #3e3e42; border-radius: 4px; }
+QPushButton#detailRenameButton { min-height: 30px; color: #1177bb; background: transparent; border: 1px solid #1177bb; border-radius: 3px; }
+QPushButton#detailDeleteButton { min-height: 30px; color: #F44336; background: transparent; border: 1px solid #F44336; border-radius: 3px; }
+QPushButton#largePreviewButton { min-height: 38px; color: white; background-color: #094771; border: 1px solid #0e639c; border-radius: 3px; }
+QPushButton#detailRenameButton:disabled, QPushButton#detailDeleteButton:disabled, QPushButton#largePreviewButton:disabled { color: #666666; background-color: #202020; border-color: #555555; }
+QToolButton#closeDetailPanelButton:hover { background-color: #505050; }
+QToolButton#closeDetailPanelButton { color: #999999; border: 0; }</string>
+  </property>
+  <layout class="QVBoxLayout" name="workpieceDetailPanelLayout">
+   <property name="spacing"><number>15</number></property>
+   <property name="leftMargin"><number>15</number></property><property name="topMargin"><number>15</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>15</number></property>
+   <item>
+    <widget class="QWidget" name="detailPanelHeaderWidget">
+     <property name="minimumSize"><size><width>0</width><height>28</height></size></property><property name="maximumSize"><size><width>16777215</width><height>28</height></size></property>
+     <layout class="QHBoxLayout" name="detailPanelHeaderLayout">
+      <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+      <item><widget class="QLabel" name="selectedWorkpieceNameLabel"><property name="font"><font><weight>75</weight><bold>true</bold></font></property><property name="text"><string>未选择工件</string></property></widget></item>
+      <item><spacer name="detailHeaderSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+      <item><widget class="QToolButton" name="closeDetailPanelButton"><property name="minimumSize"><size><width>28</width><height>28</height></size></property><property name="text"><string>×</string></property><property name="toolTip"><string>关闭详情</string></property><property name="autoRaise"><bool>true</bool></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="workpiecePreviewFrame">
+     <property name="sizePolicy"><sizepolicy hsizetype="Preferred" vsizetype="Expanding"><horstretch>0</horstretch><verstretch>1</verstretch></sizepolicy></property>
+     <property name="minimumSize"><size><width>0</width><height>180</height></size></property>
+     <property name="frameShape"><enum>QFrame::StyledPanel</enum></property><property name="frameShadow"><enum>QFrame::Plain</enum></property>
+     <layout class="QVBoxLayout" name="workpiecePreviewLayout">
+      <item><widget class="QLabel" name="workpiecePreviewLabel"><property name="text"><string>工件预览</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+      <item alignment="Qt::AlignLeft|Qt::AlignBottom"><widget class="QLabel" name="workpiecePreviewDirectionLabel"><property name="text"><string>↕</string></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="workpieceDetailInfoFrame">
+     <property name="sizePolicy"><sizepolicy hsizetype="Preferred" vsizetype="Fixed"><horstretch>0</horstretch><verstretch>0</verstretch></sizepolicy></property>
+     <property name="frameShape"><enum>QFrame::StyledPanel</enum></property><property name="frameShadow"><enum>QFrame::Plain</enum></property>
+     <layout class="QFormLayout" name="workpieceDetailFormLayout">
+      <property name="horizontalSpacing"><number>6</number></property><property name="verticalSpacing"><number>7</number></property>
+      <property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property>
+      <item row="0" column="0"><widget class="QLabel" name="workpieceNameFieldLabel"><property name="font"><font><weight>75</weight><bold>true</bold></font></property><property name="text"><string>工件名称:</string></property></widget></item><item row="0" column="1"><widget class="QLabel" name="workpieceNameValueLabel"><property name="text"><string>-</string></property></widget></item>
+      <item row="1" column="0"><widget class="QLabel" name="workpiecePathFieldLabel"><property name="font"><font><weight>75</weight><bold>true</bold></font></property><property name="text"><string>文件位置:</string></property></widget></item>
+      <item row="1" column="1"><widget class="QPlainTextEdit" name="workpiecePathValueEdit"><property name="minimumSize"><size><width>0</width><height>54</height></size></property><property name="maximumSize"><size><width>16777215</width><height>54</height></size></property><property name="focusPolicy"><enum>Qt::StrongFocus</enum></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property><property name="verticalScrollBarPolicy"><enum>Qt::ScrollBarAlwaysOff</enum></property><property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarAlwaysOff</enum></property><property name="readOnly"><bool>true</bool></property><property name="plainText"><string>-</string></property><property name="textInteractionFlags"><set>Qt::TextSelectableByKeyboard|Qt::TextSelectableByMouse</set></property></widget></item>
+      <item row="2" column="0"><widget class="QLabel" name="workpieceFormatFieldLabel"><property name="font"><font><weight>75</weight><bold>true</bold></font></property><property name="text"><string>格式:</string></property></widget></item><item row="2" column="1"><widget class="QLabel" name="workpieceFormatValueLabel"><property name="text"><string>-</string></property></widget></item>
+      <item row="3" column="0"><widget class="QLabel" name="workpieceModifiedTimeFieldLabel"><property name="font"><font><weight>75</weight><bold>true</bold></font></property><property name="text"><string>修改时间:</string></property></widget></item><item row="3" column="1"><widget class="QLabel" name="workpieceModifiedTimeValueLabel"><property name="text"><string>-</string></property></widget></item>
+      <item row="4" column="0"><widget class="QLabel" name="workpieceWeldSidecarFieldLabel"><property name="font"><font><weight>75</weight><bold>true</bold></font></property><property name="text"><string>焊缝文件:</string></property></widget></item><item row="4" column="1"><widget class="QLabel" name="workpieceWeldSidecarValueLabel"><property name="text"><string>- / 0 条</string></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="detailActionWidget">
+     <property name="minimumSize"><size><width>0</width><height>32</height></size></property><property name="maximumSize"><size><width>16777215</width><height>32</height></size></property>
+     <layout class="QHBoxLayout" name="detailActionLayout"><property name="spacing"><number>10</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+      <item><widget class="QPushButton" name="detailRenameButton"><property name="text"><string>重命名</string></property></widget></item><item><widget class="QPushButton" name="detailDeleteButton"><property name="text"><string>删除</string></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+   <item><widget class="QPushButton" name="largePreviewButton"><property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="maximumSize"><size><width>16777215</width><height>40</height></size></property><property name="text"><string>大窗口预览</string></property></widget></item>
+  </layout>
+ </widget>
+ <resources/><connections/>
+</ui>

@@ -1,0 +1,14 @@
+{
+  "data_source": "demo-contract",
+  "default_model_key": "jaka_A5_rvbust",
+  "models": [
+    {"key":"ur5e","name":"UR5e","xml_file":"universal_robots_ur5e/ur5e.xml","joints":6,"description":"Universal Robots UR5e","position_actuators":true},
+    {"key":"panda","name":"Panda","xml_file":"franka_emika_panda/panda.xml","joints":7,"description":"Franka Emika Panda","position_actuators":true},
+    {"key":"kuka","name":"KUKA IIWA","xml_file":"kuka_iiwa_14/iiwa14.xml","joints":7,"description":"KUKA LBR IIWA 14","position_actuators":true},
+    {"key":"go2","name":"Go2","xml_file":"unitree_go2/scene.xml","joints":12,"description":"Unitree Go2 Quadruped","position_actuators":false,"qpos_offset":7,"qvel_offset":6},
+    {"key":"spot","name":"Spot","xml_file":"boston_dynamics_spot/scene.xml","joints":12,"description":"Boston Dynamics Spot","position_actuators":true,"qpos_offset":7,"qvel_offset":6},
+    {"key":"jaka_A5","name":"JAKA A5","xml_file":"jaka_A5/scene.xml","joints":6,"description":"JAKA A5 6-axis robot from URDF/STL assets","position_actuators":true},
+    {"key":"jaka_A5_rvbust","name":"JAKA A5 (Rvbust Link_6)","xml_file":"jaka_A5_rvbust/scene.xml","joints":6,"description":"Same as jaka_A5; only assets/Link_6.stl from Rvbust","position_actuators":true,"tool_tcp_m":[-0.000170,0.001501,-0.188467]},
+    {"key":"jaka_ros","name":"JAKA A5 (Official ROS)","xml_file":"jaka_ros/scene.xml","joints":6,"description":"Official JAKA ROS URDF and meshes converted directly to MuJoCo","position_actuators":true}
+  ]
+}

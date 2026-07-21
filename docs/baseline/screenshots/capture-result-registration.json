@@ -1,0 +1,10 @@
+{
+  "legacy_root": "D:\\QHY\\visiable-weld-robot",
+  "captured": [],
+  "errors": {
+    "registration": {
+      "message": "No module named 'open3d'",
+      "traceback": "Traceback (most recent call last):\n  File \"D:\\QHY\\newVisi\\REMAKE\\tools\\capture_legacy_baseline.py\", line 225, in main\n    value = function()\n            ^^^^^^^^^^\n  File \"D:\\QHY\\newVisi\\REMAKE\\tools\\capture_legacy_baseline.py\", line 220, in <lambda>\n    (\"registration\", lambda: _capture_registration(legacy_root, output_dir)),\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\QHY\\newVisi\\REMAKE\\tools\\capture_legacy_baseline.py\", line 185, in _capture_registration\n    from registration_app.main_window import MainWindow\n  File \"D:\\QHY\\visiable-weld-robot\\workpiece_registration_app\\registration_app\\main_window.py\", line 36, in <module>\n    from registration_app.services.point_cloud_filter import filter_registration_points\n  File \"D:\\QHY\\visiable-weld-robot\\workpiece_registration_app\\registration_app\\services\\point_cloud_filter.py\", line 6, in <module>\n    import open3d as o3d\nModuleNotFoundError: No module named 'open3d'\n"
+    }
+  }
+}

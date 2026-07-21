@@ -1,0 +1,1655 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1280</width>
+    <height>720</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>邦普工业自动化焊接执行软件</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QMainWindow#MainWindow, QWidget#centralwidget {
+    background-color: #181818;
+    color: #d4d4d4;
+    font-family: &quot;Segoe UI&quot;, Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 12px;
+}
+QFrame#titleBarFrame, QFrame#statusBarFrame {
+    background-color: #333333;
+    border: 0;
+}
+QFrame#titleBarFrame {
+    border-bottom: 1px solid #3e3e42;
+}
+QFrame#mainToolbarFrame {
+    background-color: #2d2d30;
+    border: 0;
+    border-bottom: 1px solid #3e3e42;
+}
+QFrame#viewsContainer {
+    background-color: #181818;
+    border: 0;
+}
+QLabel#appLogoLabel {
+    color: #0e639c;
+    font-size: 16px;
+    font-weight: bold;
+}
+QLabel#appNameLabel {
+    color: #d4d4d4;
+}
+QStackedWidget#pageRouterStack {
+    background-color: #181818;
+    border: 0;
+}
+QToolButton#windowMinimizeButton, QToolButton#windowMaximizeButton,
+QToolButton#windowCloseButton {
+    color: #999999;
+    background: transparent;
+    border: 0;
+    border-radius: 3px;
+    padding: 0;
+}
+QToolButton#windowMinimizeButton:hover, QToolButton#windowMaximizeButton:hover,
+QToolButton#windowCloseButton:hover {
+    background-color: #505050;
+    color: #d4d4d4;
+}
+QFrame#mainToolbarFrame QToolButton {
+    color: #d4d4d4;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    font-size: 10px;
+}
+QFrame#mainToolbarFrame QToolButton:hover {
+    background-color: #404040;
+    border-color: #555555;
+}
+QToolButton#taskExecutionAction:checked, QToolButton#deviceManagementAction:checked,
+QToolButton#globalParamsAction:checked, QToolButton#productionReportAction:checked {
+    background-color: transparent;
+    color: #094771;
+}
+QToolButton#workpieceManagerAction:checked {
+    background-color: transparent;
+    color: #4CAF50;
+}
+QToolButton#servoStatusAction {
+    color: #4CAF50;
+}
+QFrame#toolbarSeparator1, QFrame#toolbarSeparator2,
+QFrame#toolbarSeparator3, QFrame#toolbarSeparator4 {
+    color: #3e3e42;
+    background-color: #3e3e42;
+}
+QFrame#statusBarFrame {
+    border-top: 1px solid #3e3e42;
+}
+QLabel#latestStatusLabel, QLabel#tcpStatusLabel, QLabel#electricStatusLabel,
+QLabel#versionLabel {
+    color: #999999;
+}
+QLabel#userLabel, QLabel#currentTimeLabel {
+    color: #ffffff;
+}
+QLabel#systemStatusLabel[statusTone=&quot;ok&quot;] {
+    color: #4CAF50;
+}
+QLabel#systemStatusLabel[statusTone=&quot;warning&quot;] {
+    color: #ffc857;
+}
+QLabel#systemStatusLabel[statusTone=&quot;error&quot;] {
+    color: #ff6b78;
+}
+QFrame#globalParamsOverlay {
+    background-color: #252526;
+    border: 1px solid #555555;
+    border-radius: 3px;
+}
+QFrame#globalParamsOverlay QToolButton {
+    color: #d4d4d4;
+    background: transparent;
+    border: 0;
+    border-radius: 3px;
+    padding-left: 10px;
+    text-align: left;
+}
+QFrame#globalParamsOverlay QToolButton:hover {
+    background-color: #404040;
+}
+QFrame#globalParamsOverlay QToolButton:checked {
+    color: #ffffff;
+    background-color: #094771;
+}
+QLabel#developmentTitleLabel {
+    color: #555555;
+    font-size: 24px;
+    font-weight: bold;
+}
+QLabel#developmentMessageLabel {
+    color: #999999;
+    font-size: 14px;
+}</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="rootPageLayout">
+    <property name="spacing">
+     <number>0</number>
+    </property>
+    <property name="leftMargin">
+     <number>0</number>
+    </property>
+    <property name="topMargin">
+     <number>0</number>
+    </property>
+    <property name="rightMargin">
+     <number>0</number>
+    </property>
+    <property name="bottomMargin">
+     <number>0</number>
+    </property>
+    <item>
+     <widget class="QStackedWidget" name="rootPageStack">
+      <property name="currentIndex">
+       <number>0</number>
+      </property>
+      <widget class="QWidget" name="mainShellPage">
+       <layout class="QVBoxLayout" name="appContentLayout">
+    <property name="spacing">
+     <number>0</number>
+    </property>
+    <property name="leftMargin">
+     <number>0</number>
+    </property>
+    <property name="topMargin">
+     <number>0</number>
+    </property>
+    <property name="rightMargin">
+     <number>0</number>
+    </property>
+    <property name="bottomMargin">
+     <number>0</number>
+    </property>
+    <item>
+     <widget class="newvisi::TitleBar" name="titleBarFrame">
+      <property name="minimumSize">
+       <size>
+        <width>0</width>
+        <height>30</height>
+       </size>
+      </property>
+      <property name="maximumSize">
+       <size>
+        <width>16777215</width>
+        <height>30</height>
+       </size>
+      </property>
+      <property name="frameShape">
+       <enum>QFrame::Shape::NoFrame</enum>
+      </property>
+      <layout class="QGridLayout" name="titleBarLayout">
+       <property name="spacing">
+        <number>15</number>
+       </property>
+       <property name="leftMargin">
+        <number>10</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>10</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item row="0" column="0">
+        <layout class="QHBoxLayout" name="headerLeftLayout">
+         <property name="spacing">
+          <number>10</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="appLogoLabel">
+           <property name="minimumSize">
+            <size>
+             <width>160</width>
+             <height>18</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>160</width>
+             <height>18</height>
+            </size>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+           <property name="alignment">
+            <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="0" column="1">
+        <widget class="QLabel" name="appNameLabel">
+         <property name="font">
+          <font>
+           <bold>true</bold>
+          </font>
+         </property>
+         <property name="text">
+          <string>邦普工业自动化焊接执行软件</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignmentFlag::AlignCenter</set>
+         </property>
+        </widget>
+       </item>
+       <item row="0" column="2">
+        <layout class="QHBoxLayout" name="headerRightLayout">
+         <property name="spacing">
+          <number>15</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <spacer name="headerRightLeadingSpacer">
+           <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+           <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+          </spacer>
+         </item>
+         <item>
+          <widget class="QLabel" name="userLabel">
+           <property name="text">
+            <string>当前用户: admin</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="newvisi::AIAssistButton" name="aiAssistButton">
+           <property name="minimumSize">
+            <size>
+             <width>32</width>
+             <height>32</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>32</width>
+             <height>32</height>
+            </size>
+           </property>
+           <property name="toolTip">
+            <string>AI辅助</string>
+           </property>
+           <property name="text">
+            <string>AI辅助</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="currentTimeLabel">
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <layout class="QHBoxLayout" name="windowControlsLayout">
+           <property name="spacing">
+            <number>10</number>
+           </property>
+           <property name="leftMargin">
+            <number>10</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QToolButton" name="windowMinimizeButton">
+             <property name="minimumSize">
+              <size>
+               <width>22</width>
+               <height>22</height>
+              </size>
+             </property>
+             <property name="toolTip">
+              <string>最小化</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normaloff>:/resources/icons/window_minimize.svg</normaloff>:/resources/icons/window_minimize.svg</iconset>
+             </property>
+             <property name="iconSize">
+              <size>
+               <width>12</width>
+               <height>12</height>
+              </size>
+             </property>
+             <property name="autoRaise">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QToolButton" name="windowMaximizeButton">
+             <property name="minimumSize">
+              <size>
+               <width>22</width>
+               <height>22</height>
+              </size>
+             </property>
+             <property name="toolTip">
+              <string>最大化 / 还原</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normaloff>:/resources/icons/window_maximize.svg</normaloff>:/resources/icons/window_maximize.svg</iconset>
+             </property>
+             <property name="iconSize">
+              <size>
+               <width>12</width>
+               <height>12</height>
+              </size>
+             </property>
+             <property name="autoRaise">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QToolButton" name="windowCloseButton">
+             <property name="minimumSize">
+              <size>
+               <width>22</width>
+               <height>22</height>
+              </size>
+             </property>
+             <property name="toolTip">
+              <string>关闭</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normaloff>:/resources/icons/window_close.svg</normaloff>:/resources/icons/window_close.svg</iconset>
+             </property>
+             <property name="iconSize">
+              <size>
+               <width>12</width>
+               <height>12</height>
+              </size>
+             </property>
+             <property name="autoRaise">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </item>
+        </layout>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="newvisi::MainToolBar" name="mainToolbarFrame">
+      <property name="minimumSize">
+       <size>
+        <width>0</width>
+        <height>60</height>
+       </size>
+      </property>
+      <property name="maximumSize">
+       <size>
+        <width>16777215</width>
+        <height>60</height>
+       </size>
+      </property>
+      <property name="frameShape">
+       <enum>QFrame::Shape::NoFrame</enum>
+      </property>
+      <layout class="QHBoxLayout" name="mainToolbarLayout">
+       <property name="spacing">
+        <number>10</number>
+       </property>
+       <property name="leftMargin">
+        <number>10</number>
+       </property>
+       <property name="topMargin">
+        <number>5</number>
+       </property>
+       <property name="rightMargin">
+        <number>10</number>
+       </property>
+       <property name="bottomMargin">
+        <number>5</number>
+       </property>
+       <item>
+        <layout class="QHBoxLayout" name="fileToolbarGroupLayout">
+         <property name="spacing">
+          <number>5</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QToolButton" name="fileAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>文件</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/folder_open.svg</normaloff>:/resources/icons/folder_open.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="openAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>打开</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/folder_open.svg</normaloff>:/resources/icons/folder_open.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="importWorkpieceAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>导入工件</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/file_import.svg</normaloff>:/resources/icons/file_import.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="workpieceManagerAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>工件管理</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/nav_workpiece.svg</normaloff>:/resources/icons/nav_workpiece.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="checkable">
+            <bool>true</bool>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="taskExecutionAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>任务执行</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/nav_task.svg</normaloff>:/resources/icons/nav_task.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="checkable">
+            <bool>true</bool>
+           </property>
+           <property name="checked">
+            <bool>true</bool>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QFrame" name="toolbarSeparator1">
+         <property name="minimumSize">
+          <size>
+           <width>1</width>
+           <height>40</height>
+          </size>
+         </property>
+         <property name="frameShape">
+          <enum>QFrame::Shape::VLine</enum>
+         </property>
+         <property name="frameShadow">
+          <enum>QFrame::Shadow::Plain</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="deviceToolbarGroupLayout">
+         <property name="spacing">
+          <number>5</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QToolButton" name="returnHomeAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>回原点</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/house.svg</normaloff>:/resources/icons/house.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="deviceManagementAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>焊机</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/robot.svg</normaloff>:/resources/icons/robot.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="checkable">
+            <bool>true</bool>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="initialPositioningAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>初定位</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/crosshairs.svg</normaloff>:/resources/icons/crosshairs.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="seamTrackingAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>寻缝器</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/magnifying_glass.svg</normaloff>:/resources/icons/magnifying_glass.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="servoStatusAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>伺服状态</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/circle_check.svg</normaloff>:/resources/icons/circle_check.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QFrame" name="toolbarSeparator2">
+         <property name="minimumSize">
+          <size>
+           <width>1</width>
+           <height>40</height>
+          </size>
+         </property>
+         <property name="frameShape">
+          <enum>QFrame::Shape::VLine</enum>
+         </property>
+         <property name="frameShadow">
+          <enum>QFrame::Shadow::Plain</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="reconstructionToolbarGroupLayout">
+         <property name="spacing">
+          <number>5</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QToolButton" name="pointCloudReconstructionAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>点云重建</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/cubes.svg</normaloff>:/resources/icons/cubes.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="endAutoMapAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>端部自动图</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/route.svg</normaloff>:/resources/icons/route.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QFrame" name="toolbarSeparator3">
+         <property name="minimumSize">
+          <size>
+           <width>1</width>
+           <height>40</height>
+          </size>
+         </property>
+         <property name="frameShape">
+          <enum>QFrame::Shape::VLine</enum>
+         </property>
+         <property name="frameShadow">
+          <enum>QFrame::Shadow::Plain</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="parameterToolbarGroupLayout">
+         <property name="spacing">
+          <number>5</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QToolButton" name="plcProcessAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>PLC过程</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/microchip.svg</normaloff>:/resources/icons/microchip.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="globalParamsAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>全局参数⌄</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/nav_params.svg</normaloff>:/resources/icons/nav_params.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="checkable">
+            <bool>true</bool>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="offsetCompensationAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>偏移补偿</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/ruler.svg</normaloff>:/resources/icons/ruler.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="offlineProgrammingAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>离线编程</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/code.svg</normaloff>:/resources/icons/code.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QFrame" name="toolbarSeparator4">
+         <property name="minimumSize">
+          <size>
+           <width>1</width>
+           <height>40</height>
+          </size>
+         </property>
+         <property name="frameShape">
+          <enum>QFrame::Shape::VLine</enum>
+         </property>
+         <property name="frameShadow">
+          <enum>QFrame::Shadow::Plain</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="helpToolbarGroupLayout">
+         <property name="spacing">
+          <number>5</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QToolButton" name="helpAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>帮助</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/circle_question.svg</normaloff>:/resources/icons/circle_question.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="productionReportAction">
+           <property name="minimumSize">
+            <size>
+             <width>56</width>
+             <height>50</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>生产报表</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>:/resources/icons/nav_report.svg</normaloff>:/resources/icons/nav_report.svg</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="checkable">
+            <bool>true</bool>
+           </property>
+           <property name="toolButtonStyle">
+            <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <spacer name="mainToolbarSpacer">
+         <property name="orientation">
+          <enum>Qt::Orientation::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>40</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="QFrame" name="viewsContainer">
+      <property name="frameShape">
+       <enum>QFrame::Shape::NoFrame</enum>
+      </property>
+      <layout class="QVBoxLayout" name="viewsContainerLayout">
+       <property name="spacing">
+        <number>0</number>
+       </property>
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QStackedWidget" name="pageRouterStack">
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <widget class="QWidget" name="taskExecutionPageHost">
+          <layout class="QVBoxLayout" name="taskExecutionPageHostLayout">
+           <property name="spacing">
+            <number>0</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="workpieceManagerPageHost">
+          <layout class="QVBoxLayout" name="workpieceManagerPageHostLayout">
+           <property name="spacing">
+            <number>0</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="deviceManagementPageHost">
+          <layout class="QVBoxLayout" name="deviceManagementPageHostLayout">
+           <property name="spacing">
+            <number>0</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="globalParamsPageHost">
+          <layout class="QVBoxLayout" name="globalParamsPageHostLayout">
+           <property name="spacing">
+            <number>0</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="productionReportPageHost">
+          <layout class="QVBoxLayout" name="productionReportPageHostLayout">
+           <property name="spacing">
+            <number>0</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="developmentPlaceholderPage">
+          <layout class="QVBoxLayout" name="developmentPlaceholderLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <item>
+            <spacer name="developmentTopSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+           <item>
+            <widget class="QLabel" name="developmentTitleLabel">
+             <property name="text">
+              <string>开发中</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="developmentMessageLabel">
+             <property name="text">
+              <string>页面开发中，暂时占位</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="developmentBottomSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="newvisi::StatusBar" name="statusBarFrame">
+      <property name="minimumSize">
+       <size>
+        <width>0</width>
+        <height>25</height>
+       </size>
+      </property>
+      <property name="maximumSize">
+       <size>
+        <width>16777215</width>
+        <height>25</height>
+       </size>
+      </property>
+      <property name="frameShape">
+       <enum>QFrame::Shape::NoFrame</enum>
+      </property>
+      <layout class="QHBoxLayout" name="statusBarLayout">
+       <property name="spacing">
+        <number>0</number>
+       </property>
+       <property name="leftMargin">
+        <number>10</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>10</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QLabel" name="latestStatusLabel">
+         <property name="text">
+          <string/>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="statusBarSpacer">
+         <property name="orientation">
+          <enum>Qt::Orientation::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>40</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="statusRightLayout">
+         <property name="spacing">
+          <number>15</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="tcpStatusLabel">
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="electricStatusLabel">
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="systemStatusLabel">
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="versionLabel">
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+      </layout>
+     </widget>
+    </item>
+   </layout>
+   <widget class="newvisi::GlobalParamsMenu" name="globalParamsOverlay">
+    <property name="geometry">
+     <rect>
+      <x>0</x>
+      <y>0</y>
+      <width>120</width>
+      <height>184</height>
+     </rect>
+    </property>
+    <property name="minimumSize">
+     <size>
+      <width>120</width>
+      <height>0</height>
+     </size>
+    </property>
+    <property name="maximumSize">
+     <size>
+      <width>120</width>
+      <height>16777215</height>
+     </size>
+    </property>
+    <property name="visible">
+     <bool>false</bool>
+    </property>
+    <property name="frameShape">
+     <enum>QFrame::Shape::StyledPanel</enum>
+    </property>
+    <layout class="QVBoxLayout" name="globalParamsOverlayLayout">
+     <property name="spacing">
+      <number>0</number>
+     </property>
+     <property name="leftMargin">
+      <number>7</number>
+     </property>
+     <property name="topMargin">
+      <number>7</number>
+     </property>
+     <property name="rightMargin">
+      <number>7</number>
+     </property>
+     <property name="bottomMargin">
+      <number>7</number>
+     </property>
+     <item>
+      <widget class="QToolButton" name="globalParamsCalibrationAction">
+       <property name="minimumSize">
+        <size>
+         <width>0</width>
+         <height>34</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>⊕  标定参数</string>
+       </property>
+       <property name="toolButtonStyle">
+        <enum>Qt::ToolButtonStyle::ToolButtonTextOnly</enum>
+       </property>
+       <property name="autoRaise">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QToolButton" name="globalParamsWeldingAction">
+       <property name="minimumSize">
+        <size>
+         <width>0</width>
+         <height>34</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>⚙  焊接参数</string>
+       </property>
+       <property name="toolButtonStyle">
+        <enum>Qt::ToolButtonStyle::ToolButtonTextOnly</enum>
+       </property>
+       <property name="autoRaise">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QToolButton" name="globalParamsSystemAction">
+       <property name="minimumSize">
+        <size>
+         <width>0</width>
+         <height>34</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>▣  系统参数</string>
+       </property>
+       <property name="toolButtonStyle">
+        <enum>Qt::ToolButtonStyle::ToolButtonTextOnly</enum>
+       </property>
+       <property name="autoRaise">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QToolButton" name="globalParamsWorkpieceAction">
+       <property name="minimumSize">
+        <size>
+         <width>0</width>
+         <height>34</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>◈  工件参数</string>
+       </property>
+       <property name="toolButtonStyle">
+        <enum>Qt::ToolButtonStyle::ToolButtonTextOnly</enum>
+       </property>
+       <property name="autoRaise">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QToolButton" name="globalParamsSecurityAction">
+       <property name="minimumSize">
+        <size>
+         <width>0</width>
+         <height>34</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>▾  安全参数</string>
+       </property>
+       <property name="toolButtonStyle">
+        <enum>Qt::ToolButtonStyle::ToolButtonTextOnly</enum>
+       </property>
+       <property name="autoRaise">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </widget>
+      </widget>
+      <widget class="QWidget" name="workpiecePreviewPageHost">
+       <layout class="QVBoxLayout" name="workpiecePreviewPageHostLayout">
+        <property name="spacing">
+         <number>0</number>
+        </property>
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>newvisi::AIAssistButton</class>
+   <extends>QAbstractButton</extends>
+   <header>shell/AIAssistButton.h</header>
+  </customwidget>
+  <customwidget>
+   <class>newvisi::TitleBar</class>
+   <extends>QFrame</extends>
+   <header>shell/TitleBar.h</header>
+  </customwidget>
+  <customwidget>
+   <class>newvisi::MainToolBar</class>
+   <extends>QFrame</extends>
+   <header>shell/MainToolBar.h</header>
+  </customwidget>
+  <customwidget>
+   <class>newvisi::GlobalParamsMenu</class>
+   <extends>QFrame</extends>
+   <header>shell/GlobalParamsMenu.h</header>
+  </customwidget>
+  <customwidget>
+   <class>newvisi::StatusBar</class>
+   <extends>QFrame</extends>
+   <header>shell/StatusBar.h</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

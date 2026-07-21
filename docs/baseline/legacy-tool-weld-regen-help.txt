@@ -1,0 +1,13 @@
+usage: __main__.py [-h] --stl STL --welds WELDS [--out OUT]
+                   [--distance-tol-mm DISTANCE_TOL_MM] [--no-copy-stl]
+
+从 STL 网格边邻接重新推断焊缝两侧面法向，生成新的 .welds.json
+
+options:
+  -h, --help            show this help message and exit
+  --stl STL             输入 STL 路径
+  --welds WELDS         输入 .welds.json 路径
+  --out OUT             输出目录（默认：项目根目录下 weld_regen_output）
+  --distance-tol-mm DISTANCE_TOL_MM
+                        焊缝折线与网格边匹配距离容差（mm）
+  --no-copy-stl         不复制 STL 到输出目录

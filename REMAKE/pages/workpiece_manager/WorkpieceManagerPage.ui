@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>WorkpieceManagerPage</class>
+ <widget class="QWidget" name="workpieceManagerPage">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1280</width>
+    <height>605</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>工件管理</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QWidget#workpieceManagerPage { background-color: #181818; color: #d4d4d4; font-family: &quot;Segoe UI&quot;; font-size: 12px; }
+QLabel { color: #d4d4d4; }
+QPlainTextEdit#workpiecePathValueEdit { color: #d4d4d4; background: transparent; border: 0; padding: 0; selection-background-color: #094771; }
+QFrame#workpieceSidebar, QFrame#workpieceDetailPanel { background-color: #252526; border: 1px solid #3e3e42; }
+QFrame#workpieceListHeader { background-color: #094771; border: 1px solid #0e639c; border-radius: 3px; }
+QLabel#workpieceListHeaderLabel, QLabel#currentCategoryTitleLabel, QLabel#selectedWorkpieceNameLabel, QLabel#workpieceCardNameLabel { color: white; }
+QTreeView#categoryList, QTreeView#fileList { background-color: #252526; border: 0; color: #d4d4d4; outline: 0; }
+QTreeView#categoryList::item, QTreeView#fileList::item { height: 32px; border-radius: 3px; }
+QTreeView#categoryList::item:selected, QTreeView#fileList::item:selected { background-color: #094771; color: white; }
+QLineEdit#searchField { min-height: 36px; padding: 0 10px; color: white; background-color: #252526; border: 1px solid #3e3e42; border-radius: 4px; }
+QLineEdit#searchField:focus { border-color: #1177bb; }
+QPushButton#detailsWorkpieceButton, QPushButton#addWorkpieceButton, QPushButton#renameWorkpieceButton, QPushButton#deleteWorkpieceButton, QPushButton#refreshWorkpieceButton { min-height: 30px; padding: 0 10px; color: #1177bb; background: transparent; border: 1px solid #1177bb; border-radius: 3px; }
+QPushButton#detailsWorkpieceButton:hover, QPushButton#addWorkpieceButton:hover, QPushButton#renameWorkpieceButton:hover, QPushButton#refreshWorkpieceButton:hover { background-color: #404040; }
+QPushButton#deleteWorkpieceButton { color: #F44336; border-color: #F44336; }
+QPushButton#deleteWorkpieceButton:hover { background-color: #404040; }
+QPushButton#detailsWorkpieceButton:disabled, QPushButton#addWorkpieceButton:disabled, QPushButton#renameWorkpieceButton:disabled, QPushButton#deleteWorkpieceButton:disabled, QPushButton#detailRenameButton:disabled, QPushButton#detailDeleteButton:disabled { color: #666666; background-color: #202020; border-color: #555555; }
+QListView#workpieceGrid { background-color: #181818; border: 0; outline: 0; }
+QListView#workpieceGrid::item { background: transparent; border: 0; }
+QLabel#workpieceEmptyLabel, QLabel#workpieceCountLabel, QLabel#categoryTitleLabel, QLabel#fileListTitleLabel { color: #999999; }
+QFrame#workpiecePreviewFrame { background-color: #1a1a1a; border: 1px solid #3e3e42; border-radius: 4px; }
+QFrame#workpieceDetailInfoFrame { background-color: #2d2d30; border: 1px solid #3e3e42; border-radius: 4px; }
+QPushButton#detailRenameButton { min-height: 30px; color: #1177bb; background: transparent; border: 1px solid #1177bb; border-radius: 3px; }
+QPushButton#detailDeleteButton { min-height: 30px; color: #F44336; background: transparent; border: 1px solid #F44336; border-radius: 3px; }
+QPushButton#largePreviewButton { min-height: 38px; color: white; background-color: #094771; border: 1px solid #0e639c; border-radius: 3px; }
+QToolButton#closeDetailPanelButton:hover { background-color: #505050; }
+QToolButton#closeDetailPanelButton { color: #999999; border: 0; }</string>
+  </property>
+  <layout class="QVBoxLayout" name="workpieceManagerLayout">
+   <property name="spacing">
+    <number>0</number>
+   </property>
+   <property name="leftMargin">
+    <number>0</number>
+   </property>
+   <property name="topMargin">
+    <number>0</number>
+   </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
+   <property name="bottomMargin">
+    <number>0</number>
+   </property>
+   <item>
+    <widget class="QStackedWidget" name="workpieceViewStack">
+     <property name="currentIndex">
+      <number>0</number>
+     </property>
+     <widget class="QWidget" name="defaultView">
+      <layout class="QHBoxLayout" name="defaultViewLayout">
+       <property name="spacing">
+        <number>0</number>
+       </property>
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QFrame" name="workpieceSidebar">
+         <property name="minimumSize">
+          <size><width>250</width><height>0</height></size>
+         </property>
+         <property name="maximumSize">
+          <size><width>250</width><height>16777215</height></size>
+         </property>
+         <property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+         <property name="frameShadow"><enum>QFrame::Plain</enum></property>
+         <layout class="QVBoxLayout" name="workpieceSidebarLayout">
+          <property name="spacing"><number>10</number></property>
+          <property name="leftMargin"><number>10</number></property>
+          <property name="topMargin"><number>10</number></property>
+          <property name="rightMargin"><number>10</number></property>
+          <property name="bottomMargin"><number>10</number></property>
+          <item>
+           <widget class="QFrame" name="workpieceListHeader">
+            <property name="minimumSize"><size><width>0</width><height>38</height></size></property>
+            <property name="maximumSize"><size><width>16777215</width><height>38</height></size></property>
+            <property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
+            <property name="frameShadow"><enum>QFrame::Plain</enum></property>
+            <layout class="QHBoxLayout" name="workpieceListHeaderLayout">
+             <property name="leftMargin"><number>8</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>8</number></property><property name="bottomMargin"><number>0</number></property>
+             <item><widget class="QLabel" name="workpieceListHeaderLabel"><property name="text"><string>工件列表</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QWidget" name="categoryHeaderWidget">
+            <layout class="QHBoxLayout" name="categoryHeaderLayout">
+             <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+             <item><widget class="QLabel" name="categoryTitleLabel"><property name="text"><string>分类</string></property></widget></item>
+             <item><spacer name="categoryHeaderSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+             <item><widget class="QToolButton" name="addCategoryButton"><property name="text"><string>+</string></property><property name="toolTip"><string>新增分类</string></property><property name="autoRaise"><bool>true</bool></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QTreeView" name="categoryList">
+            <property name="minimumSize"><size><width>0</width><height>0</height></size></property>
+            <property name="maximumSize"><size><width>16777215</width><height>220</height></size></property>
+            <property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+            <property name="headerHidden"><bool>true</bool></property>
+            <property name="rootIsDecorated"><bool>true</bool></property>
+           </widget>
+          </item>
+          <item><widget class="QLabel" name="fileListTitleLabel"><property name="text"><string>工件列表</string></property></widget></item>
+          <item>
+           <widget class="QTreeView" name="fileList">
+            <property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+            <property name="headerHidden"><bool>true</bool></property>
+            <property name="rootIsDecorated"><bool>false</bool></property>
+           </widget>
+          </item>
+          <item><widget class="QLabel" name="workpieceCountLabel"><property name="text"><string>共 0 / 0 个工件</string></property><property name="wordWrap"><bool>false</bool></property></widget></item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QFrame" name="workpieceContentFrame">
+         <property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+         <property name="frameShadow"><enum>QFrame::Plain</enum></property>
+         <layout class="QVBoxLayout" name="workpieceContentLayout">
+          <property name="spacing"><number>20</number></property>
+          <property name="leftMargin"><number>20</number></property>
+          <property name="topMargin"><number>20</number></property>
+          <property name="rightMargin"><number>20</number></property>
+          <property name="bottomMargin"><number>20</number></property>
+          <item>
+           <widget class="QWidget" name="workpieceContentHeader">
+            <layout class="QHBoxLayout" name="workpieceContentHeaderLayout">
+             <property name="spacing"><number>12</number></property>
+             <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+             <item>
+              <widget class="QLabel" name="currentCategoryTitleLabel">
+               <property name="font"><font><pointsize>16</pointsize><weight>75</weight><bold>true</bold></font></property>
+               <property name="text"><string>全部工件</string></property>
+              </widget>
+             </item>
+             <item><spacer name="contentHeaderSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+             <item><widget class="QPushButton" name="detailsWorkpieceButton"><property name="enabled"><bool>false</bool></property><property name="toolTip"><string>显示所选工件详情</string></property><property name="text"><string>详情</string></property></widget></item>
+             <item><widget class="QPushButton" name="addWorkpieceButton"><property name="text"><string>+ 新增</string></property></widget></item>
+             <item><widget class="QPushButton" name="renameWorkpieceButton"><property name="enabled"><bool>false</bool></property><property name="text"><string>重命名</string></property></widget></item>
+             <item><widget class="QPushButton" name="deleteWorkpieceButton"><property name="enabled"><bool>false</bool></property><property name="text"><string>删除</string></property></widget></item>
+             <item><widget class="QPushButton" name="refreshWorkpieceButton"><property name="text"><string>刷新</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLineEdit" name="searchField">
+            <property name="minimumSize"><size><width>0</width><height>38</height></size></property>
+            <property name="maximumSize"><size><width>16777215</width><height>38</height></size></property>
+            <property name="placeholderText"><string>搜索工件名称，文件名...</string></property>
+            <property name="clearButtonEnabled"><bool>true</bool></property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QStackedWidget" name="workpieceGridStack">
+            <property name="currentIndex"><number>0</number></property>
+            <widget class="QWidget" name="workpieceEmptyPage">
+             <layout class="QVBoxLayout" name="workpieceEmptyPageLayout">
+              <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+              <item>
+               <widget class="QLabel" name="workpieceEmptyLabel">
+                <property name="text"><string>暂无工件
+请点击“新增”导入工件模型或刷新目录</string></property>
+                <property name="alignment"><set>Qt::AlignCenter</set></property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+            <widget class="QWidget" name="workpieceCardsPage">
+             <layout class="QVBoxLayout" name="workpieceCardsPageLayout">
+              <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+              <item><widget class="newvisi::WorkpieceCardView" name="workpieceGrid"/></item>
+             </layout>
+            </widget>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item><widget class="newvisi::WorkpieceDetailsSidebar" name="workpieceDetailPanel" native="true"/></item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>newvisi::WorkpieceCardView</class>
+   <extends>QListView</extends>
+   <header>pages/workpiece_manager/WorkpieceCardView.h</header>
+  </customwidget>
+  <customwidget>
+   <class>newvisi::WorkpieceDetailsSidebar</class>
+   <extends>QFrame</extends>
+   <header>widgets/workpiece/WorkpieceDetailsSidebar.h</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

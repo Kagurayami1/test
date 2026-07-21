@@ -1,0 +1,37 @@
+<RCC>
+    <qresource prefix="/resources">
+        <file>demo/simulation_models.json</file>
+        <file>demo/task_controls.json</file>
+        <file>demo/weld_tasks.json</file>
+        <file>icons/circle_check.svg</file>
+        <file>icons/circle_question.svg</file>
+        <file>icons/code.svg</file>
+        <file>icons/crosshairs.svg</file>
+        <file>icons/cubes.svg</file>
+        <file>icons/file_import.svg</file>
+        <file>icons/folder_open.svg</file>
+        <file>icons/house.svg</file>
+        <file>icons/magnifying_glass.svg</file>
+        <file>icons/microchip.svg</file>
+        <file>icons/robot.svg</file>
+        <file>icons/route.svg</file>
+        <file>icons/ruler.svg</file>
+        <file>icons/window_close.svg</file>
+        <file>icons/window_maximize.svg</file>
+        <file>icons/window_restore.svg</file>
+        <file>icons/window_minimize.svg</file>
+        <file>icons/ai_history.svg</file>
+        <file>icons/ai_settings.svg</file>
+        <file>icons/ai_edit.svg</file>
+        <file>icons/ai_loading.svg</file>
+        <file>icons/ai_assistant.svg</file>
+        <file>icons/ai_plus.svg</file>
+        <file>icons/ai_approval.svg</file>
+        <file>icons/ai_send.svg</file>
+        <file>icons/logo_app.png</file>
+        <file>icons/nav_task.svg</file>
+        <file>icons/nav_params.svg</file>
+        <file>icons/nav_workpiece.svg</file>
+        <file>icons/nav_report.svg</file>
+    </qresource>
+</RCC>

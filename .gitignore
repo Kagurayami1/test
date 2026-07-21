@@ -1,0 +1,43 @@
+# Qt/qmake build output
+build*/
+REMAKE/build/
+REMAKE/.qmake.stash
+Makefile*
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.exe
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+
+# Qt Creator/user state
+.qtcreator/
+*.pro.user*
+CMakeLists.txt.user*
+
+# Runtime/test output
+/runtime/
+/test-results/
+/screenshots/
+/artifacts/
+/MUJOCO_LOG.TXT
+*.log
+
+# Local binary deployment directories
+/bin/
+/lib/
+
+# OS/editor cache
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+
+# Manifest-driven dependency bootstrap output
+/dependence/.cache/
+/dependence/.installed/
+/dependence/*.local.xml
+/dependence/*.part

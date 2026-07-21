@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>WorkpiecePreviewPage</class>
+ <widget class="QWidget" name="WorkpiecePreviewPage">
+  <property name="geometry"><rect><x>0</x><y>0</y><width>1280</width><height>720</height></rect></property>
+  <property name="windowTitle"><string>工件大预览</string></property>
+  <property name="styleSheet">
+   <string notr="true">QWidget#WorkpiecePreviewPage { background: #181818; color: #d4d4d4; font-family: &quot;Segoe UI&quot;; font-size: 12px; }
+QFrame#previewWindowTitleBar { background: #333333; border-bottom: 1px solid #3e3e42; }
+QLabel#previewAppName { color: #d4d4d4; font-weight: 700; }
+QLabel#previewUserLabel, QLabel#previewTimeLabel { color: #ffffff; }
+QLabel#previewWorkpieceMeta, QLabel#previewWeldLabel, QLabel#previewSidecarPrefix { color: #999999; }
+QToolButton#previewMinimizeButton, QToolButton#previewMaximizeButton { width: 22px; height: 22px; border: 0; background: transparent; color: #d4d4d4; }
+QToolButton#previewMinimizeButton:hover, QToolButton#previewMaximizeButton:hover { background: #505050; }
+QToolButton#previewCloseAppButton { width: 22px; height: 22px; border: 0; background: transparent; color: #d4d4d4; }
+QToolButton#previewCloseAppButton:hover { background: #f44336; color: white; }
+QFrame#previewWorkpieceHeader { background: #181818; border-bottom: 1px solid #3e3e42; }
+QLabel#previewWorkpieceTitle { color: white; font-size: 16px; font-weight: 700; }
+QFrame#previewWeldToolbar { background: #2d2d30; border-bottom: 1px solid #3e3e42; }
+QFrame#previewSidecarRow { background: #252526; border-bottom: 1px solid #3e3e42; }
+QLabel#previewSidecarValue { color: white; font-size: 11px; }
+QComboBox#previewWeldCombo { min-height: 26px; max-height: 26px; background: #3c3c3c; color: white; border: 1px solid #3e3e42; padding: 0 8px; }
+QComboBox#previewWeldCombo:disabled { color: #666666; }
+QComboBox#previewWeldCombo QAbstractItemView { background: #3c3c3c; color: white; border: 1px solid #555555; selection-background-color: #094771; }
+QPushButton#previewBackButton, QPushButton#previewHighlightButton, QPushButton#previewNextButton, QPushButton#previewShowAllButton, QPushButton#previewHideButton { min-height: 26px; max-height: 26px; padding: 0 12px; border: 1px solid #555555; border-radius: 3px; background: transparent; color: #d4d4d4; }
+QPushButton#previewBackButton:hover, QPushButton#previewHighlightButton:hover, QPushButton#previewNextButton:hover, QPushButton#previewShowAllButton:hover, QPushButton#previewHideButton:hover { background: #505050; color: white; }
+QPushButton#previewHighlightButton:disabled, QPushButton#previewNextButton:disabled, QPushButton#previewShowAllButton:disabled, QPushButton#previewHideButton:disabled { border-color: #3e3e42; color: #666666; }
+QFrame#previewStatusBar { background: #252526; border-top: 1px solid #3e3e42; }
+QLabel#previewStatusText, QLabel#previewStatusMeta { color: #999999; font-size: 11px; }</string>
+  </property>
+  <layout class="QVBoxLayout" name="previewPageLayout">
+   <property name="spacing"><number>0</number></property>
+   <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+   <item>
+    <widget class="QFrame" name="previewWindowTitleBar">
+     <property name="minimumSize"><size><width>0</width><height>30</height></size></property><property name="maximumSize"><size><width>16777215</width><height>30</height></size></property>
+     <layout class="QGridLayout" name="previewTitleLayout">
+      <property name="horizontalSpacing"><number>10</number></property><property name="verticalSpacing"><number>0</number></property>
+      <property name="leftMargin"><number>10</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>8</number></property><property name="bottomMargin"><number>0</number></property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="previewLogoLabel"><property name="minimumSize"><size><width>160</width><height>18</height></size></property><property name="maximumSize"><size><width>160</width><height>18</height></size></property><property name="text"><string/></property><property name="alignment"><set>Qt::AlignLeft|Qt::AlignVCenter</set></property></widget>
+      </item>
+      <item row="0" column="1"><widget class="QLabel" name="previewAppName"><property name="text"><string>邦普工业自动化焊接执行软件</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+      <item row="0" column="2">
+       <layout class="QHBoxLayout" name="previewWindowRightLayout">
+        <property name="spacing"><number>12</number></property>
+        <item><spacer name="previewWindowRightLeadingSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+        <item><widget class="QLabel" name="previewUserLabel"><property name="text"><string>当前用户: admin</string></property></widget></item>
+        <item><widget class="QLabel" name="previewTimeLabel"><property name="minimumSize"><size><width>126</width><height>0</height></size></property><property name="text"><string/></property></widget></item>
+        <item><widget class="QToolButton" name="previewMinimizeButton"><property name="toolTip"><string>最小化</string></property><property name="text"><string>—</string></property></widget></item>
+        <item><widget class="QToolButton" name="previewMaximizeButton"><property name="toolTip"><string>最大化</string></property><property name="icon"><iconset><normaloff>:/resources/icons/window_maximize.svg</normaloff>:/resources/icons/window_maximize.svg</iconset></property><property name="iconSize"><size><width>12</width><height>12</height></size></property></widget></item>
+        <item><widget class="QToolButton" name="previewCloseAppButton"><property name="toolTip"><string>关闭应用</string></property><property name="text"><string>×</string></property></widget></item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="previewWorkpieceHeader">
+     <property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="maximumSize"><size><width>16777215</width><height>40</height></size></property>
+     <layout class="QHBoxLayout" name="previewWorkpieceHeaderLayout">
+      <property name="spacing"><number>10</number></property><property name="leftMargin"><number>15</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>0</number></property>
+      <item><widget class="QLabel" name="previewWorkpieceTitle"><property name="text"><string>未选择工件</string></property></widget></item>
+      <item><widget class="QLabel" name="previewWorkpieceMeta"><property name="text"><string/></property></widget></item>
+      <item><spacer name="previewHeaderSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+      <item><widget class="QPushButton" name="previewBackButton"><property name="text"><string>× 关闭</string></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="previewWeldToolbar">
+     <property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="maximumSize"><size><width>16777215</width><height>40</height></size></property>
+     <layout class="QHBoxLayout" name="previewWeldToolbarLayout">
+      <property name="spacing"><number>5</number></property><property name="leftMargin"><number>15</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>0</number></property>
+      <item><widget class="QLabel" name="previewWeldLabel"><property name="text"><string>焊缝</string></property></widget></item>
+      <item><widget class="QComboBox" name="previewWeldCombo"><property name="minimumSize"><size><width>300</width><height>0</height></size></property><property name="maximumSize"><size><width>300</width><height>16777215</height></size></property></widget></item>
+      <item><spacer name="previewWeldSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+      <item><widget class="QPushButton" name="previewHighlightButton"><property name="text"><string>高亮设定</string></property></widget></item>
+      <item><widget class="QPushButton" name="previewNextButton"><property name="text"><string>下一条</string></property></widget></item>
+      <item><widget class="QPushButton" name="previewShowAllButton"><property name="text"><string>显示全部</string></property></widget></item>
+      <item><widget class="QPushButton" name="previewHideButton"><property name="text"><string>隐藏</string></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="previewSidecarRow">
+     <property name="minimumSize"><size><width>0</width><height>30</height></size></property><property name="maximumSize"><size><width>16777215</width><height>30</height></size></property>
+     <layout class="QHBoxLayout" name="previewSidecarLayout">
+      <property name="spacing"><number>4</number></property><property name="leftMargin"><number>15</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>15</number></property><property name="bottomMargin"><number>0</number></property>
+      <item><widget class="QLabel" name="previewSidecarPrefix"><property name="text"><string>关联模型及附件:</string></property></widget></item>
+      <item><widget class="QLabel" name="previewSidecarValue"><property name="text"><string>未选择工件</string></property><property name="alignment"><set>Qt::AlignLeft|Qt::AlignVCenter</set></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="previewSceneLayout">
+     <property name="spacing"><number>0</number></property>
+     <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+     <item><widget class="newvisi::GeometryViewport" name="geometryViewport" native="true"/></item>
+     <item><widget class="newvisi::WorkpieceDetailsSidebar" name="workpieceDetailPanel" native="true"><property name="visible"><bool>false</bool></property></widget></item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QFrame" name="previewStatusBar">
+     <property name="minimumSize"><size><width>0</width><height>25</height></size></property><property name="maximumSize"><size><width>16777215</width><height>25</height></size></property>
+     <layout class="QHBoxLayout" name="previewStatusLayout">
+      <property name="spacing"><number>12</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>0</number></property>
+      <item><widget class="QLabel" name="previewStatusText"><property name="text"><string>日志就绪</string></property></widget></item>
+      <item><spacer name="previewStatusSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+      <item><widget class="QLabel" name="previewStatusMeta"><property name="text"><string>运行中 | 版本号: V1.0.0</string></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+ <customwidget><class>newvisi::GeometryViewport</class><extends>QWidget</extends><header>pages/workpiece_preview/rendering/GeometryViewport.h</header><container>1</container></customwidget>
+  <customwidget><class>newvisi::WorkpieceDetailsSidebar</class><extends>QFrame</extends><header>widgets/workpiece/WorkpieceDetailsSidebar.h</header></customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

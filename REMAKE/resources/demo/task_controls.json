@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "values": {
+    "welding_current": 220,
+    "welding_voltage": 24.0,
+    "welding_speed": 8.0,
+    "weave_amplitude": 2.0,
+    "axis_monitor": ["J1", "J2", "J3"]
+  }
+}

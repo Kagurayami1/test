@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="dependencies">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="dependency" minOccurs="1" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="description" type="xs:string" />
+              <xs:element name="probe" minOccurs="1" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="path" type="xs:string" use="required" />
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="source" minOccurs="1" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="fileName" type="xs:string" use="required" />
+                  <xs:attribute name="url" type="xs:anyURI" use="required" />
+                  <xs:attribute name="hashAlgorithm" use="required">
+                    <xs:simpleType>
+                      <xs:restriction base="xs:string">
+                        <xs:enumeration value="SHA1" />
+                        <xs:enumeration value="SHA256" />
+                        <xs:enumeration value="SHA512" />
+                      </xs:restriction>
+                    </xs:simpleType>
+                  </xs:attribute>
+                  <xs:attribute name="hash" type="xs:string" />
+                  <xs:attribute name="hashUrl" type="xs:anyURI" />
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="cmake" minOccurs="0" maxOccurs="1">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="option" minOccurs="1" maxOccurs="unbounded">
+                      <xs:complexType>
+                        <xs:attribute name="name" type="xs:string" use="required" />
+                        <xs:attribute name="value" type="xs:string" use="required" />
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                  <xs:attribute name="generator" type="xs:string" use="required" />
+                  <xs:attribute name="buildDirectory" type="xs:string" use="required" />
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="id" type="xs:string" use="required" />
+            <xs:attribute name="version" type="xs:string" use="required" />
+            <xs:attribute name="kind" use="required">
+              <xs:simpleType>
+                <xs:restriction base="xs:string">
+                  <xs:enumeration value="archive" />
+                  <xs:enumeration value="cmake" />
+                </xs:restriction>
+              </xs:simpleType>
+            </xs:attribute>
+            <xs:attribute name="required" type="xs:boolean" use="required" />
+            <xs:attribute name="requires" type="xs:string" />
+            <xs:attribute name="destination" type="xs:string" use="required" />
+            <xs:attribute name="stripComponents" type="xs:nonNegativeInteger" use="required" />
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="schemaVersion" type="xs:positiveInteger" use="required" />
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

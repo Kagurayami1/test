@@ -1,0 +1,623 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>DeviceManagementPage</class>
+ <widget class="QWidget" name="deviceManagementPage">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1920</width>
+    <height>940</height>
+   </rect>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>1000</width>
+    <height>640</height>
+   </size>
+  </property>
+  <property name="windowTitle">
+   <string>设备管理</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QWidget#deviceManagementPage {
+    background-color: #181818;
+    color: #d4d4d4;
+    font: 12px &quot;Segoe UI&quot;;
+}
+QLabel {
+    color: #d4d4d4;
+}
+QFrame#deviceNavigationFrame, QFrame#deviceHeaderFrame,
+QFrame#robotConnectionStatusCard, QFrame#robotPowerStatusCard,
+QFrame#robotEnableStatusCard, QFrame#cameraConnectionStatusCard,
+QFrame#robotDevicePanel, QFrame#cameraDevicePanel {
+    background-color: #252526;
+    border: 1px solid #3e3e42;
+    border-radius: 4px;
+}
+QPushButton {
+    background-color: #404040;
+    color: #d4d4d4;
+    border: 1px solid #3e3e42;
+    border-radius: 3px;
+    padding: 6px 10px;
+}
+QPushButton:hover { background-color: #505050; }
+QPushButton#robotNavigationButton, QPushButton#cameraNavigationButton {
+    background-color: #094771;
+    border-color: #1177bb;
+    color: white;
+    font-size: 14px;
+}
+QPushButton#refreshDeviceStatusButton {
+    background-color: transparent;
+    border-color: #1177bb;
+    color: #1177bb;
+}
+QPushButton#robotConnectButton, QPushButton#robotPowerOnButton,
+QPushButton#robotEnableButton, QPushButton#cameraConnectButton {
+    border-color: #1177bb;
+}
+QPushButton#robotDisconnectButton, QPushButton#cameraDisconnectButton {
+    border-color: #8a4b4b;
+    color: #ff8a80;
+}
+QLineEdit {
+    background-color: #181818;
+    color: #d4d4d4;
+    border: 1px solid #3e3e42;
+    border-radius: 3px;
+    min-height: 30px;
+    padding-left: 8px;
+}
+QLabel#robotConnectionValueLabel, QLabel#robotPowerValueLabel,
+QLabel#robotEnableValueLabel, QLabel#cameraConnectionValueLabel {
+    color: #FFC107;
+    font-size: 16px;
+    font-weight: bold;
+}
+QLabel#deviceNavigationHintLabel, QLabel#deviceHeaderDescriptionLabel,
+QLabel#robotConnectionSubtitleLabel, QLabel#robotPowerSubtitleLabel,
+QLabel#robotEnableSubtitleLabel, QLabel#cameraConnectionSubtitleLabel,
+QLabel#robotDeviceSubtitleLabel, QLabel#cameraDeviceSubtitleLabel,
+QLabel#robotConnectSubtitleLabel, QLabel#robotDisconnectSubtitleLabel,
+QLabel#robotPowerOnSubtitleLabel, QLabel#robotEnableSubtitleLabel,
+QLabel#cameraConnectSubtitleLabel, QLabel#cameraDisconnectSubtitleLabel,
+QLabel#cameraApplySubtitleLabel, QLabel#cameraCaptureSubtitleLabel {
+    color: #999999;
+}
+QFrame#robotPanelSeparator, QFrame#cameraPanelSeparator {
+    color: #3e3e42;
+}</string>
+  </property>
+  <layout class="QHBoxLayout" name="deviceManagementLayout">
+   <property name="spacing">
+    <number>10</number>
+   </property>
+   <property name="leftMargin">
+    <number>12</number>
+   </property>
+   <property name="topMargin">
+    <number>12</number>
+   </property>
+   <property name="rightMargin">
+    <number>12</number>
+   </property>
+   <property name="bottomMargin">
+    <number>12</number>
+   </property>
+   <item>
+    <widget class="QFrame" name="deviceNavigationFrame">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Fixed" vsizetype="Expanding">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <property name="minimumSize">
+      <size>
+       <width>176</width>
+       <height>0</height>
+      </size>
+     </property>
+     <property name="maximumSize">
+      <size>
+       <width>176</width>
+       <height>16777215</height>
+      </size>
+     </property>
+     <property name="frameShape">
+      <enum>QFrame::Shape::StyledPanel</enum>
+     </property>
+     <property name="frameShadow">
+      <enum>QFrame::Shadow::Raised</enum>
+     </property>
+     <layout class="QVBoxLayout" name="deviceNavigationLayout">
+      <property name="spacing">
+       <number>8</number>
+      </property>
+      <property name="leftMargin">
+       <number>10</number>
+      </property>
+      <property name="topMargin">
+       <number>10</number>
+      </property>
+      <property name="rightMargin">
+       <number>10</number>
+      </property>
+      <property name="bottomMargin">
+       <number>10</number>
+      </property>
+      <item>
+       <widget class="QPushButton" name="robotNavigationButton">
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>42</height>
+         </size>
+        </property>
+        <property name="text">
+         <string>机器人</string>
+        </property>
+        <property name="checkable">
+         <bool>true</bool>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="cameraNavigationButton">
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>42</height>
+         </size>
+        </property>
+        <property name="text">
+         <string>相机</string>
+        </property>
+        <property name="checkable">
+         <bool>true</bool>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <spacer name="deviceNavigationSpacer">
+        <property name="orientation">
+         <enum>Qt::Orientation::Vertical</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>20</width>
+          <height>40</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QLabel" name="deviceNavigationHintLabel">
+        <property name="text">
+         <string>状态来自 Bridge；未接入硬件时显示占位状态</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignmentFlag::AlignTop|Qt::AlignmentFlag::AlignLeft</set>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="deviceManagementContent">
+     <layout class="QVBoxLayout" name="deviceManagementContentLayout">
+      <property name="spacing">
+       <number>12</number>
+      </property>
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="QFrame" name="deviceHeaderFrame">
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>58</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>16777215</width>
+          <height>58</height>
+         </size>
+        </property>
+        <property name="frameShape">
+         <enum>QFrame::Shape::StyledPanel</enum>
+        </property>
+        <property name="frameShadow">
+         <enum>QFrame::Shadow::Raised</enum>
+        </property>
+        <layout class="QHBoxLayout" name="deviceHeaderLayout">
+         <property name="spacing">
+          <number>10</number>
+         </property>
+         <property name="leftMargin">
+          <number>14</number>
+         </property>
+         <property name="topMargin">
+          <number>8</number>
+         </property>
+         <property name="rightMargin">
+          <number>14</number>
+         </property>
+         <property name="bottomMargin">
+          <number>8</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="deviceManagementTitleLabel">
+           <property name="font">
+            <font>
+             <pointsize>20</pointsize>
+             <bold>true</bold>
+            </font>
+           </property>
+           <property name="text">
+            <string>设备管理</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="deviceHeaderDescriptionLabel">
+           <property name="text">
+            <string>机器人、相机连接状态与常用设备动作</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="deviceHeaderSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+         <item>
+          <widget class="QPushButton" name="refreshDeviceStatusButton">
+           <property name="minimumSize">
+            <size>
+             <width>76</width>
+             <height>32</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>刷新状态</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <layout class="QGridLayout" name="deviceStatusCardsLayout">
+        <property name="horizontalSpacing">
+         <number>12</number>
+        </property>
+        <property name="verticalSpacing">
+         <number>12</number>
+        </property>
+        <item row="0" column="0">
+         <widget class="QFrame" name="robotConnectionStatusCard">
+          <property name="minimumSize">
+           <size>
+            <width>0</width>
+            <height>96</height>
+           </size>
+          </property>
+          <property name="maximumSize">
+           <size>
+            <width>16777215</width>
+            <height>96</height>
+           </size>
+          </property>
+          <property name="frameShape">
+           <enum>QFrame::Shape::StyledPanel</enum>
+          </property>
+          <property name="frameShadow">
+           <enum>QFrame::Shadow::Raised</enum>
+          </property>
+          <layout class="QHBoxLayout" name="robotConnectionStatusCardLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>14</number>
+           </property>
+           <property name="topMargin">
+            <number>14</number>
+           </property>
+           <property name="rightMargin">
+            <number>14</number>
+           </property>
+           <property name="bottomMargin">
+            <number>14</number>
+           </property>
+           <item>
+            <widget class="QLabel" name="robotConnectionStatusIconLabel">
+             <property name="minimumSize"><size><width>36</width><height>36</height></size></property>
+             <property name="maximumSize"><size><width>36</width><height>36</height></size></property>
+             <property name="text"><string>!</string></property>
+             <property name="alignment"><set>Qt::AlignmentFlag::AlignCenter</set></property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QVBoxLayout" name="robotConnectionStatusTextLayout">
+             <property name="spacing"><number>4</number></property>
+             <item><widget class="QLabel" name="robotConnectionTitleLabel"><property name="text"><string>机器人连接</string></property></widget></item>
+             <item><widget class="QLabel" name="robotConnectionValueLabel"><property name="text"><string>未连接</string></property></widget></item>
+             <item><widget class="QLabel" name="robotConnectionSubtitleLabel"><property name="text"><string>rceshi_jaka</string></property></widget></item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item row="0" column="1">
+         <widget class="QFrame" name="robotPowerStatusCard">
+          <property name="minimumSize"><size><width>0</width><height>96</height></size></property>
+          <property name="maximumSize"><size><width>16777215</width><height>96</height></size></property>
+          <property name="frameShape"><enum>QFrame::Shape::StyledPanel</enum></property>
+          <property name="frameShadow"><enum>QFrame::Shadow::Raised</enum></property>
+          <layout class="QHBoxLayout" name="robotPowerStatusCardLayout">
+           <property name="spacing"><number>12</number></property>
+           <property name="leftMargin"><number>14</number></property>
+           <property name="topMargin"><number>14</number></property>
+           <property name="rightMargin"><number>14</number></property>
+           <property name="bottomMargin"><number>14</number></property>
+           <item><widget class="QLabel" name="robotPowerStatusIconLabel"><property name="minimumSize"><size><width>36</width><height>36</height></size></property><property name="maximumSize"><size><width>36</width><height>36</height></size></property><property name="text"><string>!</string></property><property name="alignment"><set>Qt::AlignmentFlag::AlignCenter</set></property></widget></item>
+           <item><layout class="QVBoxLayout" name="robotPowerStatusTextLayout"><property name="spacing"><number>4</number></property><item><widget class="QLabel" name="robotPowerTitleLabel"><property name="text"><string>上电状态</string></property></widget></item><item><widget class="QLabel" name="robotPowerValueLabel"><property name="text"><string>未上电</string></property></widget></item><item><widget class="QLabel" name="robotPowerSubtitleLabel"><property name="text"><string>192.168.1.10</string></property></widget></item></layout></item>
+          </layout>
+         </widget>
+        </item>
+        <item row="0" column="2">
+         <widget class="QFrame" name="robotEnableStatusCard">
+          <property name="minimumSize"><size><width>0</width><height>96</height></size></property>
+          <property name="maximumSize"><size><width>16777215</width><height>96</height></size></property>
+          <property name="frameShape"><enum>QFrame::Shape::StyledPanel</enum></property>
+          <property name="frameShadow"><enum>QFrame::Shadow::Raised</enum></property>
+          <layout class="QHBoxLayout" name="robotEnableStatusCardLayout">
+           <property name="spacing"><number>12</number></property>
+           <property name="leftMargin"><number>14</number></property>
+           <property name="topMargin"><number>14</number></property>
+           <property name="rightMargin"><number>14</number></property>
+           <property name="bottomMargin"><number>14</number></property>
+           <item><widget class="QLabel" name="robotEnableStatusIconLabel"><property name="minimumSize"><size><width>36</width><height>36</height></size></property><property name="maximumSize"><size><width>36</width><height>36</height></size></property><property name="text"><string>!</string></property><property name="alignment"><set>Qt::AlignmentFlag::AlignCenter</set></property></widget></item>
+           <item><layout class="QVBoxLayout" name="robotEnableStatusTextLayout"><property name="spacing"><number>4</number></property><item><widget class="QLabel" name="robotEnableTitleLabel"><property name="text"><string>使能状态</string></property></widget></item><item><widget class="QLabel" name="robotEnableValueLabel"><property name="text"><string>未使能</string></property></widget></item><item><widget class="QLabel" name="robotEnableSubtitleLabel"><property name="text"><string>安全占位状态</string></property></widget></item></layout></item>
+          </layout>
+         </widget>
+        </item>
+        <item row="0" column="3">
+         <widget class="QFrame" name="cameraConnectionStatusCard">
+          <property name="minimumSize"><size><width>0</width><height>96</height></size></property>
+          <property name="maximumSize"><size><width>16777215</width><height>96</height></size></property>
+          <property name="frameShape"><enum>QFrame::Shape::StyledPanel</enum></property>
+          <property name="frameShadow"><enum>QFrame::Shadow::Raised</enum></property>
+          <layout class="QHBoxLayout" name="cameraConnectionStatusCardLayout">
+           <property name="spacing"><number>12</number></property>
+           <property name="leftMargin"><number>14</number></property>
+           <property name="topMargin"><number>14</number></property>
+           <property name="rightMargin"><number>14</number></property>
+           <property name="bottomMargin"><number>14</number></property>
+           <item><widget class="QLabel" name="cameraConnectionStatusIconLabel"><property name="minimumSize"><size><width>36</width><height>36</height></size></property><property name="maximumSize"><size><width>36</width><height>36</height></size></property><property name="text"><string>!</string></property><property name="alignment"><set>Qt::AlignmentFlag::AlignCenter</set></property></widget></item>
+           <item><layout class="QVBoxLayout" name="cameraConnectionStatusTextLayout"><property name="spacing"><number>4</number></property><item><widget class="QLabel" name="cameraConnectionTitleLabel"><property name="text"><string>相机连接</string></property></widget></item><item><widget class="QLabel" name="cameraConnectionValueLabel"><property name="text"><string>未连接</string></property></widget></item><item><widget class="QLabel" name="cameraConnectionSubtitleLabel"><property name="text"><string>rvc / index 0</string></property></widget></item></layout></item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="devicePanelsLayout">
+        <property name="spacing">
+         <number>12</number>
+        </property>
+        <item>
+         <widget class="QFrame" name="robotDevicePanel">
+          <property name="frameShape">
+           <enum>QFrame::Shape::StyledPanel</enum>
+          </property>
+          <property name="frameShadow">
+           <enum>QFrame::Shadow::Raised</enum>
+          </property>
+          <layout class="QVBoxLayout" name="robotDevicePanelLayout">
+           <property name="spacing">
+            <number>14</number>
+           </property>
+           <property name="leftMargin">
+            <number>16</number>
+           </property>
+           <property name="topMargin">
+            <number>16</number>
+           </property>
+           <property name="rightMargin">
+            <number>16</number>
+           </property>
+           <property name="bottomMargin">
+            <number>16</number>
+           </property>
+           <item>
+            <widget class="QLabel" name="robotDeviceTitleLabel">
+             <property name="font">
+              <font>
+               <pointsize>18</pointsize>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>机器人连接</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="robotDeviceSubtitleLabel">
+             <property name="text">
+              <string>设备类型与控制动作</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="robotPanelSeparator">
+             <property name="minimumSize"><size><width>0</width><height>1</height></size></property>
+             <property name="maximumSize"><size><width>16777215</width><height>1</height></size></property>
+             <property name="frameShape"><enum>QFrame::Shape::HLine</enum></property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QFormLayout" name="robotParameterFormLayout">
+             <property name="horizontalSpacing"><number>10</number></property>
+             <property name="verticalSpacing"><number>10</number></property>
+             <item row="0" column="0"><widget class="QLabel" name="robotBackendLabel"><property name="text"><string>机器人后端</string></property><property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set></property></widget></item>
+             <item row="0" column="1"><widget class="QLineEdit" name="robotBackendLineEdit"><property name="readOnly"><bool>true</bool></property><property name="text"><string>rceshi_jaka</string></property></widget></item>
+             <item row="1" column="0"><widget class="QLabel" name="robotIpLabel"><property name="text"><string>机器人 IP</string></property><property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set></property></widget></item>
+             <item row="1" column="1"><widget class="QLineEdit" name="robotIpLineEdit"><property name="readOnly"><bool>true</bool></property><property name="text"><string>192.168.1.10</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QLabel" name="robotControlActionsLabel">
+             <property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property>
+             <property name="text"><string>控制动作</string></property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QGridLayout" name="robotActionGridLayout">
+             <property name="horizontalSpacing"><number>10</number></property>
+             <property name="verticalSpacing"><number>10</number></property>
+             <item row="0" column="0"><widget class="QPushButton" name="robotConnectButton"><property name="minimumSize"><size><width>0</width><height>70</height></size></property><property name="text"><string>连接机器人
+192.168.1.10</string></property></widget></item>
+             <item row="0" column="1"><widget class="QPushButton" name="robotDisconnectButton"><property name="minimumSize"><size><width>0</width><height>70</height></size></property><property name="text"><string>断开机器人
+停止控制链路</string></property></widget></item>
+             <item row="1" column="0"><widget class="QPushButton" name="robotPowerOnButton"><property name="minimumSize"><size><width>0</width><height>70</height></size></property><property name="text"><string>机器人上电
+占位动作</string></property></widget></item>
+             <item row="1" column="1"><widget class="QPushButton" name="robotEnableButton"><property name="minimumSize"><size><width>0</width><height>70</height></size></property><property name="text"><string>机器人使能
+占位动作</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <spacer name="robotDevicePanelSpacer">
+             <property name="orientation"><enum>Qt::Orientation::Vertical</enum></property>
+             <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cameraDevicePanel">
+          <property name="frameShape">
+           <enum>QFrame::Shape::StyledPanel</enum>
+          </property>
+          <property name="frameShadow">
+           <enum>QFrame::Shadow::Raised</enum>
+          </property>
+          <layout class="QVBoxLayout" name="cameraDevicePanelLayout">
+           <property name="spacing">
+            <number>14</number>
+           </property>
+           <property name="leftMargin">
+            <number>16</number>
+           </property>
+           <property name="topMargin">
+            <number>16</number>
+           </property>
+           <property name="rightMargin">
+            <number>16</number>
+           </property>
+           <property name="bottomMargin">
+            <number>16</number>
+           </property>
+           <item>
+            <widget class="QLabel" name="cameraDeviceTitleLabel">
+             <property name="font"><font><pointsize>18</pointsize><bold>true</bold></font></property>
+             <property name="text"><string>相机连接</string></property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="cameraDeviceSubtitleLabel">
+             <property name="text"><string>相机索引、采集与参数入口</string></property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="cameraPanelSeparator">
+             <property name="minimumSize"><size><width>0</width><height>1</height></size></property>
+             <property name="maximumSize"><size><width>16777215</width><height>1</height></size></property>
+             <property name="frameShape"><enum>QFrame::Shape::HLine</enum></property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QFormLayout" name="cameraParameterFormLayout">
+             <property name="horizontalSpacing"><number>10</number></property>
+             <property name="verticalSpacing"><number>10</number></property>
+             <item row="0" column="0"><widget class="QLabel" name="cameraBackendLabel"><property name="text"><string>相机后端</string></property><property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set></property></widget></item>
+             <item row="0" column="1"><widget class="QLineEdit" name="cameraBackendLineEdit"><property name="readOnly"><bool>true</bool></property><property name="text"><string>rvc</string></property></widget></item>
+             <item row="1" column="0"><widget class="QLabel" name="cameraDeviceIndexLabel"><property name="text"><string>设备索引</string></property><property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set></property></widget></item>
+             <item row="1" column="1"><widget class="QLineEdit" name="cameraDeviceIndexLineEdit"><property name="readOnly"><bool>true</bool></property><property name="text"><string>0</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QLabel" name="cameraControlActionsLabel">
+             <property name="font"><font><pointsize>14</pointsize><bold>true</bold></font></property>
+             <property name="text"><string>控制动作</string></property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QGridLayout" name="cameraActionGridLayout">
+             <property name="horizontalSpacing"><number>10</number></property>
+             <property name="verticalSpacing"><number>10</number></property>
+             <item row="0" column="0"><widget class="QPushButton" name="cameraConnectButton"><property name="minimumSize"><size><width>0</width><height>70</height></size></property><property name="text"><string>连接相机
+rvc / 0</string></property></widget></item>
+             <item row="0" column="1"><widget class="QPushButton" name="cameraDisconnectButton"><property name="minimumSize"><size><width>0</width><height>70</height></size></property><property name="text"><string>断开相机
+停止采集</string></property></widget></item>
+             <item row="1" column="0"><widget class="QPushButton" name="cameraApplyParametersButton"><property name="minimumSize"><size><width>0</width><height>70</height></size></property><property name="text"><string>应用参数
+写入占位配置</string></property></widget></item>
+             <item row="1" column="1"><widget class="QPushButton" name="cameraCaptureFrameButton"><property name="minimumSize"><size><width>0</width><height>70</height></size></property><property name="text"><string>单帧采集
+调用后端动作入口</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <spacer name="cameraDevicePanelSpacer">
+             <property name="orientation"><enum>Qt::Orientation::Vertical</enum></property>
+             <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

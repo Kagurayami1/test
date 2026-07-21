@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dependencies schemaVersion="1">
+  <!--
+    Paths are relative to dependence/.installed. Downloads are cached under
+    dependence/.cache. Keep versions aligned with the qmake and rendering ABI.
+  -->
+  <dependency id="qt" version="6.11.1" kind="archive" required="true"
+              destination="qt/6.11.1/mingw_64" stripComponents="2">
+    <description>Qt Widgets/OpenGL development SDK used by newVisi.</description>
+    <probe path="bin/qmake.exe" />
+    <probe path="lib/libQt6Widgets.a" />
+    <source
+      fileName="6.11.1-0-202605060425qtbase-Windows-Windows_11_24H2-Mingw-Windows-Windows_11_24H2-X86_64.7z"
+      url="https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_6111/qt6_6111_mingw/qt.qt6.6111.win64_mingw/6.11.1-0-202605060425qtbase-Windows-Windows_11_24H2-Mingw-Windows-Windows_11_24H2-X86_64.7z"
+      hashAlgorithm="SHA1"
+      hashUrl="https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_6111/qt6_6111_mingw/qt.qt6.6111.win64_mingw/6.11.1-0-202605060425qtbase-Windows-Windows_11_24H2-Mingw-Windows-Windows_11_24H2-X86_64.7z.sha1" />
+  </dependency>
+
+  <dependency id="mingw" version="13.1.0" kind="archive" required="true"
+              destination="qt/Tools/mingw1310_64" stripComponents="1">
+    <description>MinGW-w64 compiler matching the Qt 6.11.1 binary ABI.</description>
+    <probe path="bin/g++.exe" />
+    <probe path="bin/mingw32-make.exe" />
+    <source
+      fileName="13.1.0-202407240918mingw1310.7z"
+      url="https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/tools_mingw1310/qt.tools.win64_mingw1310/13.1.0-202407240918mingw1310.7z"
+      hashAlgorithm="SHA256"
+      hash="a7b502294a903b64fccd4a41ba39f48d3f6c9a5ece167f0cfaeac920d15b344f" />
+  </dependency>
+
+  <dependency id="cmake" version="3.30.5" kind="archive" required="true"
+              destination="qt/Tools/CMake_64" stripComponents="1">
+    <description>CMake used to configure the repo-local VTK SDK.</description>
+    <probe path="bin/cmake.exe" />
+    <source
+      fileName="3.30.5-202502251255windows64_x64_cmake_tools.7z"
+      url="https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/tools_cmake/qt.tools.cmake/3.30.5-202502251255windows64_x64_cmake_tools.7z"
+      hashAlgorithm="SHA1"
+      hashUrl="https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/tools_cmake/qt.tools.cmake/3.30.5-202502251255windows64_x64_cmake_tools.7z.sha1" />
+  </dependency>
+
+  <dependency id="ninja" version="1.12.1" kind="archive" required="true"
+              destination="qt/Tools/Ninja" stripComponents="1">
+    <description>Ninja backend used for the VTK source build.</description>
+    <probe path="ninja.exe" />
+    <source
+      fileName="1.12.1-202502251256ninja_win64.7z"
+      url="https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/tools_ninja/qt.tools.ninja/1.12.1-202502251256ninja_win64.7z"
+      hashAlgorithm="SHA256"
+      hash="f85026ed07850918109f80d82039f1ae3af8e74d26d806bbeb6501c994102a04" />
+  </dependency>
+
+  <dependency id="vtk" version="9.3.1" kind="cmake" required="true"
+              requires="qt mingw cmake ninja"
+              destination="vtk/9.3.1/mingw_64" stripComponents="1">
+    <description>Shared VTK SDK built against this manifest's Qt and MinGW ABI.</description>
+    <probe path="include/vtk-9.3/QVTKOpenGLNativeWidget.h" />
+    <probe path="bin/libvtkCommonCore-9.3.dll" />
+    <source
+      fileName="VTK-9.3.1.tar.gz"
+      url="https://www.vtk.org/files/release/9.3/VTK-9.3.1.tar.gz"
+      hashAlgorithm="SHA512"
+      hash="5dcd6764b2d9fe476bcc7bd195fab8230b7628579d94656ab037dcaecd07c7d40d0fc4afba446942ca15cd881df17f4c84581047e75a6e11d2e2d339d97c7fa3" />
+    <cmake generator="Ninja" buildDirectory="vtk-9.3.1-release">
+      <option name="BUILD_SHARED_LIBS" value="ON" />
+      <option name="CMAKE_BUILD_TYPE" value="Release" />
+      <option name="CMAKE_C_COMPILER" value="{mingw}/bin/gcc.exe" />
+      <option name="CMAKE_CXX_COMPILER" value="{mingw}/bin/g++.exe" />
+      <option name="CMAKE_MAKE_PROGRAM" value="{ninja}/ninja.exe" />
+      <option name="CMAKE_PREFIX_PATH" value="{qt}" />
+      <option name="VTK_BUILD_EXAMPLES" value="OFF" />
+      <option name="VTK_BUILD_TESTING" value="OFF" />
+      <option name="VTK_GROUP_ENABLE_Qt" value="DONT_WANT" />
+      <option name="VTK_GROUP_ENABLE_Rendering" value="DONT_WANT" />
+      <option name="VTK_GROUP_ENABLE_StandAlone" value="DONT_WANT" />
+      <option name="VTK_MODULE_ENABLE_VTK_FiltersCore" value="YES" />
+      <option name="VTK_MODULE_ENABLE_VTK_GUISupportQt" value="YES" />
+      <option name="VTK_MODULE_ENABLE_VTK_InteractionStyle" value="YES" />
+      <option name="VTK_MODULE_ENABLE_VTK_RenderingAnnotation" value="YES" />
+      <option name="VTK_MODULE_ENABLE_VTK_RenderingOpenGL2" value="YES" />
+      <option name="VTK_QT_VERSION" value="6" />
+      <option name="VTK_SMP_IMPLEMENTATION_TYPE" value="Sequential" />
+      <option name="VTK_USE_MPI" value="OFF" />
+      <option name="VTK_WRAP_JAVA" value="OFF" />
+      <option name="VTK_WRAP_PYTHON" value="OFF" />
+    </cmake>
+  </dependency>
+
+  <dependency id="mujoco" version="3.10.0" kind="archive" required="false"
+              destination="mujoco/3.10.0" stripComponents="1">
+    <description>Optional real MuJoCo runtime; the application remains usable offline without it.</description>
+    <probe path="bin/mujoco.dll" />
+    <source
+      fileName="mujoco-3.10.0-windows-x86_64.zip"
+      url="https://github.com/google-deepmind/mujoco/releases/download/3.10.0/mujoco-3.10.0-windows-x86_64.zip"
+      hashAlgorithm="SHA256"
+      hashUrl="https://github.com/google-deepmind/mujoco/releases/download/3.10.0/mujoco-3.10.0-windows-x86_64.zip.sha256" />
+  </dependency>
+</dependencies>
